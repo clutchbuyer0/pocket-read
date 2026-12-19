@@ -441,10 +441,14 @@ function clubMesh(c){ const g = new THREE.Group(), L = c.len;
   const sh = new THREE.Mesh(new THREE.CylinderGeometry(.0055, .0075, L, 8), c.wood ? graph : steel); sh.position.y = L/2; g.add(sh);
   const gp = new THREE.Mesh(new THREE.CylinderGeometry(.0105, .0125, .26, 10), gripM); gp.position.y = .13; g.add(gp);
   let head;
-  if (c.putter){ head = new THREE.Mesh(new THREE.BoxGeometry(.1, .025, .03), steel); head.position.set(-.04, L + .012, 0); }
-  else if (c.wood){ const s = c.k === 'Dr' ? 1 : c.k === '3W' ? .78 : .68; head = new THREE.Mesh(new THREE.SphereGeometry(.062*s, 20, 12), graph); head.scale.set(1.35, .5, 1); head.position.set(-.06*s, L + .02, .01); }
-  else { head = new THREE.Mesh(new THREE.BoxGeometry(.078, .045, .012), steel); head.position.set(-.035, L + .018, 0); head.rotation.x = -(c.la*.9)*Math.PI/180; }
+  /* the head is laid flat on the ground with its toe pointing away from the golfer once the lie angle is known (setClubLie) */
+  let hw;
+  if (c.putter){ head = new THREE.Mesh(new THREE.BoxGeometry(.1, .025, .03), steel); hw = .045; }
+  else if (c.wood){ const s = c.k === 'Dr' ? 1 : c.k === '3W' ? .78 : .68; head = new THREE.Mesh(new THREE.SphereGeometry(.062*s, 20, 12), graph); head.scale.set(1.35, .5, 1); hw = .07*s; }
+  else { head = new THREE.Mesh(new THREE.BoxGeometry(.078, .045, .012), steel); hw = .036; }
+  head.rotation.order = 'ZYX'; g.userData = {head, hw, fd:c.putter ? .017 : c.wood ? .062*(c.k === 'Dr' ? 1 : c.k === '3W' ? .78 : .68) : .009, loft:c.putter ? .07 : c.wood ? c.la*.6*Math.PI/180 : c.la*.9*Math.PI/180};
   head.castShadow = true; g.add(head); g.traverse(o => o.castShadow = true); return g; }
+function setClubLie(g, L, ph){ const {head, hw, loft} = g.userData; head.rotation.set(loft, 0, Math.PI/2 - ph); head.position.set(Math.sin(ph)*hw, L + .012 + Math.cos(ph)*hw, 0); }
 const clubGs = {}; for (const c of CLUBS){ const m = clubMesh(c); m.visible = false; scene.add(m); clubGs[c.k] = m; }
 const bag = new THREE.Group();
 { const b = new THREE.Mesh(new THREE.CylinderGeometry(.15, .13, .9, 20), new THREE.MeshPhysicalMaterial({color:'#1f3d66', roughness:.45, clearcoat:.6})); b.position.y = .45; bag.add(b);
@@ -518,7 +522,7 @@ function golferPose(st){
   const dir = D.clone().multiplyScalar(Math.cos(theta)).add(X.clone().multiplyScalar(Math.sin(theta)));
   const grip = c0.clone().addScaledVector(dir, rad);
   if (isA || !GS.DcL){ chest.updateWorldMatrix(true, false); const gy = chest.localToWorld(grip.clone()).y - (GS.B[1] - BR + .03), L = club.len + .02;
-    const ph = Math.asin(clamp(gy/L, .55, .985)), lean = putt ? .06 : .1; GS.DcL = V3(0, -Math.sin(ph), Math.cos(ph)).applyQuaternion(qi).normalize(); GS.DcL.addScaledVector(X, -lean).normalize(); }
+    const ph = Math.asin(clamp(gy/L, .55, .985)), lean = putt ? .06 : .1; GS.ph = ph; setClubLie(clubGs[club.k], club.len, ph); GS.DcL = V3(0, -Math.sin(ph), Math.cos(ph)).applyQuaternion(qi).normalize(); GS.DcL.addScaledVector(X, -lean).normalize(); }
   const Dc = GS.DcL;
   const ps = theta + hinge, sdir = Dc.clone().multiplyScalar(Math.cos(ps)).add(X.clone().multiplyScalar(Math.sin(ps))).normalize();
   const g2 = grip.clone().addScaledVector(sdir, .085);
@@ -528,7 +532,7 @@ function golferPose(st){
   const tw = V3(T[0], 0, T[1]); const zAx = tw.clone().addScaledVector(dw, -tw.dot(dw)).normalize(), xAx = new THREE.Vector3().crossVectors(dw, zAx).normalize();
   const m = new THREE.Matrix4().makeBasis(xAx, dw, zAx);
   const cg = clubGs[GS.club.k]; cg.position.copy(gw); cg.quaternion.setFromRotationMatrix(m);
-  return gw.clone().addScaledVector(dw, GS.club.len + .02);
+  cg.updateMatrixWorld(); return cg.localToWorld(cg.userData.head.position.clone()).addScaledVector(tw, .0214 + cg.userData.fd); /* where the ball sits against the face */
 }
 function placeGolfer(B, T, club, putt){
   for (const k in clubGs) clubGs[k].visible = false; clubGs[club.k].visible = true;
@@ -937,4 +941,4 @@ applyGfx(); resize();
 { const seed = hashS('caddie' + today() + nHoles), r = rngF(seed); ROUND = {daily:true, seed, pars:roundPars(r, nHoles), scores:[], hole:0, windBase:4 + r()*10, windDir:r()*Math.PI*2}; loadHole(0); ballM.visible = false; golfer.root.visible = false; bag.visible = false; for (const k in clubGs) clubGs[k].visible = false; }
 showMenu();
 requestAnimationFrame(frame);
-window.__g = {THREE, golfer, swingAt, GS, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
+window.__g = {THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
