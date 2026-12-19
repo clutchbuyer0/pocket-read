@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Pocket Read: Caddie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/ui.css">
+<style>
+:root{--bg:#10261a;--bg2:#183824;--acc:#e8c547;--acc2:#ffe27a;--accd:#9c7f1c;--cream:#f3f1e6}
+#menu h1{text-shadow:0 6px 0 #1f5a33,0 12px 30px #000a}
+.big{color:#1a1a12}
+#hud .tm{grid-template-columns:auto}
+#hud .l b{color:#fff}
+.card2{position:fixed;left:0;right:0;bottom:0;z-index:7;background:color-mix(in srgb,var(--bg) 94%,transparent);border-top:3px solid var(--acc);border-radius:16px 16px 0 0;padding:10px 12px calc(env(safe-area-inset-bottom) + 12px);box-shadow:0 -8px 30px #0009;backdrop-filter:blur(6px);max-width:880px;margin:0 auto}
+@media (min-width:900px){.card2{bottom:14px;border-radius:16px;border:2px solid #ffffff22;border-top:3px solid var(--acc)}}
+.info{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.info div{background:#ffffff10;border-radius:10px;padding:5px 8px 4px;min-height:52px}
+.info small{display:block;font-size:11px;font-weight:700;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
+.info b{display:block;font:600 24px/1 Teko,sans-serif;padding-top:3px;white-space:nowrap}
+.info em{font-style:normal;font-size:12px;font-weight:700;opacity:.85;display:block;line-height:1.1}
+.wind{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin-right:3px}
+.chips{margin:0 0 8px;max-width:none}
+.chips button{height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;padding:0 11px;min-width:52px}
+.chips button small{font-size:11px;opacity:.75;margin-top:2px}
+.ctl{display:flex;gap:8px;align-items:center}
+.ctl .go{flex:1;height:54px;border-radius:14px;background:var(--acc);color:#1a1a12;font:700 27px/1 Teko,sans-serif;padding-top:4px;box-shadow:0 4px 0 var(--accd)}
+.ctl .sm{height:54px;padding:0 14px;border-radius:14px;background:#ffffff14;font-weight:700;font-size:15px;box-shadow:inset 0 0 0 2px #ffffff30}
+.aimrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.aimrow button{width:48px;height:44px;border-radius:12px;background:#ffffff14;font:700 24px/1 Teko,sans-serif;box-shadow:inset 0 0 0 2px #ffffff30}
+.aimrow div{flex:1;text-align:center;font-weight:700}
+.aimrow div b{display:block;font:600 26px/1 Teko,sans-serif;color:var(--acc2)}
+.tip{font-size:13px;opacity:.8;margin:0 0 8px;text-align:center}
+#book{position:fixed;inset:0;z-index:8;background:#0b1a10ee;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px)}
+#book canvas{flex:1;width:100%;max-width:620px;min-height:0;touch-action:none;border-radius:12px;background:#183824}
+#book .bh{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:620px;margin-bottom:8px}
+#book h2{margin:0;font:700 34px/.9 Teko,sans-serif}
+#book .bh button{height:44px;padding:0 18px;border-radius:12px;background:var(--acc);color:#1a1a12;font-weight:700}
+#book p{margin:8px 0 0;font-size:13px;opacity:.85;text-align:center}
+#holecard{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:6;text-align:center;pointer-events:none}
+#holecard div{font:700 clamp(50px,14vw,92px)/.85 Teko,sans-serif;color:#fff;text-shadow:0 4px 0 #0007,0 0 30px #0008}
+#holecard small{display:inline-block;margin-top:8px;font:700 17px Barlow,sans-serif;padding:5px 14px;border-radius:999px;background:#000b}
+#skip{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 22px);transform:translateX(-50%);z-index:7;height:46px;padding:0 22px;border-radius:999px;background:#000b;font-weight:700;box-shadow:inset 0 0 0 2px #ffffff40}
+.sc{width:100%;border-collapse:collapse;font-weight:700;font-size:14px;margin:6px 0 14px}
+.sc td,.sc th{padding:5px 2px;text-align:center;border-bottom:1px solid #ffffff1c}
+.sc th{font-size:11px;opacity:.7}
+.sc .b{color:#ff8a6a}.sc .g{color:#8dff6a}.sc .e{color:var(--acc2)}
+#callout small{max-width:90vw;white-space:normal}
+#cv{pointer-events:none}
+#pad{position:fixed;inset:var(--hud) 0 0 0;z-index:7;touch-action:none;cursor:grab}
+#trk{position:absolute;left:50%;width:56px;margin-left:-28px;border-radius:28px;background:linear-gradient(#ffffff26,#ffffff0c);box-shadow:inset 0 0 0 2px #ffffff40;pointer-events:none}
+#trk i{position:absolute;left:-14px;right:-14px;height:3px;border-radius:2px;background:#fff}
+#trk i::after{content:attr(data-t);position:absolute;left:100%;margin-left:8px;top:-9px;font:700 13px Barlow,sans-serif;white-space:nowrap;color:#fff;text-shadow:0 1px 3px #000}
+#mkTgt{background:var(--acc)!important;height:5px!important;box-shadow:0 0 10px var(--acc)}
+#mkTgt::after{color:var(--acc2)!important}
+#knob{position:absolute;left:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d8d8d0 60%,#aaa);box-shadow:0 4px 14px #000a}
+#pad p{position:absolute;left:0;right:0;top:14px;margin:0 auto;max-width:440px;text-align:center;font-weight:700;font-size:15px;background:#000b;border-radius:14px;padding:8px 14px;pointer-events:none}
+#pad .pb{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;justify-content:center;gap:10px}
+#pad .pb button{height:46px;padding:0 18px;border-radius:999px;background:#000b;font-weight:700;box-shadow:inset 0 0 0 2px #ffffff40}
+#fb{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + var(--hud) + 12px);transform:translateX(-50%);z-index:6;display:flex;gap:6px;background:#000c;border-radius:14px;padding:8px;pointer-events:none}
+#fb div{min-width:92px;text-align:center;padding:2px 8px}
+#fb small{display:block;font-size:11px;font-weight:700;opacity:.7;text-transform:uppercase}
+#fb b{display:block;font:600 26px/1 Teko,sans-serif;padding-top:3px}
+#fb em{display:block;font-style:normal;font-size:12px;font-weight:700;opacity:.8}
+#fb .g{color:#8dff6a}#fb .b{color:#ff8a6a}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="cv"></canvas>
+<div id="hud" class="hide">
+  <div class="l"><b id="hHole">Hole 1</b><span id="hPar">Par 4 · 410 yds</span></div>
+  <div class="mid"><b id="hTot">E</b><span id="hThru">Thru 0</span></div>
+  <div class="r"><b id="hShot">Shot 1</b><span id="hLie">Tee</span></div>
+</div>
+<button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button>
+<button id="fs" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+<div id="callout"></div>
+<div id="holecard" class="hide"></div>
+<button id="skip" class="hide">Skip</button>
+
+<div id="card" class="card2 hide">
+  <div class="info">
+    <div><small id="iDistL">To pin</small><b id="iDist">0</b><em id="iDist2"></em></div>
+    <div><small>Wind</small><b id="iWind">0</b><em id="iWind2"></em></div>
+    <div><small>Elevation</small><b id="iElev">0</b><em id="iElev2"></em></div>
+    <div><small>Lie</small><b id="iLie">Tee</b><em id="iLie2"></em></div>
+  </div>
+  <div id="shotUI">
+    <div class="chips" id="clubs"></div>
+    <div class="chips" id="swings"></div>
+    <p class="tip" id="aimTip">Tap the course or open the book to pick a target.</p>
+  </div>
+  <div id="puttUI" class="hide">
+    <div class="aimrow"><button id="aL" aria-label="Aim left">◀</button><div><small>Aim</small><b id="aimTxt">Center cup</b></div><button id="aR" aria-label="Aim right">▶</button></div>
+    <div class="chips" id="paces"></div>
+  </div>
+  <div class="ctl"><button class="sm" id="bBook">Yardage book</button><button class="go" id="bGo">Address the ball</button></div>
+</div>
+
+<div id="pad" class="hide"><div id="trk"><i id="mkFull" data-t="Full"></i><i id="mkTgt"></i><b id="knob"></b></div>
+  <p id="padTxt">Pull down, then push up through the ball.</p>
+  <div class="pb"><button id="padBack">Back to the bag</button><button id="padAuto">Hold for auto swing</button></div></div>
+<div id="fb" class="hide"></div>
+
+<section id="book" class="hide">
+  <div class="bh"><h2 id="bkT">Hole 1</h2><button id="bkClose">Done</button></div>
+  <canvas id="bk"></canvas>
+  <p>Tap to set the target. The white arc shows where the selected club carries with no wind.</p>
+</section>
+
+<section id="menu" class="screen">
+  <div class="in">
+    <h1>CADDIE</h1>
+    <p class="sub">You're on the bag. Read the wind, the lie and the green, pick the club and the line, and keep your player under par.</p>
+    <div class="card"><h3 id="dTitle">Today's round</h3><p id="dDesc">Nine holes.</p></div>
+    <div class="chips" id="rolePick" style="justify-content:center;margin-bottom:6px"><button data-r="both" class="on">Caddie &amp; player<small>you swing</small></button><button data-r="caddie">Caddie only<small>he swings</small></button></div>
+    <div class="chips" id="holesPick" style="justify-content:center;margin-bottom:10px"><button data-n="9" class="on">9 holes</button><button data-n="18">18 holes</button></div>
+    <button class="big" id="bDaily">Play today's round</button>
+    <button class="ghost" id="bQuick">Quick round (random course)</button>
+    <div class="row2"><button class="ghost" id="bGfx">Graphics: Auto</button><button class="ghost" id="bFs2">Full screen</button></div>
+    <div class="row2"><a class="ghost" href="../">Football</a></div>
+    <ul class="how">
+      <li><b>1</b><span>Check distance, wind, elevation and lie. The golfer hits the club you give him; what the wind and the slope do is on you.</span></li>
+      <li><b>2</b><span>Pick a target by tapping the course or the yardage book. Knockdowns fly lower and fight the wind.</span></li>
+      <li><b>3</b><span>Then swing it: pull down to the mark for the backswing and push straight up through the ball. Tempo and a straight path matter; swipe off line to draw or fade it. (Hold Space on a keyboard.)</span></li>
+      <li><b>4</b><span>On the green, read the slope: choose how many cups to aim outside the hole and how firm to hit it.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section id="over" class="screen hide">
+  <div class="in">
+    <div class="res"><h2 id="oT" style="font:700 54px/.9 Teko,sans-serif;margin:0">Round complete</h2><p class="sub" id="oS"></p>
+    <table class="sc" id="oCard"></table>
+    <p id="oNote"></p>
+    <div class="btns"><button class="big" id="oShare">Copy result</button><button class="ghost" id="oMenu">Menu</button></div></div>
+  </div>
+</section>
+
+<script type="module" src="./golf.js"></script>
+</body>
+</html>
