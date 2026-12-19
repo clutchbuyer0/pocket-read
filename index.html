@@ -789,7 +789,8 @@ function stepYac(dt){
       else { snd('hit'); shake = .15; return finishCatch(false, d); }
     }
   }
-  for (const o of [...S.rec, ...S.ol, S.qb]) if (o!==c && !o.blk){ o.vx*=.95; o.vz*=.95; o.x+=o.vx*dt; o.z+=o.vz*dt; }
+  if (S.runPlay && S.qb !== c){ const side = Math.sign(S.lane.x - S.bx) || 1; steer(S.qb, S.bx - side*4.5, S.los - 6.2, 4.2, dt); }
+  for (const o of [...S.rec, ...S.ol, S.runPlay ? null : S.qb].filter(Boolean)) if (o!==c && !o.blk){ o.vx*=.95; o.vz*=.95; o.x+=o.vx*dt; o.z+=o.vz*dt; }
   if (Math.abs(c.x) > FW) return finishCatch(true);
   if (c.z >= 100) return finishCatch(false);
   if (S.yacT > 9) return finishCatch(false);
@@ -1188,7 +1189,10 @@ function drawArt(cvs, play, w, h){
 }
 
 /* ================= camera ================= */
-function setCam(mode, dur){ camFrom = {...C}; camMode = mode; camT = 0; camDur = dur; }
+function setCam(mode, dur){ camFrom = {...C}; camMode = mode; camT = 0; camDur = dur; CH.x = 0; CH.z = 1; }
+/* smoothed runner heading for the chase cam: mostly upfield, leans into cuts without whipping around */
+const CH = {x:0, z:1};
+function chaseHead(c){ const sp = Math.hypot(c.vx, c.vz); let hx = 0, hz = 1; if (sp > 2.5){ hx = c.vx/sp; hz = c.vz/sp; } hx *= .45; hz = Math.max(.55, hz); const l = Math.hypot(hx, hz); return [CH.x = lerp(CH.x, hx/l, .04), CH.z = lerp(CH.z, hz/l, .04)]; }
 function camTarget(now){
   if (camMode==='replay' && RP) return replayCam(RP.R);
   if (camMode==='menu' || !P){ const a = now/1000*.07, tz = (P ? P.los : 30) + 6, cx = 24*Math.sin(a), cz = tz - 22*Math.cos(a), y = 6.5; return {x:cx, y, z:cz, yaw:Math.atan2(-cx, tz-cz), pitch:Math.atan2(y-1, Math.hypot(cx, tz-cz)), fp:0}; }
@@ -1197,7 +1201,8 @@ function camTarget(now){
   if (camMode==='kick'){ const b = S.ball, z0 = S.los - 14.5, aim = Math.atan2(-S.bx, 110 - z0);
     if (!b || !b.live) return {x:S.bx, y:2.4, z:z0, yaw:aim, pitch:.05, fp:0};
     const cx = lerp(S.bx, b.x, .35), cy = lerp(2.4, b.y, .35) + 1, cz = lerp(z0, b.z, .35); return {x:cx, y:cy, z:cz, yaw:Math.atan2(b.x-cx, b.z-cz), pitch:Math.atan2(cy-b.y, Math.hypot(b.x-cx, b.z-cz)), fp:0}; }
-  if (camMode==='chase'){ const c = S.carrier; return {x:c.x - CTL.x*1.5, y:6.2, z:c.z - 8.5, yaw:CTL.x*.12, pitch:.5, fp:0}; }
+  if (camMode==='chase'){ const c = S.carrier, h = chaseHead(c), cx = c.x - h[0]*6.4, cz = c.z - h[1]*6.4, cy = 3.2, tx = c.x + h[0]*3.2, tz = c.z + h[1]*3.2, ty = 1.05;
+    return {x:cx, y:cy, z:cz, yaw:Math.atan2(tx-cx, tz-cz), pitch:Math.atan2(cy-ty, Math.hypot(tx-cx, tz-cz)), fp:0}; }
   if (camMode==='intcam'){ const c = S.carrier; return {x:c.x*.8, y:10, z:c.z + 13, yaw:Math.PI, pitch:.62, fp:0}; }
   if (camMode==='result'){ const e = S.endPt || [S.bx, S.los]; const mz = (Math.min(e[1], S.los) + Math.max(e[1], S.los))/2; return {x:e[0]*.55, y:24, z:mz - 15, yaw:0, pitch:1.0, fp:0}; }
   return {...C};
@@ -1208,7 +1213,9 @@ function updateCam(dt, now){
   camT += dt; const k = camFrom ? ease(clamp(camT/camDur, 0, 1)) : 1;
   const f = camFrom || tg;
   let dy = tg.yaw - f.yaw; while (dy > Math.PI) dy -= 2*Math.PI; while (dy < -Math.PI) dy += 2*Math.PI;
-  C.x = lerp(f.x, tg.x, k); C.y = lerp(f.y, tg.y, k) + Math.sin(k*Math.PI)*7*Math.max(0, f.fp - tg.fp); C.z = lerp(f.z, tg.z, k); C.yaw = f.yaw + dy*k; C.pitch = lerp(f.pitch, tg.pitch, k); C.fp = lerp(f.fp, tg.fp, k);
+  const bump = camMode==='result' || camMode==='intcam' ? Math.sin(k*Math.PI)*5*Math.max(0, f.fp - tg.fp) : 0;
+  if (camMode==='chase' && !camFrom){ const s = 1 - Math.exp(-dt*7); C.x = lerp(C.x, tg.x, s); C.y = lerp(C.y, tg.y, s); C.z = lerp(C.z, tg.z, s); C.yaw += wrapAng(tg.yaw - C.yaw)*s; C.pitch = lerp(C.pitch, tg.pitch, s); C.fp = 0; }
+  else { C.x = lerp(f.x, tg.x, k); C.y = lerp(f.y, tg.y, k) + bump; C.z = lerp(f.z, tg.z, k); C.yaw = f.yaw + dy*k; C.pitch = lerp(f.pitch, tg.pitch, k); C.fp = lerp(f.fp, tg.fp, k); }
   if (k >= 1) camFrom = null;
   if (shake > 0){ C.x += (Math.random()-.5)*shake; C.y += (Math.random()-.5)*shake; C.yaw += (Math.random()-.5)*shake*.06; shake = Math.max(0, shake - dt*1.2); }
 }
@@ -1922,6 +1929,7 @@ const GLR = (() => { try {
     const S = P; if (!S) return;
     for (const o of S.all){
       if (o===S.qb && VK.fp > .5) continue;
+      if (pass==='main' && camMode==='chase' && VK.fp < .5 && o !== S.carrier && Math.hypot(o.x - VK.x, o.z - VK.z) < 2.3) continue;
       if (S.phase==='call' && !(o.role==='OL' || o.role==='DL')) continue;
       const dx = o.x - VK.x, dz = o.z - VK.z, dist = Math.hypot(dx, dz);
       posePlayer(o, pass==='depth' ? true : dist > 45 ? true : dist > 20 || inBoard ? 'mid' : false);
