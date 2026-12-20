@@ -437,17 +437,57 @@ golfer.root.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow 
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .008, 20, 1, false, -Math.PI/2, Math.PI), capM); brim.scale.set(1, 1, 1.1); brim.position.set(0, .116, .078); brim.rotation.x = .12; golfer.B.head.add(brim);
   const logo = new THREE.Mesh(new THREE.CircleGeometry(.018, 16), new THREE.MeshStandardMaterial({color:'#f4f4f0'})); logo.position.set(0, .16, .1); logo.rotation.x = -.6; golfer.B.head.add(logo); }
 const steel = new THREE.MeshStandardMaterial({color:'#c9cdd2', roughness:.22, metalness:1}), graph = new THREE.MeshStandardMaterial({color:'#1b1d22', roughness:.35, metalness:.3}), gripM = new THREE.MeshStandardMaterial({color:'#121212', roughness:.8});
-function clubMesh(c){ const g = new THREE.Group(), L = c.len;
-  const sh = new THREE.Mesh(new THREE.CylinderGeometry(.0055, .0075, L, 8), c.wood ? graph : steel); sh.position.y = L/2; g.add(sh);
-  const gp = new THREE.Mesh(new THREE.CylinderGeometry(.0105, .0125, .26, 10), gripM); gp.position.y = .13; g.add(gp);
-  let head;
-  /* the head is laid flat on the ground with its toe pointing away from the golfer once the lie angle is known (setClubLie) */
-  let hw;
-  if (c.putter){ head = new THREE.Mesh(new THREE.BoxGeometry(.1, .025, .03), steel); hw = .045; }
-  else if (c.wood){ const s = c.k === 'Dr' ? 1 : c.k === '3W' ? .78 : .68; head = new THREE.Mesh(new THREE.SphereGeometry(.062*s, 20, 12), graph); head.scale.set(1.35, .5, 1); hw = .07*s; }
-  else { head = new THREE.Mesh(new THREE.BoxGeometry(.078, .045, .012), steel); hw = .036; }
-  head.rotation.order = 'ZYX'; g.userData = {head, hw, fd:c.putter ? .017 : c.wood ? .062*(c.k === 'Dr' ? 1 : c.k === '3W' ? .78 : .68) : .009, loft:c.putter ? .07 : c.wood ? c.la*.6*Math.PI/180 : c.la*.9*Math.PI/180};
-  head.castShadow = true; g.add(head); g.traverse(o => o.castShadow = true); return g; }
+/* club heads are modelled in a "design" frame (x toward the toe, y up, z toward the target) and flipped into the
+   club's local frame, where y points down at address */
+function designToLocal(g){ g = g.index ? g.toNonIndexed() : g; const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+  for (let i=0;i<P.count;i++){ P.setY(i, -P.getY(i)); if (N) N.setY(i, -N.getY(i)); }
+  for (const A of [P, N, U]) if (A){ const s = A.itemSize, a = A.array; for (let i=0;i<A.count;i+=3) for (let k=0;k<s;k++){ const t = a[(i + 1)*s + k]; a[(i + 1)*s + k] = a[(i + 2)*s + k]; a[(i + 2)*s + k] = t; } A.needsUpdate = true; }
+  return g; }
+const faceTex = (() => { const [c, g] = mkC(256, 128); g.fillStyle = '#8d939a'; g.fillRect(0, 0, 256, 128); const id = g.getImageData(0, 0, 256, 128);
+  for (let i=0;i<id.data.length;i+=4){ const n = (Math.random() - .5)*26; id.data[i] += n; id.data[i+1] += n; id.data[i+2] += n; } g.putImageData(id, 0, 0);
+  g.fillStyle = '#2b2f35'; for (let y=14;y<120;y+=9) g.fillRect(34, y, 188, 3); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
+const gripTex = (() => { const [c, g] = mkC(64, 256); g.fillStyle = '#1b1c1f'; g.fillRect(0, 0, 64, 256); g.strokeStyle = '#2c2e33'; g.lineWidth = 1;
+  for (let y=-64;y<256;y+=6){ g.beginPath(); g.moveTo(0, y); g.lineTo(64, y + 32); g.stroke(); g.beginPath(); g.moveTo(0, y + 32); g.lineTo(64, y); g.stroke(); }
+  g.fillStyle = '#c8343a'; g.fillRect(0, 30, 64, 6); g.fillStyle = '#e9e9e4'; g.fillRect(0, 38, 64, 2); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+const gripMat2 = new THREE.MeshStandardMaterial({map:gripTex, roughness:.9}), chrome = new THREE.MeshStandardMaterial({color:'#d9dde2', roughness:.12, metalness:1}), satin = new THREE.MeshStandardMaterial({color:'#b9bec4', roughness:.38, metalness:1});
+const faceMat = new THREE.MeshStandardMaterial({map:faceTex, roughness:.55, metalness:.85}), crownMat = new THREE.MeshPhysicalMaterial({color:'#14161b', roughness:.3, metalness:.4, clearcoat:1, clearcoatRoughness:.08});
+const blackM = new THREE.MeshStandardMaterial({color:'#0d0d0f', roughness:.4}), whiteM = new THREE.MeshStandardMaterial({color:'#f2f2ee', roughness:.5}), graphM = new THREE.MeshStandardMaterial({color:'#1e2229', roughness:.35, metalness:.3});
+function ironHead(){ const g = new THREE.Group();
+  const sh = new THREE.Shape(); sh.moveTo(-.037, -.019); sh.lineTo(.03, -.019); sh.quadraticCurveTo(.043, -.018, .043, -.002); sh.quadraticCurveTo(.043, .021, .031, .024); sh.lineTo(-.026, .007); sh.quadraticCurveTo(-.039, .002, -.039, -.01); sh.quadraticCurveTo(-.039, -.019, -.037, -.019);
+  const blade = new THREE.ExtrudeGeometry(sh, {depth:.005, bevelEnabled:true, bevelThickness:.0012, bevelSize:.0012, bevelSegments:2, curveSegments:10}); blade.translate(0, 0, -.0025);
+  const fl = new THREE.Shape(); fl.moveTo(-.035, -.019); fl.lineTo(.032, -.019); fl.quadraticCurveTo(.04, -.018, .04, -.009); fl.lineTo(-.036, -.006); fl.lineTo(-.035, -.019);
+  const flange = new THREE.ExtrudeGeometry(fl, {depth:.017, bevelEnabled:true, bevelThickness:.002, bevelSize:.002, bevelSegments:2, curveSegments:6}); flange.translate(0, 0, -.019);
+  const bar = new THREE.ExtrudeGeometry((() => { const b = new THREE.Shape(); b.moveTo(-.02, -.006); b.lineTo(.03, -.004); b.lineTo(.03, .003); b.lineTo(-.02, 0); b.lineTo(-.02, -.006); return b; })(), {depth:.006, bevelEnabled:true, bevelThickness:.001, bevelSize:.001, bevelSegments:1}); bar.translate(0, 0, -.009);
+  g.add(new THREE.Mesh(designToLocal(blade), chrome), new THREE.Mesh(designToLocal(flange), satin), new THREE.Mesh(designToLocal(bar), satin));
+  const face = new THREE.Mesh(designToLocal(new THREE.PlaneGeometry(.064, .03).translate(.002, -.003, .0038)), faceMat); g.add(face); return g; }
+function woodHead(s, deep){ const g = new THREE.Group(), b = new THREE.SphereGeometry(1, 36, 22), P = b.attributes.position, zf = .028*s*(deep || 1);
+  for (let i=0;i<P.count;i++){ let x = P.getX(i), y = P.getY(i), z = P.getZ(i); x *= .058*s; y *= .029*s*(deep ? 1.15 : 1); z *= .052*s;
+    if (z < 0) x *= 1 - .22*(-z/(.052*s)); x += .004*s*(-z/(.052*s)); z = Math.min(z, zf); y = Math.max(y, -.025*s*(deep ? 1.15 : 1)); if (y > 0) y *= 1 - .25*Math.max(0, z/(.052*s)); P.setXYZ(i, x, y, z); }
+  b.computeVertexNormals(); g.add(new THREE.Mesh(designToLocal(b), crownMat));
+  const face = new THREE.Mesh(designToLocal(new THREE.CircleGeometry(1, 40).scale(.05*s, .021*s*(deep ? 1.15 : 1), 1).translate(0, -.002*s, zf + .0004)), faceMat); g.add(face);
+  const sole = new THREE.Mesh(designToLocal(new THREE.CircleGeometry(1, 32).scale(.045*s, .035*s, 1).rotateX(Math.PI/2).translate(0, -.0252*s*(deep ? 1.15 : 1), -.008*s)), satin); g.add(sole);
+  const dot = new THREE.Mesh(designToLocal(new THREE.CircleGeometry(.0025, 12).rotateX(-Math.PI/2).translate(0, .0276*s*(deep ? 1.15 : 1)*.98, zf - .012*s)), whiteM); g.add(dot); return g; }
+function putterHead(){ const g = new THREE.Group(), sh = new THREE.Shape(); sh.moveTo(-.048, -.011); sh.lineTo(.048, -.011); sh.quadraticCurveTo(.052, -.011, .052, -.006); sh.lineTo(.052, .008); sh.quadraticCurveTo(.052, .011, .048, .011); sh.lineTo(-.048, .011); sh.quadraticCurveTo(-.052, .011, -.052, .007); sh.lineTo(-.052, -.006); sh.quadraticCurveTo(-.052, -.011, -.048, -.011);
+  const body = new THREE.ExtrudeGeometry(sh, {depth:.012, bevelEnabled:true, bevelThickness:.0015, bevelSize:.0015, bevelSegments:2, curveSegments:8}); body.translate(0, 0, -.004);
+  const fl = new THREE.BoxGeometry(.084, .007, .02).translate(0, -.0075, -.016);
+  g.add(new THREE.Mesh(designToLocal(body), satin), new THREE.Mesh(designToLocal(fl), satin));
+  g.add(new THREE.Mesh(designToLocal(new THREE.BoxGeometry(.0022, .0008, .026).translate(0, .0118, -.007)), whiteM));
+  g.add(new THREE.Mesh(designToLocal(new THREE.PlaneGeometry(.09, .018).translate(0, 0, .0096)), faceMat)); return g; }
+function clubMesh(c){ const g = new THREE.Group(), L = c.len, wood = c.wood && c.k !== '4H', hyb = c.k === '4H';
+  const gp = new THREE.Mesh(new THREE.CylinderGeometry(.0098, .0132, .27, 16, 1), gripMat2); gp.position.y = .135; g.add(gp);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(.0132, .0125, .006, 16), blackM); cap.position.y = -.002; g.add(cap);
+  const shL = L - .27 - .07, sh = new THREE.Mesh(new THREE.CylinderGeometry(.0045, .0072, shL, 10), wood || hyb ? graphM : chrome); sh.position.y = .27 + shL/2; g.add(sh);
+  if (wood || hyb){ const band = new THREE.Mesh(new THREE.CylinderGeometry(.0068, .0071, .05, 10), new THREE.MeshStandardMaterial({color:'#c8343a', roughness:.35})); band.position.y = .36; g.add(band); }
+  const fer = new THREE.Mesh(new THREE.CylinderGeometry(.0058, .0052, .013, 12), blackM); fer.position.y = L - .07; g.add(fer);
+  const hos = new THREE.Mesh(new THREE.CylinderGeometry(.0062, c.putter ? .0055 : .0078, .088, 12), wood ? crownMat : chrome); hos.position.y = L - .026; g.add(hos);
+  let head, hw, fd;
+  if (c.putter){ head = putterHead(); hw = .044; fd = .0115; }
+  else if (wood){ const s = c.k === 'Dr' ? 1 : c.k === '3W' ? .8 : .72; head = woodHead(s); hw = .05*s; fd = .028*s; }
+  else if (hyb){ head = woodHead(.62, 1.25); hw = .03; fd = .022; }
+  else { head = ironHead(); hw = .034; fd = .005; }
+  head.rotation.order = 'ZYX'; head.traverse(o => { if (o.isMesh){ o.castShadow = true; } }); g.add(head);
+  g.userData = {head, hw, fd, loft:c.putter ? .07 : wood ? c.la*.6*Math.PI/180 : c.la*.9*Math.PI/180};
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; }
 function setClubLie(g, L, ph){ const {head, hw, loft} = g.userData; head.rotation.set(loft, 0, Math.PI/2 - ph); head.position.set(Math.sin(ph)*hw, L + .012 + Math.cos(ph)*hw, 0); }
 const clubGs = {}; for (const c of CLUBS){ const m = clubMesh(c); m.visible = false; scene.add(m); clubGs[c.k] = m; }
 const bag = new THREE.Group();
@@ -806,9 +846,9 @@ function grade(M){ const ratio = M.tb/Math.max(.04, M.td), te = Math.log(ratio/3
   const pd = M.path*180/Math.PI, path = Math.abs(pd) < 3 ? 'Straight' : pd > 0 ? (pd > 9 ? 'Way in-to-out' : 'In-to-out') : (pd < -9 ? 'Way out-to-in' : 'Out-to-in');
   return {ratio, te, slow, tempo, pd, path}; }
 function hit(M){
-  hideCard(); aimVis(false); ac(); startAmb();
+  hideCard(); aimVis(false); ac(); startAmb(); M = easeSwing({...M});
   const r = rngF((ROUND.seed ^ (ROUND.hole*977 + S.strokes*131 + 7)) >>> 0), B = S.ball, T = shotDir(), c = S.club, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
-  const Gd = grade(M), kS = ROUND.kS || 1; let v, o;
+  const Gd = easeGrade(grade(M)), kS = (ROUND.kS || 1)*DF().kS; let v, o;
   const wv = H.wind.v, gust = 1 + gauss(r)*.12, wd = (gauss(r))*.12, cw = Math.cos(wd), sw2 = Math.sin(wd), wind = [(wv[0]*cw - wv[1]*sw2)*gust, (wv[0]*sw2 + wv[1]*cw)*gust];
   if (S.putt){
     const dec = SURF[H.lie(B[0], B[2])].dec;
@@ -830,7 +870,7 @@ function hit(M){
   }
   const sim = simulate(H, [B[0], B[1], B[2]], v, o);
   shot = {sim, t:0, start:[...B], T, putt:S.putt, cam0:camC.p.clone(), sideSign:r() < .5 ? -1 : 1, evI:0, club:c, p:M.p, kind:S.swing.k};
-  S.prev = [...B]; S.prevLie = S.lie; S.strokes++; S.tee = false; mode = 'flight'; camMode = 'flight'; hud(); SND.hit(c);
+  S.prev = [...B]; S.prevLie = S.lie; S.strokes++; S.tee = false; mode = 'flight'; camMode = 'flight'; hud(); SND.hit(c, S.putt ? 1 : clamp(1 - Math.abs(Gd.te)*.9 - Math.abs(M.path)*4 - (M.p > 1.03 ? .4 : 0), 0, 1), S.prevLie);
   feedback(M, Gd);
 }
 function feedback(M, Gd){ const el = $('fb'), pw = Math.round(M.p*100), tp = targetP(), off = Math.round((M.p - tp)*100);
@@ -841,7 +881,7 @@ function feedback(M, Gd){ const el = $('fb'), pw = Math.round(M.p*100), tp = tar
 /* address and swipe input */
 const SWG = {ph:'addr', p:0, x:0, pts:[]};
 let role = store.get('role', 'both');
-function enterAddress(){ if (mode !== 'aim') return; mode = 'address'; hideCard(); Object.assign(SWG, {ph:'addr', p:0, x:0, pts:[], auto:null, armT:performance.now() + 600});
+function enterAddress(){ if (mode !== 'aim') return; mode = 'address'; hideCard(); Object.assign(SWG, {ph:'addr', p:0, x:0, pts:[], auto:null, m:null, h:null, armT:performance.now() + 600});
   if (role === 'caddie'){ /* the golfer swings on his own: his own feel for the number, his own tempo */
     const g = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random()); };
     setTimeout(() => { if (mode !== 'address') return; autoStart(); const kS = ROUND.kS || 1; SWG.auto.target = targetP()*(1 + g()*(S.putt ? .035 : .025)*kS); SWG.auto.npc = {tb:.8*(1 + g()*.08), td:.27*(1 + g()*.12), path:g()*(S.putt ? .03 : .045)*kS}; }, 900); return; }
@@ -849,21 +889,21 @@ function enterAddress(){ if (mode !== 'aim') return; mode = 'address'; hideCard(
 function leaveAddress(){ if (mode !== 'address') return; $('pad').classList.add('hide'); mode = 'aim'; showCard(); aimVis(true); }
 let FULL = 220, padTop = 200;
 function padLayout(){ FULL = clamp(Hh*.34, 150, 300); padTop = clamp(Hh*.3, 120, Hh - FULL - 90); const trk = $('trk'); trk.style.top = padTop + 'px'; trk.style.height = (FULL*1.2 + 30) + 'px';
-  $('mkFull').style.top = (FULL + 15) + 'px'; $('mkTgt').style.top = (targetP()*FULL + 15) + 'px'; $('mkTgt').dataset.t = S.putt ? `${S.pace.n}` : S.swing.k === 'full' ? '' : S.swing.n; $('knob').style.top = '15px'; $('padTxt').textContent = S.putt ? 'Pull back to the yellow mark, then push up smoothly through the ball.' : 'Pull down for the backswing, then push straight up through the ball. Swipe off line to curve it.'; }
+  $('mkFull').style.top = (FULL + 15) + 'px'; $('mkTgt').style.top = (targetP()*FULL + 15) + 'px'; $('mkTgt').dataset.t = S.putt ? `${S.pace.n}` : S.swing.k === 'full' ? '' : S.swing.n; $('knob').style.top = '15px'; $('padTxt').textContent = padHelp(); altLayout(); }
 function knob(y){ $('knob').style.top = (15 + clamp(y, -20, FULL*1.2)) + 'px'; }
-function swipeDown(e){ if (mode !== 'address' || SWG.ph !== 'addr' || performance.now() < SWG.armT) return; e.preventDefault(); ac(); Object.assign(SWG, {ph:'back', y0:e.clientY, x0:e.clientX, t0:performance.now()/1000, maxY:e.clientY, xTop:e.clientX, tTop:performance.now()/1000, p:0, pts:[[e.clientX, e.clientY, 0]], id:e.pointerId}); try { e.currentTarget.setPointerCapture(e.pointerId); } catch(_){} }
-function swipeMove(e){ if (mode !== 'address' || e.pointerId !== SWG.id) return; const t = performance.now()/1000, y = e.clientY, x = e.clientX; SWG.pts.push([x, y, SWG.ph === 'down' ? 1 : 0]);
+function swipeDown(e){ if (padAlt(e, 'down')) return; if (mode !== 'address' || SWG.ph !== 'addr' || performance.now() < SWG.armT) return; e.preventDefault(); ac(); Object.assign(SWG, {ph:'back', y0:e.clientY, x0:e.clientX, t0:performance.now()/1000, maxY:e.clientY, xTop:e.clientX, tTop:performance.now()/1000, p:0, pts:[[e.clientX, e.clientY, 0]], id:e.pointerId}); try { e.currentTarget.setPointerCapture(e.pointerId); } catch(_){} }
+function swipeMove(e){ if (swingMode !== 'swipe') return; if (mode !== 'address' || e.pointerId !== SWG.id) return; const t = performance.now()/1000, y = e.clientY, x = e.clientX; SWG.pts.push([x, y, SWG.ph === 'down' ? 1 : 0]);
   if (SWG.ph === 'back'){ if (y > SWG.maxY){ SWG.maxY = y; SWG.xTop = x; SWG.tTop = t; } SWG.p = clamp((SWG.maxY - SWG.y0)/FULL, 0, 1.2); knob(y - SWG.y0);
-    if (y < SWG.maxY - 12 && SWG.p > .06){ SWG.ph = 'down'; SWG.tDown = SWG.tTop; } }
+    if (y < SWG.maxY - 12 && SWG.p > .06){ SWG.ph = 'down'; SWG.tDown = SWG.tTop; SND.whoosh(.22); } }
   else if (SWG.ph === 'down'){ knob(y - SWG.y0); SWG.x = clamp((SWG.maxY - y)/Math.max(1, SWG.maxY - SWG.y0), 0, 1); if (y <= SWG.y0) impactNow(t, x); } }
-function swipeUp(e){ if (mode !== 'address' || e.pointerId !== SWG.id) return; if (SWG.ph === 'down') impactNow(performance.now()/1000, e.clientX, true); else { SWG.ph = 'addr'; SWG.p = 0; knob(0); } }
+function swipeUp(e){ if (padAlt(e, 'up')) return; if (mode !== 'address' || e.pointerId !== SWG.id) return; if (SWG.ph === 'down') impactNow(performance.now()/1000, e.clientX, true); else { SWG.ph = 'addr'; SWG.p = 0; knob(0); } }
 function impactNow(t, x, quit){ if (SWG.ph !== 'down') return; SWG.ph = 'imp'; const len = Math.max(30, SWG.maxY - SWG.y0);
   const path = Math.atan2(x - SWG.xTop, len*1.6)*.8, M = {p:SWG.p*(quit ? .9 : 1), tb:Math.max(.05, SWG.tTop - SWG.t0), td:Math.max(.03, t - SWG.tDown), path};
   $('pad').classList.add('hide'); hit(M); }
 /* keyboard / auto swing: hold space for power, release to swing */
 function autoStart(user){ if (mode !== 'address' || SWG.ph !== 'addr' || (user && performance.now() < SWG.armT)) return; Object.assign(SWG, {ph:'back', auto:{t0:performance.now()/1000}, p:0}); }
 function autoRelease(user){ if (mode !== 'address' || !SWG.auto || SWG.ph !== 'back') return;
-  if (user && performance.now()/1000 - SWG.auto.t0 < .3){ SWG.ph = 'addr'; SWG.p = 0; SWG.auto = null; knob(0); $('padTxt').textContent = 'Swipe the swing yourself, or press and HOLD the auto swing button, then let go at the mark.'; return; } /* a quick tap is not a swing */ SWG.ph = 'down'; SWG.auto.tb = performance.now()/1000 - SWG.auto.t0; SWG.auto.td0 = performance.now()/1000; }
+  if (user && performance.now()/1000 - SWG.auto.t0 < .3){ SWG.ph = 'addr'; SWG.p = 0; SWG.auto = null; knob(0); $('padTxt').textContent = 'Swipe the swing yourself, or press and HOLD the auto swing button, then let go at the mark.'; return; } /* a quick tap is not a swing */ SWG.ph = 'down'; SWG.auto.tb = performance.now()/1000 - SWG.auto.t0; SWG.auto.td0 = performance.now()/1000; SND.whoosh(.27); }
 function autoTick(now){ const a = SWG.auto; if (!a) return; const t = now/1000;
   if (SWG.ph === 'back'){ SWG.p = clamp((t - a.t0)/.95, 0, 1.2); if (a.target != null && SWG.p >= a.target){ SWG.p = a.target; autoRelease(); } knob(SWG.p*FULL); }
   else if (SWG.ph === 'down'){ SWG.x = clamp((t - a.td0)/.27, 0, 1); knob(SWG.p*FULL*(1 - SWG.x)); if (SWG.x >= 1){ SWG.ph = 'imp'; $('pad').classList.add('hide'); const r = Math.random; hit(a.npc ? {p:SWG.p, tb:a.npc.tb, td:a.npc.td, path:a.npc.path} : {p:SWG.p, tb:a.tb, td:.27*(1 + (r() - .5)*.1), path:(r() - .5)*.04}); } } }
@@ -1334,6 +1374,83 @@ $('caReset').onclick = () => { if (confirm('Start a new career? Your current one
 $('caOffers').onclick = e => { const b = e.target.closest('.take'); if (b) carTake(CAR.offers[+b.dataset.i]); };
 $('crGo').onclick = () => { $('cres').classList.add('hide'); carHub(); };
 
+/* ======================= swing styles and difficulty =======================
+   swipe: pull down, push up (tempo and path from the finger).
+   meter: the classic three taps: start, set the power, then stop the bar in the zone for a straight shot.
+   hold:  press and hold anywhere, let go at the mark; the simplest.
+   Difficulty widens or narrows every window and softens or sharpens every miss. */
+const DIFFS = {
+  easy:  {n:'Easy',   snap:.07,  path:.35, te:.35, slow:false, meterT:1.3, zone:.09,  holdPath:.006, kS:.85},
+  normal:{n:'Normal', snap:.025, path:1,   te:1,   slow:true,  meterT:1.0, zone:.05,  holdPath:.014, kS:1},
+  pro:   {n:'Pro',    snap:0,    path:1.25,te:1.25,slow:true,  meterT:.8,  zone:.028, holdPath:.022, kS:1.1},
+};
+let swingMode = store.get('swing', 'swipe'), diff = store.get('diff', 'normal');
+if (!['swipe', 'meter', 'hold'].includes(swingMode)) swingMode = 'swipe'; if (!DIFFS[diff]) diff = 'normal';
+const DF = () => DIFFS[diff];
+/* applied to every swing before the ball flies */
+function easeSwing(M){ const D = DF(), tp = targetP(); if (Math.abs(M.p - tp) < D.snap) M.p = tp; M.path *= D.path; return M; }
+function easeGrade(Gd){ const D = DF(); Gd.te *= D.te; if (!D.slow) Gd.slow = false; return Gd; }
+const padHelp = () => swingMode === 'meter' ? 'Tap to start the swing. Tap again at the yellow mark for power, then tap a third time as the ball passes the green zone.'
+  : swingMode === 'hold' ? 'Press and hold anywhere. Let go when the ball reaches the yellow mark.'
+  : S.putt ? 'Pull back to the yellow mark, then push up smoothly through the ball.' : 'Pull down for the backswing, then push straight up through the ball. Swipe off line to curve it.';
+/* the three-tap meter */
+function meterDown(e){ if (mode !== 'address' || performance.now() < SWG.armT) return; e.preventDefault(); ac(); const t = performance.now()/1000, D = DF();
+  if (SWG.ph === 'addr'){ SWG.ph = 'back'; SWG.m = {t0:t, full:D.meterT}; SWG.p = 0; return; }
+  if (SWG.ph === 'back' && SWG.m){ SWG.m.tb = t - SWG.m.t0; SWG.m.p = SWG.p; SWG.m.t1 = t; SWG.m.ret = .42*D.meterT/1.0; SWG.ph = 'down'; SWG.x = 0; SND.whoosh(SWG.m.ret); return; }
+  if (SWG.ph === 'down' && SWG.m) meterImpact(t); }
+function meterImpact(t){ const m = SWG.m, D = DF(), err = (t - (m.t1 + m.ret))/m.ret; /* <0 early, >0 late, as a share of the return */
+  const inZone = Math.abs(err) <= D.zone, path = inZone ? err/D.zone*.006 : Math.sign(err)*(.006 + (Math.abs(err) - D.zone)*.55);
+  SWG.ph = 'imp'; $('pad').classList.add('hide'); $('mkZone').classList.add('hide');
+  hit({p:m.p, tb:.75, td:.25, path:clamp(path, -.12, .12)/DF().path}); }
+function meterTick(t){ const m = SWG.m; if (!m) return;
+  if (SWG.ph === 'back'){ SWG.p = Math.min(1.18, (t - m.t0)/m.full); knob(SWG.p*FULL); if (SWG.p >= 1.18){ SWG.m.t1 = t; SWG.m.p = SWG.p; SWG.m.ret = .42*DF().meterT; SWG.ph = 'down'; SWG.x = 0; SND.whoosh(SWG.m.ret); } }
+  else if (SWG.ph === 'down'){ SWG.x = clamp((t - m.t1)/m.ret, 0, 1); knob(m.p*FULL*(1 - (t - m.t1)/m.ret)); if (t > m.t1 + m.ret*(1 + DF().zone + .35)) meterImpact(t); } }
+/* hold and release */
+function holdDown(e){ if (mode !== 'address' || SWG.ph !== 'addr' || performance.now() < SWG.armT) return; e.preventDefault(); ac(); SWG.ph = 'back'; SWG.h = {t0:performance.now()/1000, id:e.pointerId}; SWG.p = 0; try { e.currentTarget.setPointerCapture(e.pointerId); } catch(_){} }
+function holdUp(e){ if (mode !== 'address' || !SWG.h || SWG.ph !== 'back') return; const t = performance.now()/1000;
+  if (t - SWG.h.t0 < .18){ SWG.ph = 'addr'; SWG.p = 0; SWG.h = null; knob(0); return; }
+  SWG.h.p = SWG.p; SWG.h.t1 = t; SWG.ph = 'down'; SWG.x = 0; SND.whoosh(.27); }
+function holdTick(t){ const h = SWG.h; if (!h) return;
+  if (SWG.ph === 'back'){ SWG.p = Math.min(1.18, (t - h.t0)/(.95*DF().meterT)); knob(SWG.p*FULL); }
+  else if (SWG.ph === 'down'){ SWG.x = clamp((t - h.t1)/.27, 0, 1); knob(h.p*FULL*(1 - SWG.x)); if (SWG.x >= 1){ SWG.ph = 'imp'; $('pad').classList.add('hide');
+      const g = gauss(Math.random); hit({p:h.p, tb:.75, td:.25, path:g*DF().holdPath/DF().path}); } } }
+/* the pad routes input to the chosen style */
+function padAlt(e, kind){ if (swingMode === 'meter'){ if (kind === 'down') meterDown(e); return true; }
+  if (swingMode === 'hold'){ if (kind === 'down') holdDown(e); else if (kind === 'up') holdUp(e); return true; } return false; }
+function altTick(now){ const t = now/1000; if (swingMode === 'meter') meterTick(t); else if (swingMode === 'hold') holdTick(t); }
+function altLayout(){ const z = $('mkZone'); z.classList.toggle('hide', swingMode !== 'meter'); if (swingMode === 'meter'){ const h = Math.max(8, DF().zone*2*FULL*.9); z.style.top = (15 - h/2) + 'px'; z.style.height = h + 'px'; } }
+
+/* ======================= club sounds =======================
+   built from the physics of each strike: a very short contact click, the head's own ringing modes, a low
+   body thump, and for irons and wedges the turf. A pure strike rings clean; a mishit is duller and buzzier. */
+function strike(parts, vol){ const a = ac(); if (!a || muted) return; const t0 = a.currentTime + .005, out = a.createGain(), comp = a.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = .001; comp.release.value = .08; out.gain.value = vol; out.connect(comp); comp.connect(a.destination);
+  for (const p of parts){
+    if (p.f){ /* a ringing mode */ const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(p.f, t0); if (p.bend) o.frequency.exponentialRampToValueAtTime(p.f*p.bend, t0 + p.d);
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(p.a, t0 + .0008); g.gain.exponentialRampToValueAtTime(.0001, t0 + p.d); o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + p.d + .02); }
+    else { /* a burst of filtered noise */ const n = Math.max(1, Math.floor(a.sampleRate*p.d)), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); let l = 0;
+      for (let i=0;i<n;i++){ const w = Math.random()*2 - 1; l = p.brown ? l*.96 + w*.2 : w; d[i] = l*Math.pow(1 - i/n, p.k || 4); }
+      const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = p.type || 'bandpass'; f.frequency.value = p.fc; f.Q.value = p.q || 1; const g = a.createGain(); g.gain.value = p.a;
+      s.connect(f); f.connect(g); g.connect(out); s.start(t0 + (p.at || 0)); } } }
+SND.hit = (c, q = 1, lie = 1) => { const pure = clamp(q, 0, 1), dull = 1 - pure, v = (x, y) => x + (y - x)*Math.random();
+  if (c.putter){ strike([{d:.004, fc:4200, q:.8, a:.5}, {f:v(1020, 1080), d:.09, a:.5*pure + .2}, {f:v(2350, 2450), d:.05, a:.22}, {f:3900, d:.03, a:.08}], .55); return; }
+  if (c.wood){ /* titanium driver / fairway wood: a sharp crack and a bright, hollow ping */ const s = c.k === 'Dr' ? 1 : .88;
+    strike([{d:.006, fc:3800, q:.5, a:1.1}, {d:.03, fc:900, q:.7, a:.5, k:6},
+      {f:v(3150, 3350)/s, d:.11*pure + .03, a:.42*pure + .08, bend:.985}, {f:v(4550, 4800)/s, d:.07*pure + .02, a:.3*pure}, {f:v(6100, 6400)/s, d:.04, a:.16*pure}, {f:v(1750, 1850)/s, d:.05, a:.18 + .2*dull},
+      {f:140, d:.05, a:.55, bend:.7}, {d:.12, fc:400, q:.6, a:.35*dull, type:'lowpass'}], 1.0); return; }
+  /* irons and wedges: a dense, crisp click, short ring, then turf */ const w = c.k.endsWith('W') && c.k !== '3W' && c.k !== '5W', ring = w ? 1.15 : 1;
+  strike([{d:.004, fc:5200, q:.6, a:1}, {d:.02, fc:2400, q:.9, a:.6, k:5},
+    {f:v(2600, 2800)*ring, d:.035*pure + .012, a:.35*pure + .05}, {f:v(4100, 4300)*ring, d:.02, a:.18*pure}, {f:v(1300, 1450), d:.03, a:.15 + .25*dull},
+    {f:120, d:.045, a:.5, bend:.75}, ...(lie !== 5 ? [{d:.16, fc:700, q:.5, a:.55, brown:1, at:.008, type:'lowpass', k:2}, {d:.09, fc:2600, q:.7, a:.18, at:.01, k:3}] : [])], .95); };
+SND.whoosh = (dur = .25) => { const a = ac(); if (!a || muted) return; const n = Math.floor(a.sampleRate*(dur + .25)), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0), pk = dur/(dur + .25);
+  for (let i=0;i<n;i++){ const u = i/n, env = u < pk ? Math.pow(u/pk, 2.2) : Math.pow(1 - (u - pk)/(1 - pk), 1.8); d[i] = (Math.random()*2 - 1)*env; }
+  const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4; const t0 = a.currentTime;
+  f.frequency.setValueAtTime(350, t0); f.frequency.exponentialRampToValueAtTime(1700, t0 + dur); f.frequency.exponentialRampToValueAtTime(600, t0 + dur + .25);
+  const g = a.createGain(); g.gain.value = .22; s.connect(f); f.connect(g); g.connect(a.destination); s.start(t0); };
+SND.land = (lie = 1) => { if (lie === 3) return strike([{d:.12, fc:3000, q:.4, a:.35, k:2}, {d:.08, fc:600, q:.6, a:.3}], .7); /* sand: a soft spray */
+  if (lie === 2) return strike([{d:.03, fc:500, q:.8, a:.35}, {f:180, d:.04, a:.25, bend:.8}], .55);
+  strike([{d:.05, fc:420, q:.7, a:.45}, {f:110, d:.06, a:.3, bend:.8}, {d:.04, fc:1800, q:.8, a:.08}], .65); };
+
 /* ======================= main loop ======================= */
 let last = performance.now(), perf = {t:0, n:0, w:0};
 let gfxMode = store.get('gfx', 'auto');
@@ -1343,10 +1460,10 @@ function frame(now){
   if (gfxMode === 'auto' && !document.hidden){ perf.t += dt; perf.n++; if (perf.t > 2.5){ const fps = perf.n/perf.t; perf.t = 0; perf.n = 0; perf.w++; if (perf.w > 1 && fps < 40 && QL > 0){ store.set('gfxAuto', QL - 1); setQuality(QL - 1); if (H && S) buildBlades(H, S.ball[0], S.ball[2]); perf.w = 0; } } }
   /* game time */
   if (mode === 'intro'){ introT += dt; introCam(introT); if (introT > 6) endIntro(); }
-  if (mode === 'address' && S){ autoTick(now); golferPose(SWG.ph === 'back' ? swingAt('back', 1, SWG.p, S.putt) : SWG.ph === 'down' ? swingAt('down', SWG.x, SWG.p, S.putt) : swingAt('addr')); }
+  if (mode === 'address' && S){ autoTick(now); altTick(now); golferPose(SWG.ph === 'back' ? swingAt('back', 1, SWG.p, S.putt) : SWG.ph === 'down' ? swingAt('down', SWG.x, SWG.p, S.putt) : swingAt('addr')); }
   if (mode === 'flight' && shot){
     let rate = 1; if (shot.sim.landed && shot.t > shot.sim.landed[3] + 2.5) rate = 2.2; shot.t += dt*rate;
-    while (shot.evI < shot.sim.ev.length && shot.sim.ev[shot.evI].t <= shot.t){ const e = shot.sim.ev[shot.evI++]; if (e.type === 'splash') SND.splash(); else if (e.type === 'tree') SND.tree(); else if (e.type === 'land') SND.land(); else if (e.type === 'cup') SND.cup(); }
+    while (shot.evI < shot.sim.ev.length && shot.sim.ev[shot.evI].t <= shot.t){ const e = shot.sim.ev[shot.evI++]; if (e.type === 'splash') SND.splash(); else if (e.type === 'tree') SND.tree(); else if (e.type === 'land'){ const q = ballAt(shot.t); SND.land(H.lie(q[0], q[2])); } else if (e.type === 'cup') SND.cup(); }
     golferPose(swingAt('follow', clamp(shot.t/(shot.putt ? .7 : 1.0), 0, 1), shot.p, shot.putt, shot.kind));
     { const p = ballAt(shot.t); ballM.position.set(p[0], p[1], p[2]); if (!shot.putt) drawTracer(shot.sim.pts, shot.t); camMode = 'flight'; }
     if (shot.t > shot.sim.T + .7 && !shot.done){ shot.done = 1; finishShot(); }
@@ -1379,9 +1496,13 @@ function showMenu(){ mode = 'menu'; camMode = 'menu'; $('menu').classList.remove
   const d = store.get('daily', null), dd = d && d.date === today();
   $('dTitle').textContent = `Today's round · ${new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}`;
   $('dDesc').textContent = dd ? `You shot ${d.tot} (${parTxt(d.t)}) on ${d.n} holes today. Play it again or try a random course.` : `${nHoles} holes, same course and wind for everyone today. Breezy, firm greens.`;
-  document.querySelectorAll('#holesPick button').forEach(b => b.classList.toggle('on', +b.dataset.n === nHoles)); document.querySelectorAll('#rolePick button').forEach(b => b.classList.toggle('on', b.dataset.r === role)); }
+  document.querySelectorAll('#holesPick button').forEach(b => b.classList.toggle('on', +b.dataset.n === nHoles)); document.querySelectorAll('#rolePick button').forEach(b => b.classList.toggle('on', b.dataset.r === role));
+  document.querySelectorAll('#swingPick button').forEach(b => b.classList.toggle('on', b.dataset.s === swingMode)); document.querySelectorAll('#diffPick button').forEach(b => b.classList.toggle('on', b.dataset.d === diff));
+  $('swingPick').style.display = $('diffPick').style.display = role === 'caddie' ? 'none' : ''; }
 function begin(daily){ ac(); startAmb(); $('menu').classList.add('hide'); $('over').classList.add('hide'); newRound(daily); }
 $('bCareer').onclick = () => { ac(); startAmb(); carHub(); }; $('bDaily').onclick = () => begin(true); $('bQuick').onclick = () => begin(false);
+$('swingPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; swingMode = b.dataset.s; store.set('swing', swingMode); showMenu(); });
+$('diffPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; diff = b.dataset.d; store.set('diff', diff); showMenu(); });
 $('rolePick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; role = b.dataset.r; store.set('role', role); showMenu(); });
 $('holesPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; nHoles = +b.dataset.n; store.set('holes', nHoles); showMenu(); });
 const talkLbl = () => $('bTalk').textContent = 'Commentary: ' + {voice:'Voice', captions:'Captions', off:'Off'}[talkMode]; talkLbl();
@@ -1399,4 +1520,4 @@ applyGfx(); resize();
 { const seed = hashS('caddie' + today() + nHoles), r = rngF(seed); ROUND = {daily:true, seed, pars:roundPars(r, nHoles), scores:[], hole:0, windBase:4 + r()*10, windDir:r()*Math.PI*2}; loadHole(0); ballM.visible = false; golfer.root.visible = false; bag.visible = false; for (const k in clubGs) clubGs[k].visible = false; }
 showMenu();
 requestAnimationFrame(frame);
-window.__g = {lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
+window.__g = {clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
