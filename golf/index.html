@@ -74,6 +74,7 @@
 #pad{position:fixed;inset:var(--hud) 0 0 0;z-index:7;touch-action:none;cursor:grab}
 #trk{position:absolute;left:50%;width:56px;margin-left:-28px;border-radius:28px;background:linear-gradient(#ffffff26,#ffffff0c);box-shadow:inset 0 0 0 2px #ffffff40;pointer-events:none}
 #trk i{position:absolute;left:-14px;right:-14px;height:3px;border-radius:2px;background:#fff}
+#mkZone{background:#6fdc5a66!important;box-shadow:0 0 10px #6fdc5a;border-radius:4px!important}
 #trk i::after{content:attr(data-t);position:absolute;left:100%;margin-left:8px;top:-9px;font:700 13px Barlow,sans-serif;white-space:nowrap;color:#fff;text-shadow:0 1px 3px #000}
 #mkTgt{background:var(--acc)!important;height:5px!important;box-shadow:0 0 10px var(--acc)}
 #mkTgt::after{color:var(--acc2)!important}
@@ -123,7 +124,7 @@
   <div class="ctl"><button class="sm" id="bBook">Yardage book</button><button class="go" id="bGo">Address the ball</button></div>
 </div>
 
-<div id="pad" class="hide"><div id="trk"><i id="mkFull" data-t="Full"></i><i id="mkTgt"></i><b id="knob"></b></div>
+<div id="pad" class="hide"><div id="trk"><i id="mkFull" data-t="Full"></i><i id="mkTgt"></i><i id="mkZone" class="hide"></i><b id="knob"></b></div>
   <p id="padTxt">Pull down, then push up through the ball.</p>
   <div class="pb"><button id="padBack">Back to the bag</button><button id="padAuto">Press &amp; hold: auto swing</button></div></div>
 <div id="fb" class="hide"></div>
@@ -140,6 +141,8 @@
     <p class="sub">You're on the bag. Read the wind, the lie and the green, pick the club and the line, and keep your player under par.</p>
     <div class="card"><h3 id="dTitle">Today's round</h3><p id="dDesc">Nine holes.</p></div>
     <div class="chips" id="rolePick" style="justify-content:center;margin-bottom:6px"><button data-r="both" class="on">Caddie &amp; player<small>you swing</small></button><button data-r="caddie">Caddie only<small>he swings</small></button></div>
+    <div class="chips" id="swingPick" style="justify-content:center;margin-bottom:6px"><button data-s="swipe" class="on">Swipe<small>pull &amp; push</small></button><button data-s="meter">Tap meter<small>3 taps</small></button><button data-s="hold">Hold<small>hold &amp; let go</small></button></div>
+    <div class="chips" id="diffPick" style="justify-content:center;margin-bottom:6px"><button data-d="easy">Easy</button><button data-d="normal" class="on">Normal</button><button data-d="pro">Pro</button></div>
     <div class="chips" id="holesPick" style="justify-content:center;margin-bottom:10px"><button data-n="9" class="on">9 holes</button><button data-n="18">18 holes</button></div>
     <button class="big" id="bCareer">Career mode</button>
     <button class="big" id="bDaily" style="background:var(--cream)">Play today's round</button>
