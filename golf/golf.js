@@ -686,7 +686,7 @@ function feedback(M, Gd){ const el = $('fb'), pw = Math.round(M.p*100), tp = tar
 /* address and swipe input */
 const SWG = {ph:'addr', p:0, x:0, pts:[]};
 let role = store.get('role', 'both');
-function enterAddress(){ if (mode !== 'aim') return; mode = 'address'; hideCard(); Object.assign(SWG, {ph:'addr', p:0, x:0, pts:[], auto:null});
+function enterAddress(){ if (mode !== 'aim') return; mode = 'address'; hideCard(); Object.assign(SWG, {ph:'addr', p:0, x:0, pts:[], auto:null, armT:performance.now() + 600});
   if (role === 'caddie'){ /* the golfer swings on his own: his own feel for the number, his own tempo */
     const g = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random()); };
     setTimeout(() => { if (mode !== 'address') return; autoStart(); SWG.auto.target = targetP()*(1 + g()*(S.putt ? .035 : .025)); SWG.auto.npc = {tb:.8*(1 + g()*.08), td:.27*(1 + g()*.12), path:g()*(S.putt ? .03 : .045)}; }, 900); return; }
@@ -696,7 +696,7 @@ let FULL = 220, padTop = 200;
 function padLayout(){ FULL = clamp(Hh*.34, 150, 300); padTop = clamp(Hh*.3, 120, Hh - FULL - 90); const trk = $('trk'); trk.style.top = padTop + 'px'; trk.style.height = (FULL*1.2 + 30) + 'px';
   $('mkFull').style.top = (FULL + 15) + 'px'; $('mkTgt').style.top = (targetP()*FULL + 15) + 'px'; $('mkTgt').dataset.t = S.putt ? `${S.pace.n}` : S.swing.k === 'full' ? '' : S.swing.n; $('knob').style.top = '15px'; $('padTxt').textContent = S.putt ? 'Pull back to the yellow mark, then push up smoothly through the ball.' : 'Pull down for the backswing, then push straight up through the ball. Swipe off line to curve it.'; }
 function knob(y){ $('knob').style.top = (15 + clamp(y, -20, FULL*1.2)) + 'px'; }
-function swipeDown(e){ if (mode !== 'address' || SWG.ph !== 'addr') return; e.preventDefault(); ac(); Object.assign(SWG, {ph:'back', y0:e.clientY, x0:e.clientX, t0:performance.now()/1000, maxY:e.clientY, xTop:e.clientX, tTop:performance.now()/1000, p:0, pts:[[e.clientX, e.clientY, 0]], id:e.pointerId}); try { e.currentTarget.setPointerCapture(e.pointerId); } catch(_){} }
+function swipeDown(e){ if (mode !== 'address' || SWG.ph !== 'addr' || performance.now() < SWG.armT) return; e.preventDefault(); ac(); Object.assign(SWG, {ph:'back', y0:e.clientY, x0:e.clientX, t0:performance.now()/1000, maxY:e.clientY, xTop:e.clientX, tTop:performance.now()/1000, p:0, pts:[[e.clientX, e.clientY, 0]], id:e.pointerId}); try { e.currentTarget.setPointerCapture(e.pointerId); } catch(_){} }
 function swipeMove(e){ if (mode !== 'address' || e.pointerId !== SWG.id) return; const t = performance.now()/1000, y = e.clientY, x = e.clientX; SWG.pts.push([x, y, SWG.ph === 'down' ? 1 : 0]);
   if (SWG.ph === 'back'){ if (y > SWG.maxY){ SWG.maxY = y; SWG.xTop = x; SWG.tTop = t; } SWG.p = clamp((SWG.maxY - SWG.y0)/FULL, 0, 1.2); knob(y - SWG.y0);
     if (y < SWG.maxY - 12 && SWG.p > .06){ SWG.ph = 'down'; SWG.tDown = SWG.tTop; } }
@@ -706,8 +706,9 @@ function impactNow(t, x, quit){ if (SWG.ph !== 'down') return; SWG.ph = 'imp'; c
   const path = Math.atan2(x - SWG.xTop, len*1.6)*.8, M = {p:SWG.p*(quit ? .9 : 1), tb:Math.max(.05, SWG.tTop - SWG.t0), td:Math.max(.03, t - SWG.tDown), path};
   $('pad').classList.add('hide'); hit(M); }
 /* keyboard / auto swing: hold space for power, release to swing */
-function autoStart(){ if (mode !== 'address' || SWG.ph !== 'addr') return; Object.assign(SWG, {ph:'back', auto:{t0:performance.now()/1000}, p:0}); }
-function autoRelease(){ if (mode !== 'address' || !SWG.auto || SWG.ph !== 'back') return; SWG.ph = 'down'; SWG.auto.tb = performance.now()/1000 - SWG.auto.t0; SWG.auto.td0 = performance.now()/1000; }
+function autoStart(user){ if (mode !== 'address' || SWG.ph !== 'addr' || (user && performance.now() < SWG.armT)) return; Object.assign(SWG, {ph:'back', auto:{t0:performance.now()/1000}, p:0}); }
+function autoRelease(user){ if (mode !== 'address' || !SWG.auto || SWG.ph !== 'back') return;
+  if (user && performance.now()/1000 - SWG.auto.t0 < .3){ SWG.ph = 'addr'; SWG.p = 0; SWG.auto = null; knob(0); $('padTxt').textContent = 'Swipe the swing yourself, or press and HOLD the auto swing button, then let go at the mark.'; return; } /* a quick tap is not a swing */ SWG.ph = 'down'; SWG.auto.tb = performance.now()/1000 - SWG.auto.t0; SWG.auto.td0 = performance.now()/1000; }
 function autoTick(now){ const a = SWG.auto; if (!a) return; const t = now/1000;
   if (SWG.ph === 'back'){ SWG.p = clamp((t - a.t0)/.95, 0, 1.2); if (a.target != null && SWG.p >= a.target){ SWG.p = a.target; autoRelease(); } knob(SWG.p*FULL); }
   else if (SWG.ph === 'down'){ SWG.x = clamp((t - a.td0)/.27, 0, 1); knob(SWG.p*FULL*(1 - SWG.x)); if (SWG.x >= 1){ SWG.ph = 'imp'; $('pad').classList.add('hide'); const r = Math.random; hit(a.npc ? {p:SWG.p, tb:a.npc.tb, td:a.npc.td, path:a.npc.path} : {p:SWG.p, tb:a.tb, td:.27*(1 + (r() - .5)*.1), path:(r() - .5)*.04}); } } }
@@ -854,7 +855,7 @@ addEventListener('keydown', e => { if (e.repeat) return; if (mode === 'aim' && e
 addEventListener('keyup', e => { if (e.key === ' ' && mode === 'address'){ e.preventDefault(); autoRelease(); } });
 $('pad').addEventListener('pointerdown', swipeDown); $('pad').addEventListener('pointermove', swipeMove); $('pad').addEventListener('pointerup', swipeUp); $('pad').addEventListener('pointercancel', swipeUp);
 $('padBack').addEventListener('pointerdown', e => e.stopPropagation()); $('padBack').onclick = leaveAddress;
-$('padAuto').addEventListener('pointerdown', e => { e.stopPropagation(); autoStart(); }); $('padAuto').addEventListener('pointerup', e => { e.stopPropagation(); autoRelease(); });
+$('padAuto').addEventListener('pointerdown', e => { e.stopPropagation(); autoStart(true); }); $('padAuto').addEventListener('pointerup', e => { e.stopPropagation(); autoRelease(true); }); $('padAuto').addEventListener('pointercancel', e => { e.stopPropagation(); autoRelease(true); });
 
 /* ======================= overlay labels ======================= */
 const ov = $('cv').getContext('2d');
