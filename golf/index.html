@@ -49,6 +49,24 @@
 .sc .b{color:#ff8a6a}.sc .g{color:#8dff6a}.sc .e{color:var(--acc2)}
 #callout small{max-width:90vw;white-space:normal}
 #cv{pointer-events:none}
+.ch{font:700 54px/.9 Teko,sans-serif;margin:0;text-align:center}
+#career,#cres{background:linear-gradient(180deg,#0b1d13f2,#10261af7 40%,#10261afa)}
+#career .in,#cres .in{padding-top:calc(env(safe-area-inset-top) + 24px)}
+#career h4,#cres h4{margin:14px 0 4px;font:600 24px/1 Teko,sans-serif;letter-spacing:.03em}
+.camsg{background:#e8c54722;border:1px solid #e8c54766;border-radius:12px;padding:8px 12px;font-weight:600;text-align:center}
+.camsg:empty{display:none}
+.cstats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.cstats div{background:#ffffff10;border-radius:10px;padding:6px 8px;text-align:center}
+.cstats small{display:block;font-size:11px;font-weight:700;opacity:.7;text-transform:uppercase}
+.cstats b{display:block;font:600 26px/1.05 Teko,sans-serif}
+.cstats em{display:block;font-style:normal;font-size:11px;opacity:.8}
+#career .card h3{margin:0 0 2px}#career .card p{margin:2px 0}
+.tiny{font-size:12px;opacity:.75}
+.bar{height:10px;border-radius:6px;background:#ffffff1c;overflow:hidden;margin:6px 0 2px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#e8735a,#e8c547,#7fdc6a)}
+.sc tr.me td{color:var(--acc2);background:#e8c5471a}
+.offer{display:flex;align-items:center;gap:10px;background:#ffffff10;border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.offer div{flex:1}.offer b{display:block}.offer small{opacity:.75}
+.offer button{height:40px;padding:0 14px;border-radius:10px;background:var(--acc);color:#1a1a12;font-weight:700}
 #booth{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + var(--hud) + 78px);z-index:6;max-width:min(78vw,420px);pointer-events:none;opacity:0;transform:translateX(-12px);transition:opacity .25s,transform .25s}
 #booth.on{opacity:1;transform:none}
 #booth b{display:inline-block;font:700 12px Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;background:var(--acc);color:#1a1a12;padding:3px 9px;border-radius:6px 6px 0 0}
@@ -123,7 +141,8 @@
     <div class="card"><h3 id="dTitle">Today's round</h3><p id="dDesc">Nine holes.</p></div>
     <div class="chips" id="rolePick" style="justify-content:center;margin-bottom:6px"><button data-r="both" class="on">Caddie &amp; player<small>you swing</small></button><button data-r="caddie">Caddie only<small>he swings</small></button></div>
     <div class="chips" id="holesPick" style="justify-content:center;margin-bottom:10px"><button data-n="9" class="on">9 holes</button><button data-n="18">18 holes</button></div>
-    <button class="big" id="bDaily">Play today's round</button>
+    <button class="big" id="bCareer">Career mode</button>
+    <button class="big" id="bDaily" style="background:var(--cream)">Play today's round</button>
     <button class="ghost" id="bQuick">Quick round (random course)</button>
     <div class="row2"><button class="ghost" id="bGfx">Graphics: Auto</button><button class="ghost" id="bFs2">Full screen</button></div>
     <button class="ghost" id="bTalk">Commentary: Voice</button>
@@ -134,6 +153,37 @@
       <li><b>3</b><span>Then swing it: pull down to the mark for the backswing and push straight up through the ball. Tempo and a straight path matter; swipe off line to draw or fade it. (Hold Space on a keyboard.)</span></li>
       <li><b>4</b><span>On the green, read the slope: choose how many cups to aim outside the hole and how firm to hit it.</span></li>
     </ul>
+  </div>
+</section>
+
+<section id="career" class="screen hide">
+  <div class="in">
+    <h2 class="ch">CAREER</h2>
+    <p class="sub" id="caTier"></p>
+    <p class="camsg" id="caMsg"></p>
+    <div class="cstats" id="caStats"></div>
+    <div class="card" id="caPlayer"></div>
+    <div class="card" id="caEvent"></div>
+    <h4 id="caOffersH" class="hide">Offers</h4>
+    <div id="caOffers"></div>
+    <button class="big" id="caPlay">Play this event</button>
+    <h4>Money list</h4>
+    <table class="sc" id="caList"></table>
+    <h4>Recent events</h4>
+    <table class="sc" id="caHist"></table>
+    <div class="row2"><button class="ghost" id="caBack">Menu</button><button class="ghost" id="caReset">New career</button></div>
+    <p class="tiny">Your player's skill sets how much his shots scatter. Good calls build his trust in you; good finishes build your reputation, and better players will ask you to carry their bag.</p>
+  </div>
+</section>
+
+<section id="cres" class="screen hide">
+  <div class="in">
+    <h2 id="crT" class="ch">1st place</h2>
+    <p class="sub" id="crS"></p>
+    <table class="sc" id="crBoard"></table>
+    <div class="cstats" id="crPay"></div>
+    <p class="camsg" id="crNext"></p>
+    <button class="big" id="crGo">Continue</button>
   </div>
 </section>
 
