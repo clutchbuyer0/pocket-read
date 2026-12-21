@@ -35,7 +35,25 @@ const CLUBS = [
   {k:'SW', n:'Sand wedge', c:97, la:36, cl:.27, sp:.42, len:.9, roll:.08, sd:.037},
   {k:'LW', n:'Lob wedge', c:78, la:42, cl:.28, sp:.46, len:.89, roll:.06, sd:.04},
   {k:'Pt', n:'Putter', c:0, la:0, cl:0, sp:0, len:.86, putter:1}];
-const SWINGS = [{k:'full', n:'Full', p:1}, {k:'knock', n:'Knockdown', p:.93, la:-4, cl:.75}, {k:'34', n:'¾', p:.84, la:2}, {k:'half', n:'½', p:.62, la:4}, {k:'chip', n:'Chip', p:.32, la:-2, cl:.6}];
+const SWINGS = [{k:'full', n:'Full', p:1, d:'stock'}, {k:'sting', n:'Stinger', p:.9, la:-6, cl:.6, spn:.5, d:'low runner'}, {k:'knock', n:'Knockdown', p:.93, la:-4, cl:.75, spn:.8, d:'low'},
+  {k:'34', n:'¾', p:.84, la:2, d:'84%'}, {k:'half', n:'Pitch', p:.62, la:4, d:'½ swing'}, {k:'punch', n:'Punch out', p:.42, la:-9, cl:.4, spn:.3, d:'under trees'},
+  {k:'chip', n:'Chip', p:.32, la:-2, cl:.6, d:'short'}, {k:'bump', n:'Bump & run', p:.24, la:-10, cl:.4, spn:.25, d:'rolls out'}, {k:'flop', n:'Flop', p:.4, la:18, cl:1.15, spn:1.5, d:'high, soft'},
+  {k:'splash', n:'Splash', p:.5, la:12, cl:.9, spn:1.1, d:'bunker', sand:1}];
+const SHAPES = [{k:'str', n:'Straight', t:0}, {k:'draw', n:'Draw', t:-.26, d:'right to left'}, {k:'fade', n:'Fade', t:.24, d:'left to right'}, {k:'hook', n:'Hook', t:-.6, d:'big draw'}, {k:'slice', n:'Slice', t:.58, d:'big fade'}];
+const HEIGHTS = [{k:'low', n:'Low', la:-3.5, cl:.88, spn:.85}, {k:'mid', n:'Stock', la:0, cl:1, spn:1}, {k:'high', n:'High', la:3.5, cl:1.12, spn:1.15}];
+const FIXH = ['flop', 'splash', 'bump', 'punch', 'sting'];
+/* one shot call = swing type + height, as the physics sees it */
+function shotSpec(sw, ht){ ht = ht || HEIGHTS[1]; if (FIXH.includes(sw.k)) ht = HEIGHTS[1];
+  return {k:sw.k + ht.k, n:sw.n, p:sw.p, la:(sw.la || 0) + ht.la, cl:(sw.cl || 1)*ht.cl, spn:(sw.spn || 1)*ht.spn, base:sw.k}; }
+/* how far a curve bends off its start line on flat ground, so the golfer can aim it to finish on target: returns [start yaw, peak offset as a share of carry] */
+const SHP = new Map();
+function shapeAim(v, la, cl, tilt){ const key = v.toFixed(1) + '|' + la.toFixed(3) + '|' + cl.toFixed(3) + '|' + tilt; if (SHP.has(key)) return SHP.get(key);
+  let x = 0, y = 0, z = 0, vx = v*Math.cos(la), vy = v*Math.sin(la), vz = 0, t = 0; const dt = 1/200; let zmax = 0, xs = [];
+  while (t < 15){ const sp = Math.hypot(vx, vy, vz), ux = vx/sp, uy = vy/sp, uz = vz/sp; let nx = -uy*ux, ny = 1 - uy*uy, nz = -uy*uz; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+    const cx = uy*nz - uz*ny, cy = uz*nx - ux*nz, cz = ux*ny - uy*nx, ct = Math.cos(tilt), st = Math.sin(tilt), lx = nx*ct + cx*st, ly = ny*ct + cy*st, lz = nz*ct + cz*st, L = KL*cl*Math.exp(-t/7)*sp*sp;
+    vx += (-KD*sp*vx + L*lx)*dt; vy += (-9.81 - KD*sp*vy + L*ly)*dt; vz += (-KD*sp*vz + L*lz)*dt; x += vx*dt; y += vy*dt; z += vz*dt; t += dt; xs.push([x, z]); if (y < 0 && vy < 0) break; }
+  const yaw = -Math.atan2(z, x); let pk = 0; for (const [a, b] of xs){ const o = b + Math.tan(yaw)*a; if (Math.abs(o) > Math.abs(pk)) pk = o; }
+  const r = [yaw, x > 1 ? pk/x : 0, xs]; SHP.set(key, r); return r; }
 const PACES = [{k:'die', n:'Die it', e:.25}, {k:'firm', n:'Firm', e:.6}, {k:'charge', n:'Charge', e:1.1}];
 
 /* lies: 0 rough 1 fairway 2 green 3 sand 4 water 5 tee 6 fringe 7 deep rough */
@@ -810,6 +828,7 @@ function lieFactor(lie, club, distToPin){
   return {c:club.k === 'Dr' ? .93 : 1, sp:1, sd:club.k === 'Dr' ? 1.3 : 1, la:0};
 }
 function stockCarry(club, sw){ return club.c*sw.p; }
+const curSpec = () => shotSpec(S.swing, S.height);
 function prepareShot(){
   mode = 'aim'; camMode = 'caddie'; look.yaw = look.pitch = 0;
   const B = S.ball, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
@@ -820,8 +839,9 @@ function prepareShot(){
   else {
     const lf = lieFactor(S.lie, CLUBS[6], dPin);
     let best = null; for (const c of CLUBS) if (!c.putter && (S.lie !== 5 || true)){ if (S.lie !== 5 && c.k === 'Dr') continue; const cr = c.c/YD*lf.c; if (!best || Math.abs(cr - dPin) < Math.abs(best.c/YD*lf.c - dPin)) best = c; }
-    S.swing = SWINGS[0];
-    if (dPin*YD < 60){ best = CLUBS.find(c => c.k === 'LW'); S.swing = dPin*YD < 25 ? SWINGS[4] : SWINGS[3]; if (dPin*YD < 40 && dPin*YD > 25) S.swing = SWINGS[3]; }
+    S.swing = SWINGS[0]; S.shape = SHAPES[0]; S.height = HEIGHTS[1];
+    if (dPin*YD < 60){ best = CLUBS.find(c => c.k === 'LW'); S.swing = dPin*YD < 25 ? SWINGS.find(s => s.k === 'chip') : SWINGS.find(s => s.k === 'half'); }
+    if (S.lie === 3 && dPin*YD < 45){ best = CLUBS.find(c => c.k === 'SW'); S.swing = SWINGS.find(s => s.k === 'splash'); }
     if (best.c/YD*lf.c < dPin - 25 && H.par > 3 && S.tee) best = CLUBS[0];
     S.club = best;
     const carry = best.c*S.swing.p/YD*lf.c;
@@ -859,17 +879,17 @@ function hit(M){
     const sp = Math.sqrt(2*.62*PUTT_MAX(dist))*clamp(M.p, 0, 1.1)*(1 + gauss(r)*.012*kS)*(Gd.slow ? .97 : 1);
     v = [ddx*sp, 0, ddz*sp]; o = {roll:true, wind:[0, 0], cl:0, spin:0, r};
   } else {
-    const sw = S.swing, lf = lieFactor(S.lie, c, dPin), base = speedFor(c, SWINGS[0])*(sw.k === 'knock' ? .965 : 1), mis = r() < .02*kS + Math.max(0, M.p - 1)*.25 + Math.abs(Gd.te)*.03;
-    const pw = M.p <= 1 ? Math.pow(Math.max(.05, M.p), .82) : 1 + (M.p - 1)*.32, over = 1 + Math.max(0, M.p - 1)*5;
+    const sw = curSpec(), shp = S.shape || SHAPES[0], lf = lieFactor(S.lie, c, dPin), base = speedFor(c, sw)/Math.pow(sw.p, .82), mis = r() < .02*kS + Math.max(0, M.p - 1)*.25 + Math.abs(Gd.te)*.03;
+    const pw = M.p <= sw.p ? Math.pow(Math.max(.05, M.p), .82) : Math.pow(sw.p, .82)*(1 + (M.p/sw.p - 1)*.32), over = 1 + Math.max(0, M.p - 1)*5;
     const sp = base*pw*Math.pow(lf.c, .78)*(1 + gauss(r)*c.sd*.2*lf.sd*over*kS)*(mis ? .86 : 1)*(Gd.slow ? .95 : 1);
     const la = (c.la + (sw.la || 0) + lf.la + gauss(r)*.8*kS + (mis ? -3 : 0) + (1 - Math.min(1, M.p))*3)*Math.PI/180;
-    const yawOff = M.path*.42 - Gd.te*.025 + gauss(r)*c.sd*.15*lf.sd*over*kS + (mis ? (r() < .5 ? -1 : 1)*.04 : 0), cy = Math.cos(yawOff), sy = Math.sin(yawOff), dx = T[0]*cy - T[1]*sy, dz = T[0]*sy + T[1]*cy;
+    const shA = shp.t ? shapeAim(base*Math.pow(sw.p, .82)*Math.pow(lf.c, .78), (c.la + (sw.la || 0) + lf.la)*Math.PI/180, c.cl*sw.cl*(.75 + .25*lf.sp), shp.t) : [0], yawOff = shA[0] + M.path*.42 - Gd.te*.025 + gauss(r)*c.sd*.15*lf.sd*over*kS + (mis ? (r() < .5 ? -1 : 1)*.04 : 0), cy = Math.cos(yawOff), sy = Math.sin(yawOff), dx = T[0]*cy - T[1]*sy, dz = T[0]*sy + T[1]*cy;
     v = [dx*Math.cos(la)*sp, Math.sin(la)*sp, dz*Math.cos(la)*sp];
-    const tilt = -M.path*2.1 - Gd.te*.2 + gauss(r)*c.sd*1.6*lf.sd*over*kS + (mis ? (r() < .5 ? -.3 : .3) : 0);
-    o = {wind, cl:c.cl*(sw.cl || 1)*(.75 + .25*lf.sp), tilt:clamp(tilt, -.9, .9), spin:c.sp*lf.sp*(sw.k === 'knock' ? .8 : 1), r};
+    const tilt = shp.t - M.path*2.1 - Gd.te*.2 + gauss(r)*c.sd*1.6*lf.sd*over*kS + (mis ? (r() < .5 ? -.3 : .3) : 0);
+    o = {wind, cl:c.cl*sw.cl*(.75 + .25*lf.sp), tilt:clamp(tilt, -1.1, 1.1), spin:Math.min(.95, c.sp*lf.sp*sw.spn), r};
   }
   const sim = simulate(H, [B[0], B[1], B[2]], v, o);
-  shot = {sim, t:0, start:[...B], T, putt:S.putt, cam0:camC.p.clone(), sideSign:r() < .5 ? -1 : 1, evI:0, club:c, p:M.p, kind:S.swing.k};
+  shot = {sim, t:0, start:[...B], T, putt:S.putt, cam0:camC.p.clone(), sideSign:r() < .5 ? -1 : 1, evI:0, club:c, p:M.p, kind:S.swing.k === 'flop' ? 'full' : S.swing.k === 'bump' ? 'chip' : S.swing.k === 'punch' || S.swing.k === 'sting' ? 'knock' : S.swing.k};
   S.prev = [...B]; S.prevLie = S.lie; S.strokes++; S.tee = false; mode = 'flight'; camMode = 'flight'; hud(); SND.hit(c, S.putt ? 1 : clamp(1 - Math.abs(Gd.te)*.9 - Math.abs(M.path)*4 - (M.p > 1.03 ? .4 : 0), 0, 1), S.prevLie);
   feedback(M, Gd);
 }
@@ -973,7 +993,10 @@ function arrowSvg(ang){ return `<svg class="wind" viewBox="-10 -10 20 20" style=
 function showCard(){ $('card').classList.remove('hide'); $('shotUI').classList.toggle('hide', S.putt); $('puttUI').classList.toggle('hide', !S.putt); $('bBook').classList.toggle('hide', S.putt); $('bGo').textContent = role === 'caddie' ? (S.putt ? 'Hand him the putter' : 'Hand him the club') : (S.putt ? 'Over the putt' : 'Address the ball');
   if (!S.putt){ const lf = lieFactor(S.lie, CLUBS[6], 1e9), allow = c => !c.putter && !(c.k === 'Dr' && S.lie !== 5) || (c.putter && (S.lie === 1 || S.lie === 6) && Math.hypot(H.pin[0] - S.ball[0], H.pin[1] - S.ball[2]) < 30);
     $('clubs').innerHTML = CLUBS.filter(allow).map(c => `<button data-k="${c.k}" class="${c === S.club ? 'on' : ''}">${c.k}<small>${c.putter ? 'putt' : c.c}</small></button>`).join('');
-    $('swings').innerHTML = SWINGS.map(s => `<button data-k="${s.k}" class="${s === S.swing ? 'on' : ''}">${s.n}<small>${s.k === 'full' ? 'stock' : s.k === 'knock' ? 'low' : Math.round(s.p*100) + '%'}</small></button>`).join('');
+    $('swings').innerHTML = SWINGS.filter(s => !s.sand || S.lie === 3).map(s => `<button data-k="${s.k}" class="${s === S.swing ? 'on' : ''}">${s.n}<small>${s.d}</small></button>`).join('');
+    const fixH = FIXH.includes(S.swing.k);
+    $('shapes').innerHTML = SHAPES.map(s => `<button data-k="${s.k}" class="${s === S.shape ? 'on' : ''}">${s.n}<small>${s.d || 'stock'}</small></button>`).join('')
+      + HEIGHTS.map(h => `<button data-h="${h.k}" class="${h === S.height && !fixH ? 'on' : ''}${fixH ? ' dim' : ''}">${h.n}<small>${h.k === 'mid' ? 'flight' : h.k === 'low' ? 'under wind' : 'stops fast'}</small></button>`).join('');
     const cb = $('clubs').querySelector('.on'); if (cb) cb.scrollIntoView({inline:'center', block:'nearest'}); }
   else $('paces').innerHTML = PACES.map(p => `<button data-k="${p.k}" class="${p === S.pace ? 'on' : ''}">${p.n}<small>${p.k === 'die' ? 'just reach' : p.k === 'firm' ? '1-2 ft by' : '3-4 ft by'}</small></button>`).join('');
   updateCard(); }
@@ -997,7 +1020,7 @@ function updateCard(){ if (!S) return; const B = S.ball, T = shotDir(), dPin = M
   const w = windTxt(H.wind, T); $('iWind').innerHTML = (w.ang != null ? arrowSvg(w.ang) : '') + w.short; $('iWind2').textContent = w.rel || '';
   const ah = a ? H.height(a[0], a[1]) : ph, el2 = ah - (B[1] - BR); $('iElev').textContent = `${el2 >= 0 ? '+' : ''}${Math.round(el2*FT)} ft`; $('iElev2').textContent = Math.abs(el2) < 1 ? 'Level' : el2 > 0 ? 'Uphill to target' : 'Downhill to target';
   $('iLie').textContent = LIE[S.lie]; const lf = lieFactor(S.lie, S.club, dPin); $('iLie2').textContent = S.lie === 3 && dPin < 35 ? 'Splash it out' : lf.c < .99 ? `Comes out ${Math.round((1 - lf.c)*100)}% short` : 'Clean';
-  $('aimTip').textContent = `Target ${yd(ad)} yds. ${S.club.n} ${S.swing.k === 'full' ? '' : S.swing.n.toLowerCase() + ' '}carries ${Math.round(stockCarry(S.club, S.swing))} with no wind.`;
+  $('aimTip').textContent = `Target ${yd(ad)} yds. ${S.club.n}${S.swing.k === 'full' ? '' : ', ' + S.swing.n.toLowerCase()}${S.height && S.height.k !== 'mid' && !FIXH.includes(S.swing.k) ? ', ' + S.height.n.toLowerCase() : ''}${S.shape && S.shape.t ? ', ' + S.shape.n.toLowerCase() : ''}: carries ${Math.round(stockCarry(S.club, S.swing))} with no wind.`;
   /* markers */
   if (a){ const y = H.height(a[0], a[1]); aimRing.position.set(a[0], y + .05, a[1]); aimDot.position.set(a[0], y + .06, a[1]); const sc = clamp(ad/40, .6, 4); aimRing.scale.setScalar(sc); aimDot.scale.setScalar(sc);
     aimBeam.position.set(a[0], y + 15, a[1]); aimBeam.scale.set(sc, 30, sc);
@@ -1005,6 +1028,7 @@ function updateCard(){ if (!S) return; const B = S.ball, T = shotDir(), dPin = M
 }
 $('clubs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.club = CLUBS.find(c => c.k === b.dataset.k); if (S.club.putter){ S.putt = true; S.aim = null; } placeGolfer(S.ball, shotDir(), S.club, S.putt); showCard(); });
 $('swings').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.swing = SWINGS.find(s => s.k === b.dataset.k); showCard(); });
+$('shapes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.h){ if (!b.classList.contains('dim')) S.height = HEIGHTS.find(h => h.k === b.dataset.h); } else S.shape = SHAPES.find(s => s.k === b.dataset.k); showCard(); });
 $('paces').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.pace = PACES.find(s => s.k === b.dataset.k); showCard(); });
 $('aL').onclick = () => { S.cups = Math.max(-20, S.cups - .5); updateCard(); }; $('aR').onclick = () => { S.cups = Math.min(20, S.cups + .5); updateCard(); };
 $('bGo').onclick = enterAddress;
@@ -1070,11 +1094,13 @@ $('padAuto').addEventListener('pointerdown', e => { e.stopPropagation(); autoSta
 const ov = $('cv').getContext('2d');
 function proj(x, y, z){ const v = V3(x, y, z).project(cam); return v.z < 1 ? [(v.x + 1)/2*W, (1 - v.y)/2*Hh] : null; }
 const TRJ = new Map();
-function previewArc(){ const c = S.club, sw = S.swing, key = c.k + sw.k; let tr = TRJ.get(key);
+function previewArc(){ const c = S.club, sw = curSpec(), key = c.k + sw.k; let tr = TRJ.get(key);
   if (!tr){ tr = flatTraj(speedFor(c, sw), (c.la + (sw.la || 0))*Math.PI/180, c.cl*(sw.cl || 1)); TRJ.set(key, tr); }
+  const shp = S.shape || SHAPES[0], sa = shp.t ? shapeAim(speedFor(c, sw), (c.la + (sw.la || 0))*Math.PI/180, c.cl*(sw.cl || 1), shp.t) : null, rtx = -shotDir()[1], rtz = shotDir()[0];
+  const lat = x => { if (!sa) return 0; const xs = sa[2], X = x/(tr[tr.length-1][0] || 1)*xs[xs.length-1][0]; let i = 0; while (i < xs.length - 1 && xs[i][0] < X) i++; return xs[i][1] + Math.tan(sa[0])*xs[i][0]; };
   const B = S.ball, T = shotDir(), lf = lieFactor(S.lie, c, 1e9).c, carry = tr[tr.length-1][0]*lf, ex = B[0] + T[0]*carry, ez = B[2] + T[1]*carry, eh = H.height(ex, ez) - (B[1] - BR);
   ov.save(); ov.lineCap = 'round';
-  const pts = []; for (let i=0;i<tr.length;i+=3){ const x = tr[i][0]*lf, u = x/carry; pts.push(proj(B[0] + T[0]*x, B[1] + tr[i][1]*lf + eh*u, B[2] + T[1]*x)); }
+  const pts = []; for (let i=0;i<tr.length;i+=3){ const x = tr[i][0]*lf, u = x/carry, l = lat(tr[i][0])*lf; pts.push(proj(B[0] + T[0]*x + rtx*l, B[1] + tr[i][1]*lf + eh*u, B[2] + T[1]*x + rtz*l)); }
   for (let pass=0;pass<2;pass++){ ov.strokeStyle = pass ? 'rgba(255,255,255,.95)' : 'rgba(0,0,0,.35)'; ov.lineWidth = pass ? 2.5 : 5; ov.setLineDash(pass ? [2, 9] : []); ov.beginPath(); let on = false; for (const p of pts){ if (!p){ on = false; continue; } on ? ov.lineTo(p[0], p[1]) : ov.moveTo(p[0], p[1]); on = true; } if (!pass) ov.globalAlpha = .5; ov.stroke(); ov.globalAlpha = 1; }
   ov.setLineDash([]); const e = proj(ex, H.height(ex, ez) + .05, ez); if (e){ ov.strokeStyle = '#fff'; ov.lineWidth = 2; ov.beginPath(); ov.ellipse(e[0], e[1], 12, 5, 0, 0, 7); ov.stroke(); }
   ov.restore(); }
@@ -1520,4 +1546,4 @@ applyGfx(); resize();
 { const seed = hashS('caddie' + today() + nHoles), r = rngF(seed); ROUND = {daily:true, seed, pars:roundPars(r, nHoles), scores:[], hole:0, windBase:4 + r()*10, windDir:r()*Math.PI*2}; loadHole(0); ballM.visible = false; golfer.root.visible = false; bag.visible = false; for (const k in clubGs) clubGs[k].visible = false; }
 showMenu();
 requestAnimationFrame(frame);
-window.__g = {clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
+window.__g = {simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
