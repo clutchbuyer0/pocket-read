@@ -63,14 +63,14 @@ const SURF = { /* restitution, tangential keep, rolling decel m/s², stop slope 
   4:{e:0, k:0, dec:20, st:9}, 5:{e:.28, k:.56, dec:1.5, st:.5}, 6:{e:.24, k:.68, dec:.85, st:.3}, 7:{e:.08, k:.28, dec:5, st:2}};
 
 /* ======================= course generation ======================= */
-function makeHole(seed, par, num, lenMul = 1){
-  const r = rngF(seed), N = mkNoise(seed + 7);
-  const Lyd = (par === 3 ? 140 + r()*70 : par === 4 ? 345 + r()*100 : 490 + r()*75)*lenMul, L = Lyd/YD;
+function makeHole(seed, par, num, lenMul = 1, sp = null, th = null){
+  const r = rngF(seed), N = mkNoise(seed + 7); th = th || {}; const ex = sp ? sp[3] : {};
+  const Lyd = (sp ? sp[1] : par === 3 ? 140 + r()*70 : par === 4 ? 345 + r()*100 : 490 + r()*75)*lenMul, L = Lyd/YD;
   /* centre line with doglegs */
   const ctrl = [[0, 0]]; let dir = (r() - .5)*.12, x = 0, z = 0;
-  const legs = par === 3 ? [L] : par === 4 ? [L*(.56 + r()*.12), 0] : [L*(.42 + r()*.08), L*(.3 + r()*.06), 0];
+  const legs = par === 3 ? [L] : par === 4 ? [L*(.56 + r()*.12), 0] : [L*(.42 + r()*.08), L*(.3 + r()*.06), 0]; if (sp && par === 4 && sp[2].length === 2) legs.splice(0, 2, L*.42, L*.3, 0);
   if (par > 3) legs[legs.length-1] = L - legs.slice(0, -1).reduce((a, b) => a + b, 0);
-  for (let i=0;i<legs.length;i++){ x += Math.sin(dir)*legs[i]; z += Math.cos(dir)*legs[i]; ctrl.push([x, z]); dir += (r() < .5 ? -1 : 1)*(.12 + r()*.35)*(par === 3 ? 0 : 1); }
+  for (let i=0;i<legs.length;i++){ x += Math.sin(dir)*legs[i]; z += Math.cos(dir)*legs[i]; ctrl.push([x, z]); const rt = (r() < .5 ? -1 : 1)*(.12 + r()*.35)*(par === 3 ? 0 : 1); dir += sp ? -(sp[2][i] || 0) : rt; }
   /* resample to 4 m with Catmull-Rom */
   const CL = [];
   for (let i=0;i<ctrl.length-1;i++){ const p0 = ctrl[Math.max(0,i-1)], p1 = ctrl[i], p2 = ctrl[i+1], p3 = ctrl[Math.min(ctrl.length-1,i+2)], seg = Math.hypot(p2[0]-p1[0], p2[1]-p1[1]), n = Math.max(2, Math.ceil(seg/4));
@@ -104,6 +104,23 @@ function makeHole(seed, par, num, lenMul = 1){
   if (wr < .3 && par === 3){ const p = atS(Ltot*(.35 + r()*.2), (r()-.5)*10); H.water.push({x:p[0], z:p[1], a:16 + r()*10, b:30 + r()*14, rot:Math.atan2(p[2], p[3])}); }
   else if (wr < .42 && par > 3){ const side = r() < .5 ? -1 : 1, p = atS((200 + r()*70)/YD, side*(H.fw/2 + 14)); H.water.push({x:p[0], z:p[1], a:34 + r()*20, b:13 + r()*6, rot:Math.atan2(p[2], p[3])}); }
   else if (wr < .55 && par === 5){ const p = atS(Ltot - 110 - r()*30, 0); H.water.push({x:p[0], z:p[1], a:12 + r()*5, b:40, rot:Math.atan2(p[2], p[3])}); H.fwStart2 = true; }
+  if (sp){ const toS = s => s < 0 ? Ltot + s/YD : s/YD, gang = deg => -deg*Math.PI/180;
+    if (ex.fw) H.fw = ex.fw; if (ex.g){ H.ga = ex.g[0]; H.gb = ex.g[1]; { let k = 0; const u = (r()*2 - 1)*.55, v = (r()*2 - 1)*.55; H.pin = [G[0] + gd[0]*u*H.ga + gd[1]*v*H.gb, G[1] + gd[1]*u*H.ga - gd[0]*v*H.gb]; } }
+    if (ex.el != null) H.elev = ex.el;
+    const gB = b => { const ang = gang(b.g), ca = Math.cos(ang), sa2 = Math.sin(ang), k = b.k ?? 4.5, ex2 = -ca*(H.ga + k), ey = sa2*(H.gb + k);
+      return {x:G[0] + gd[0]*ex2 + gd[1]*ey, z:G[1] + gd[1]*ex2 - gd[0]*ey, a:b.a, b:b.b, rot:Math.atan2(gd[0], gd[1]) + ang + Math.PI/2, gs:1, pot:b.pot}; };
+    const fB = b => { const p = atS(Math.min(toS(b.s), Ltot - 30), -b.d); return {x:p[0], z:p[1], a:b.a, b:b.b, rot:Math.atan2(p[2], p[3]) + (b.r || 0), pot:b.pot}; };
+    if (ex.b) H.bunk = ex.b.map(b => b.g != null ? gB(b) : fB(b));
+    if (ex.pots || th.potsAll){ const n = ex.pots ?? 2; if (th.potsAll && !ex.b) H.bunk = H.bunk.filter(b => b.gs).map(b => ({...b, a:Math.min(b.a, 3.2), b:Math.min(b.b, 2.6), pot:1}));
+      for (let i=0;i<n;i++){ const s = (190 + r()*Math.max(60, Lyd - 230))/YD, p = atS(Math.min(s, Ltot - 40), (r() - .5)*H.fw*.9); H.bunk.push({x:p[0], z:p[1], a:1.8 + r()*1.2, b:1.6 + r()*.8, rot:r()*3, pot:1}); } }
+    if (ex.w || ex.o || th.noWater) H.water = [];
+    for (const w of ex.w || []){
+      if (w.isl){ H.water.push({x:G[0], z:G[1], a:H.ga + 17, b:H.gb + 17, rot:Math.atan2(gd[0], gd[1]), island:1}); continue; }
+      if (w.creek != null){ const p = atS(toS(w.creek), -(w.d || 0)); H.water.push({x:p[0], z:p[1], a:w.w/2, b:w.len/2, rot:Math.atan2(p[2], p[3])}); continue; }
+      const p = atS(Math.min(toS(w.s), Ltot + 10), -w.d); H.water.push({x:p[0], z:p[1], a:w.a, b:w.b, rot:Math.atan2(p[2], p[3]) + (w.r || 0)}); }
+    if (ex.o){ const [side, s, off] = ex.o, R = 600, s0 = toS(s); const p = side ? atS(s0, -side*(off + R)) : atS(s0 + off + R, 0); H.water.push({x:p[0], z:p[1], a:R, b:R, rot:0, ocean:1}); }
+    H.stadium = !!ex.stadium; }
+  H.theme = th;
   /* grid: 1 m */
   let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9; for (const p of CL){ mnx = Math.min(mnx, p[0]); mxx = Math.max(mxx, p[0]); mnz = Math.min(mnz, p[1]); mxz = Math.max(mxz, p[1]); }
   const M = 120; H.x0 = Math.floor(mnx - M); H.z0 = Math.floor(mnz - 60); H.nx = Math.ceil(mxx + M - H.x0); H.nz = Math.ceil(mxz + 70 - H.z0);
@@ -129,7 +146,7 @@ function makeHole(seed, par, num, lenMul = 1){
     const trend = H.elev*smooth(Ltot*.15, Ltot*.95, s);
     const inFw = s > H.fwStart && s < H.fwEnd ? 1 - smooth(H.fw/2 - 3, H.fw/2 + 6, ad) : 0;
     const amp = lerp(1.25, .4, inFw)*(1 + smooth(H.fw/2 + 20, H.fw/2 + 60, ad)*1.4);
-    let y = trend + N(px/90, pz/90, 3)*3.2*amp + N(px/22, pz/22, 2)*.5*amp + N(px/7, pz/7, 1)*.08;
+    let y = trend + N(px/90, pz/90, 3)*3.2*amp*(th.hills || 1) + N(px/22, pz/22, 2)*.5*amp*(th.bumps || 1) + N(px/7, pz/7, 1)*.08;
     /* tee box */
     const tl = Math.abs(px - H.tee[0]) < 7 && pz > H.tee[1] - 14 && pz < H.tee[1] + 6;
     const tw = 1 - smooth(0, 6, Math.max(Math.abs(px - H.tee[0]) - 6, -(pz - H.tee[1] + 13), pz - H.tee[1] - 5));
@@ -142,11 +159,13 @@ function makeHole(seed, par, num, lenMul = 1){
     if (s < 40 && ad < 18 && par > 3 && !tl) c = c === 7 ? 0 : c;
     if (tl) c = 5;
     if (q < 1.25 + N(px/6, pz/6, 1)*.05) c = q < 1 ? 2 : 6;
-    for (const b of H.bunk){ const e = ell(b, px, pz); if (e < 1.3){ const n = N(px/4 + b.x, pz/4, 1)*.08; if (e < 1 + n){ y -= .75*Math.sqrt(Math.max(0, 1 - e*e)) + .05; c = 3; } else if (b.gs) y += .25*(1 - smooth(1, 1.3, e)); } }
-    for (const w of H.water){ const e = ell(w, px, pz); if (e < 1.5){ y -= 2.6*Math.pow(Math.max(0, 1 - e*e/2.25), .7); } }
+    for (const b of H.bunk){ const e = ell(b, px, pz); if (e < 1.3){ const n = N(px/4 + b.x, pz/4, 1)*.08; if (e < 1 + n){ y -= (b.pot ? 1.35 : .75)*Math.sqrt(Math.max(0, 1 - e*e)) + .05; c = 3; } else if (b.gs) y += .25*(1 - smooth(1, 1.3, e)); } }
+    for (const w of H.water){ const e = ell(w, px, pz); if (w.ocean){ if (e < 1.006) y -= 10*(1 - smooth(.996, 1.006, e)); continue; } if (w.island && q < 1.45) continue; if (e < 1.5){ y -= 2.6*Math.pow(Math.max(0, 1 - e*e/2.25), .7); } }
     h[ix] = y; cls[ix] = c; }
   /* water level per pond: rim height - .35 */
-  for (const w of H.water){ let mn = 1e9; for (let k=0;k<64;k++){ const a = k/64*Math.PI*2, c = Math.cos(w.rot), s2 = Math.sin(w.rot), u = Math.cos(a)*w.a*1.5, v = Math.sin(a)*w.b*1.5, px = w.x + u*s2 + v*c, pz = w.z + u*c - v*s2; mn = Math.min(mn, sampleArr(H, h, px, pz)); } w.lvl = mn - .3;
+  for (const w of H.water){ let mn = 1e9; if (w.ocean){ for (let j=0;j<nz;j+=2) for (let i=0;i<nx;i+=2){ const e = ell(w, H.x0 + i, H.z0 + j); if (e > 1.006 && e < 1.03) mn = Math.min(mn, h[j*nx + i]); } w.lvl = (mn < 1e8 ? mn : 0) - 6.5;
+      for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (h[ix] < w.lvl + .2 && ell(w, H.x0 + i, H.z0 + j) < 1.01) cls[ix] = 4; } continue; }
+    for (let k=0;k<64;k++){ const a = k/64*Math.PI*2, c = Math.cos(w.rot), s2 = Math.sin(w.rot), u = Math.cos(a)*w.a*1.5, v = Math.sin(a)*w.b*1.5, px = w.x + u*s2 + v*c, pz = w.z + u*c - v*s2; mn = Math.min(mn, sampleArr(H, h, px, pz)); } w.lvl = mn - .3;
     for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (h[ix] < w.lvl && ell(w, H.x0 + i, H.z0 + j) < 1.5) cls[ix] = 4; } }
   H.h = h; H.cls = cls;
   /* trees */
@@ -155,11 +174,17 @@ function makeHole(seed, par, num, lenMul = 1){
     const px = x + (r()-.5)*5, pz = z + (r()-.5)*5, ix = Math.floor(pz - H.z0)*nx + Math.floor(px - H.x0), s = S[ix], ad = Math.abs(D[ix]), cl = cls[ix];
     if (cl !== 0 && cl !== 7) continue;
     if (gq(px, pz) < 2.6 || Math.hypot(px, pz) < 26) continue;
-    if (H.water.some(w => ell(w, px, pz) < 1.7) || H.bunk.some(b => ell(b, px, pz) < 1.8)) continue;
+    if (H.water.some(w => ell(w, px, pz) < (w.ocean ? 1.015 : 1.7)) || H.bunk.some(b => ell(b, px, pz) < 1.8)) continue;
     const edge = H.fw/2 + H.roughW + (par === 3 ? 6 : 0) + N(px/40, pz/40)*7;
     const p = ad < edge ? 0 : ad < edge + 25 ? .5 : ad < edge + 60 ? .55 : .25;
     if (s < 0 && ad < 30) continue;
-    if (r() < p) H.trees.push({x:px, z:pz, y:sampleArr(H, h, px, pz), kind:r() < .35 ? 1 : 0, s:.8 + r()*.55, rot:r()*6.28, c:r()});
+    if (r() < p*(th.trees ?? 1)) H.trees.push({x:px, z:pz, y:sampleArr(H, h, px, pz), kind:r() < (th.pine ?? .35) ? 1 : 0, s:(.8 + r()*.55)*(th.scrub ? .55 : 1)*(th.pine > .7 ? 1.25 : 1), rot:r()*6.28, c:r()});
+  }
+  /* flowering bushes around tees and greens */
+  if (th.flowers){ const spot = (cx, cz, rad, n) => { for (let i=0;i<n;i++){ const a = r()*6.28, rr = rad + r()*10, x = cx + Math.cos(a)*rr, z = cz + Math.sin(a)*rr, ix = Math.floor(z - H.z0)*nx + Math.floor(x - H.x0);
+      if (ix < 0 || ix >= nx*nz || (cls[ix] !== 0 && cls[ix] !== 7) || H.water.some(w => ell(w, x, z) < 1.3) || H.bunk.some(b => ell(b, x, z) < 1.6)) continue;
+      H.trees.push({x, z, y:sampleArr(H, h, x, z), kind:2, s:.9 + r()*.7, rot:r()*6.28, c:r()}); } };
+    spot(H.tee[0], H.tee[1] - 4, 20, 26); spot(G[0], G[1], Math.max(H.ga, H.gb)*1.9 + 8, 34);
   }
   H.treeGrid = new Map(); for (const t of H.trees){ const k = Math.floor(t.x/10) + ',' + Math.floor(t.z/10); if (!H.treeGrid.has(k)) H.treeGrid.set(k, []); H.treeGrid.get(k).push(t); }
   H.height = (x, z) => sampleArr(H, h, x, z);
@@ -172,6 +197,50 @@ function makeHole(seed, par, num, lenMul = 1){
 }
 function sampleArr(H, a, x, z){ const fx = clamp(x - H.x0, 0, H.nx - 1.001), fz = clamp(z - H.z0, 0, H.nz - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, n = H.nx;
   return lerp(lerp(a[j*n+i], a[j*n+i+1], u), lerp(a[(j+1)*n+i], a[(j+1)*n+i+1], u), v); }
+
+/* ======================= tour courses =======================
+   Original courses in the style of famous tour venues. Each hole: [par, yards, dogleg turns (+ = right, radians), extras].
+   extras: b bunkers ({s yards from tee, d metres right, a, b} or {g degrees round the green, + = right, 0 = short}), w water
+   ({s, d, a, b} pond | {creek:s, w, len} | {isl:1}), o ocean [side +1 right / -1 left / 0 behind, s yards, offset metres],
+   g [green half-length, half-width], el rise to the green (m), fw fairway width, pots n pot bunkers, stadium */
+const COURSES = {
+  magnolia:{n:'Magnolia Pines National', short:'Magnolia Pines', nine:9, th:{hills:1.7, trees:1.35, pine:.85, flowers:1, rough:[.29,.47,.17], deep:[.42,.3,.16], sand:[.86,.84,.8]},
+    desc:'Rolling pines, flowering bushes, a creek through the back nine. Fast, sloping greens.',
+    holes:[[4,445,[.25],{}], [5,575,[-.35,0],{}], [4,350,[0],{b:[{s:240,d:-12,a:6,b:4},{s:250,d:-4,a:5,b:3},{s:262,d:6,a:5,b:3}]}], [3,240,[],{b:[{g:0,a:7,b:3},{g:-60,a:4,b:3}]}],
+      [4,495,[-.25],{b:[{s:310,d:-16,a:8,b:5}]}], [3,180,[],{el:-12, b:[{g:-30,a:5,b:3}]}], [4,450,[0],{fw:24, b:[{g:0,a:6,b:3},{g:60,a:4,b:3},{g:-60,a:4,b:3},{g:180,a:5,b:2.5}]}],
+      [5,570,[0,0],{el:12}], [4,460,[-.3],{el:8}], [4,495,[-.4],{el:-16, b:[]}], [4,520,[-.15],{b:[{g:60,a:4,b:3}], w:[{s:-28,d:-30,a:30,b:16}]}],
+      [3,155,[],{g:[7,15], w:[{creek:-21,w:8,len:140}], b:[{g:0,a:6,b:2.2,k:3.2},{g:165,a:5,b:2.5},{g:-150,a:4,b:2.5}]}],
+      [5,545,[-.55],{b:[{g:150,a:5,b:3},{g:-160,a:5,b:3}], w:[{s:340,d:-36,a:110,b:7},{creek:-24,w:7,len:80}]}], [4,440,[.2],{b:[]}],
+      [5,550,[0,0],{b:[{g:150,a:5,b:3}], w:[{s:-24,d:0,a:11,b:32}]}], [3,170,[],{el:-3, b:[{g:70,a:5,b:3},{g:150,a:4,b:3}], w:[{s:85,d:-20,a:75,b:20}]}],
+      [4,440,[0],{}], [4,465,[.3],{el:14, b:[{s:300,d:-14,a:9,b:5},{s:320,d:-9,a:7,b:4},{g:-20,a:6,b:3},{g:40,a:4,b:3}]}]]},
+  ponte:{n:'Ponte Palms Stadium', short:'Ponte Palms', nine:9, th:{hills:.55, trees:1.0, pine:.3, rough:[.22,.4,.13], deep:[.26,.36,.13], sand:[.85,.82,.72]},
+    desc:'Flat Florida stadium course. Water almost everywhere, and the island green at 17.',
+    holes:[[4,420,[.15],{w:[{s:250,d:32,a:60,b:12}]}], [5,530,[-.2,0],{}], [3,175,[],{w:[{s:80,d:-16,a:30,b:10}]}], [4,380,[0],{w:[{s:-30,d:-24,a:40,b:14}]}],
+      [4,470,[0],{}], [4,390,[.2],{w:[{s:200,d:-30,a:50,b:12}]}], [4,445,[0],{}], [3,235,[],{}], [5,585,[.2,-.1],{w:[{creek:310,w:10,len:120}]}],
+      [4,425,[0],{}], [5,560,[-.2,.2],{w:[{s:420,d:-32,a:80,b:20}]}], [4,300,[-.1],{w:[{s:-10,d:-32,a:40,b:12}]}], [3,180,[],{w:[{s:120,d:-22,a:40,b:14}]}],
+      [4,480,[-.2],{w:[{s:260,d:-36,a:90,b:14}]}], [4,450,[0],{}], [5,525,[0,-.2],{w:[{s:-30,d:34,a:60,b:16}]}],
+      [3,137,[],{g:[11,10], el:0, w:[{isl:1}], b:[{g:-35,a:3,b:2,k:2.2}]}], [4,465,[-.3],{w:[{s:250,d:-36,a:230,b:16}]}]]},
+  pacific:{n:'Pacific Bluffs Links', short:'Pacific Bluffs', nine:0, th:{hills:1.1, trees:.75, pine:.55, rough:[.27,.38,.15], deep:[.33,.36,.16], sand:[.82,.76,.62]},
+    desc:'Clifftop holes along the ocean, tiny greens and sea wind. The short 7th plays to a green over the surf.',
+    holes:[[4,380,[.3],{}], [5,510,[0,0],{}], [4,400,[-.35],{}], [4,330,[0],{o:[1,190,26]}], [3,195,[],{o:[1,110,30]}], [5,520,[0,.15],{el:10, o:[1,300,28]}],
+      [3,106,[],{el:-9, g:[8,8], o:[1,100,13], b:[{g:-60,a:4,b:2.5},{g:0,a:3,b:2},{g:150,a:3,b:2}]}], [4,425,[.1],{o:[1,330,18]}], [4,500,[0],{o:[1,250,26]}], [4,445,[0],{o:[1,250,26]}],
+      [4,390,[0],{}], [3,200,[],{}], [4,445,[0],{}], [5,580,[.3,-.2],{}], [4,395,[0],{}], [4,400,[0],{}],
+      [3,180,[],{g:[7,16], o:[-1,190,18], b:[{g:0,a:8,b:2.5},{g:170,a:4,b:2.5}]}], [5,545,[-.12,-.12],{o:[-1,300,24]}]]},
+  strand:{n:'Old Strand Links', short:'Old Strand', nine:9, wind:1.5, th:{hills:.75, bumps:2.2, trees:.03, pine:0, potsAll:1, noWater:1, rough:[.56,.52,.3], deep:[.62,.55,.32], sand:[.74,.66,.5]},
+    desc:'Treeless seaside links. Golden fescue, deep pot bunkers, firm ground and wind.',
+    holes:[[4,375,[0],{fw:62, w:[{creek:-26,w:5,len:90}]}], [4,450,[.1],{fw:48, pots:3}], [4,395,[.1],{fw:44, pots:3}], [4,480,[0],{fw:40, pots:4}], [5,570,[-.1,.1],{fw:52, pots:4}],
+      [4,410,[0],{fw:44, pots:2}], [4,370,[-.2],{fw:46, pots:3}], [3,175,[],{pots:2}], [4,350,[0],{fw:60, pots:2}], [4,385,[0],{fw:50, pots:2}], [3,175,[],{b:[{g:-20,a:3,b:2.5,pot:1,k:2}]}],
+      [4,345,[0],{fw:48, pots:5}], [4,465,[.1],{fw:44, pots:3}], [5,615,[0,.15],{fw:50, pots:4}], [4,455,[0],{fw:46, pots:2}], [4,420,[.1],{fw:40, pots:3}],
+      [4,495,[.35],{fw:40, pots:2, b:[{g:-40,a:3,b:2.6,pot:1,k:2}]}], [4,357,[0],{fw:78, b:[]}]]},
+  saguaro:{n:'Saguaro Stadium Club', short:'Saguaro', nine:9, th:{hills:.8, trees:.35, pine:0, scrub:1, rough:[.6,.5,.36], deep:[.55,.45,.32], sand:[.9,.86,.76]},
+    desc:'Desert target golf. Bright sand, cactus country and the loudest par 3 in golf.',
+    holes:[[4,410,[0],{}], [4,415,[-.15],{}], [5,555,[.2,0],{}], [3,185,[],{}], [4,470,[0],{}], [4,430,[.25],{}], [3,215,[],{w:[{s:120,d:-22,a:40,b:12}]}], [4,470,[-.2],{}], [4,415,[0],{}],
+      [4,400,[0],{}], [4,470,[.2],{w:[{s:-20,d:-30,a:50,b:16}]}], [3,195,[],{}], [5,575,[-.2,.1],{}], [4,490,[0],{}],
+      [5,553,[-.15,0],{w:[{s:-22,d:-32,a:45,b:20}]}], [3,163,[],{stadium:1, b:[{g:-40,a:5,b:3},{g:40,a:5,b:3}]}], [4,332,[0],{w:[{s:-12,d:-28,a:40,b:14}]}], [4,442,[.2],{w:[{s:245,d:-34,a:100,b:14}]}]]}
+};
+const COURSE_KEYS = Object.keys(COURSES);
+/* which holes a round plays: 18 = all, 9 = the course's signature nine */
+function courseHoles(key, n){ const C = COURSES[key]; const idx = n === 18 ? [...Array(18).keys()] : [...Array(9).keys()].map(i => i + C.nine); return idx; }
 
 /* ======================= ball physics ======================= */
 const KD = .00478, KL = .0191, BR = .0214, CUP = .054;
@@ -272,25 +341,25 @@ const GLN = `
   vec3 s2l(vec3 c){ return pow(c, vec3(2.2)); }`;
 
 /* ---------- terrain ---------- */
-const TU = {uCls:{value:null}, uBox:{value:new THREE.Vector4()}, uTime:{value:0}};
+const TU = {uCls:{value:null}, uBox:{value:new THREE.Vector4()}, uTime:{value:0}, uRough:{value:new THREE.Vector3(.25,.37,.13)}, uDeep:{value:new THREE.Vector3(.29,.33,.14)}, uSand:{value:new THREE.Vector3(.76,.67,.5)}};
 const terrMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.95, metalness:0});
 terrMat.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, TU);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix*vec4(transformed,1.)).xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    varying vec3 vWp; uniform sampler2D uCls; uniform vec4 uBox; uniform float uTime;` + GLN)
+    varying vec3 vWp; uniform sampler2D uCls; uniform vec4 uBox; uniform float uTime; uniform vec3 uRough; uniform vec3 uDeep; uniform vec3 uSand;` + GLN)
   .replace('#include <map_fragment>', `
     vec2 cuv = (vWp.xz - uBox.xy + .5)/uBox.zw; vec4 K = texture2D(uCls, cuv);
     float dist = length(vWp - cameraPosition), near = 1. - smoothstep(3., 40., dist);
     float n1 = fbm(vWp.xz*.06), n2 = fbm(vWp.xz*.45), n3 = vn(vWp.xz*3.1), blade = h2(floor(vWp.xz*vec2(55., 61.)));
-    vec3 rough = s2l(vec3(.25,.37,.13))*(.78 + .4*n1)*(.9 + .2*n2); rough = mix(rough, s2l(vec3(.36,.38,.17)), smoothstep(.55,.8,n1)*.45);
-    vec3 deep = s2l(vec3(.29,.33,.14))*(.8 + .35*n2);
+    vec3 rough = s2l(uRough)*(.78 + .4*n1)*(.9 + .2*n2); rough = mix(rough, s2l(uRough*vec3(1.4,1.03,1.3)), smoothstep(.55,.8,n1)*.45);
+    vec3 deep = s2l(uDeep)*(.8 + .35*n2);
     rough = mix(rough, deep, smoothstep(.5, .9, K.a)*(1. - K.r)*(1. - K.g));
     float stripe = step(.5, K.a);
     vec3 fair = s2l(vec3(.33,.52,.18))*(.9 + .14*n1 + .08*n2)*mix(.9, 1.09, stripe);
     vec3 fringe = s2l(vec3(.31,.5,.18))*(.92 + .1*n2);
     vec3 grn = s2l(vec3(.31,.56,.2))*(.94 + .08*n1 + .04*n2)*mix(.95, 1.05, stripe);
-    vec3 sand = s2l(vec3(.76,.67,.5))*(.86 + .18*n2 + .08*n3);
+    vec3 sand = s2l(uSand)*(.86 + .18*n2 + .08*n3);
     vec3 c = rough;
     float fw = smoothstep(.15, .9, K.r), fr = smoothstep(.45, .75, K.r)*(1. - smoothstep(.75, .95, K.r));
     c = mix(c, fair, fw); c = mix(c, fringe, fr*(1. - K.g)); c = mix(c, grn, smoothstep(.3, .8, K.g)); c = mix(c, sand, smoothstep(.35, .7, K.b));
@@ -327,6 +396,7 @@ function buildTerrain(H){
   if (TU.uCls.value) TU.uCls.value.dispose();
   const tex = new THREE.DataTexture(data, H.nx, H.nz, THREE.RGBAFormat); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = R.capabilities.getMaxAnisotropy(); tex.needsUpdate = true;
   TU.uCls.value = tex; TU.uBox.value.set(H.x0, H.z0, H.nx, H.nz);
+  { const t = H.theme || {}; TU.uRough.value.fromArray(t.rough || [.25,.37,.13]); TU.uDeep.value.fromArray(t.deep || [.29,.33,.14]); TU.uSand.value.fromArray(t.sand || [.76,.67,.5]); }
 }
 /* far ground and distant tree line */
 const farGround = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({color:'#3a5a26', roughness:1})); farGround.rotation.x = -Math.PI/2; farGround.receiveShadow = true; scene.add(farGround);
@@ -355,7 +425,7 @@ const TRUNK = new THREE.CylinderGeometry(.13, .22, 1, 7); TRUNK.translate(0, .5,
 let treeMeshes = [];
 function buildTrees(H){
   for (const m of treeMeshes){ holeObjs.remove(m); m.dispose(); } treeMeshes = [];
-  const T = H.trees, nB = T.filter(t => !t.kind).length, nP = T.length - nB;
+  const FL = H.trees.filter(t => t.kind === 2), T = H.trees.filter(t => t.kind !== 2), nB = T.filter(t => !t.kind).length, nP = T.length - nB;
   const trunks = new THREE.InstancedMesh(TRUNK, barkMat, T.length), blobs = new THREE.InstancedMesh(BLOB, leafMat, nB*5), pines = new THREE.InstancedMesh(PINE, leafMat, nP);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), r = rngF(H.seed + 99);
   let ib = 0, ip = 0;
@@ -366,12 +436,16 @@ function buildTrees(H){
       m.compose(new THREE.Vector3(t.x + Math.cos(a)*rr, y, t.z + Math.sin(a)*rr), q.setFromEuler(new THREE.Euler(0, a, 0)), new THREE.Vector3(s, s, s)); blobs.setMatrixAt(ib, m);
       c.setHSL(.2 + t.c*.09, .5 + t.c*.25, .09 + t.c*.06 + (k === 0 ? .012 : 0)); blobs.setColorAt(ib++, c); }
   });
+  if (FL.length){ const fl = new THREE.InstancedMesh(BLOB, leafMat, FL.length); const PAL = [[.93,.62,.42], [.95,.75,.55], [.0,.0,.92], [.88,.55,.5], [.33,.5,.16]];
+    FL.forEach((t, i) => { m.compose(new THREE.Vector3(t.x, t.y + .5*t.s, t.z), q.setFromEuler(new THREE.Euler(0, t.rot, 0)), new THREE.Vector3(1.5*t.s, .85*t.s, 1.5*t.s)); fl.setMatrixAt(i, m); const p = PAL[Math.floor(t.c*PAL.length)]; c.setHSL(p[0], p[1], p[2] > .9 ? .82 : p[2]*.55 + .08); fl.setColorAt(i, c); });
+    fl.castShadow = true; fl.receiveShadow = true; fl.instanceMatrix.needsUpdate = true; fl.instanceColor.needsUpdate = true; fl.computeBoundingSphere(); holeObjs.add(fl); treeMeshes.push(fl); }
+  if (H.theme && H.theme.scrub) barkMat.color.set('#6b5a44'); else barkMat.color.set('#4a3a2c');
   for (const im of [trunks, blobs, pines]){ im.castShadow = true; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); holeObjs.add(im); treeMeshes.push(im); }
   /* distant tree line on a ring around the hole */
   const cx = H.x0 + H.nx/2, cz = H.z0 + H.nz/2, rad = Math.hypot(H.nx, H.nz)/2 + 40, nF = 900, far = new THREE.InstancedMesh(BLOB_FAR, leafMat, nF);
-  for (let i=0;i<nF;i++){ const a = i/nF*Math.PI*2 + r()*.01, rr = rad + r()*160, s = 6 + r()*7; m.compose(new THREE.Vector3(cx + Math.cos(a)*rr, H.height(cx, cz) - 4 + s*.6 + r()*6, cz + Math.sin(a)*rr), q.identity(), new THREE.Vector3(s, s*1.2, s)); far.setMatrixAt(i, m); c.setHSL(.22 + r()*.08, .26, .08 + r()*.04); far.setColorAt(i, c); }
+  const oc = H.water.find(w => w.ocean); for (let i=0;i<nF;i++){ const a = i/nF*Math.PI*2 + r()*.01, rr = rad + r()*160, s = 6 + r()*7; if ((oc && H.ell(oc, cx + Math.cos(a)*rr, cz + Math.sin(a)*rr) < 1.05) || (H.theme && H.theme.trees < .1 && r() < .93)){ m.makeScale(0, 0, 0); far.setMatrixAt(i, m); continue; } m.compose(new THREE.Vector3(cx + Math.cos(a)*rr, H.height(cx, cz) - 4 + s*.6 + r()*6, cz + Math.sin(a)*rr), q.identity(), new THREE.Vector3(s, s*1.2, s)); far.setMatrixAt(i, m); c.setHSL(.22 + r()*.08, .26, .08 + r()*.04); far.setColorAt(i, c); }
   far.instanceMatrix.needsUpdate = true; far.instanceColor.needsUpdate = true; far.computeBoundingSphere(); holeObjs.add(far); treeMeshes.push(far);
-  farGround.position.set(cx, H.height(cx, cz) - 3.5, cz);
+  farGround.position.set(cx, oc ? oc.lvl - 2 : H.height(cx, cz) - 3.5, cz); farGround.material.color.set(H.theme && H.theme.scrub ? '#8a7656' : H.theme && H.theme.potsAll ? '#7d7748' : '#3a5a26');
 }
 
 /* ---------- water ---------- */
@@ -405,7 +479,7 @@ function buildBlades(H, cx, cz){
     if (lie === 2 || lie === 3 || lie === 4) continue;
     const fade = 1 - (rr/11)**3, hgt = fade*(lie === 0 ? .06 + r()*.07 : lie === 7 ? .1 + r()*.12 : lie === 6 ? .025 + r()*.015 : .022 + r()*.018);
     e.set((r() - .5)*.6, r()*6.28, (r() - .5)*.6); m.compose(new THREE.Vector3(x, H.height(x, z) - .005, z), q.setFromEuler(e), new THREE.Vector3(1, hgt, 1)); im.setMatrixAt(n, m);
-    const base = lie === 1 || lie === 5 || lie === 6 ? [.3, .5, .17] : lie === 7 ? [.33, .36, .15] : [.27, .4, .14], v = .8 + r()*.4;
+    const th = H.theme || {}, base = lie === 1 || lie === 5 || lie === 6 ? [.3, .5, .17] : lie === 7 ? (th.deep || [.33, .36, .15]) : (th.rough || [.27, .4, .14]), v = .8 + r()*.4;
     c.setRGB(base[0]*v, base[1]*v, base[2]*v, THREE.SRGBColorSpace); im.setColorAt(n++, c); }
   im.count = n; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.receiveShadow = true; holeObjs.add(im); blades = im;
 }
@@ -608,7 +682,7 @@ function planGallery(H, q){
   const r = rngF(H.seed + 4242), dens = [.4, .65, 1][q], fans = [], ropes = [], boxes = [];
   const G = H.G, gd = H.gd, pp = [gd[1], -gd[0]];
   const bad = (x, z) => { if (!H.inBounds(x, z)) return true; const l = H.lie(x, z); if (l === 2 || l === 3 || l === 4 || l === 5 || l === 6) return true;
-    return H.water.some(w => H.ell(w, x, z) < 1.35) || H.bunk.some(b => H.ell(b, x, z) < 1.4); };
+    return H.water.some(w => H.ell(w, x, z) < (w.ocean ? 1.01 : 1.35)) || H.bunk.some(b => H.ell(b, x, z) < 1.4); };
   const nearTree = (x, z, d) => { for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++){ const L = H.treeGrid.get((Math.floor(x/10) + i) + ',' + (Math.floor(z/10) + j)); if (L) for (const t of L) if (Math.hypot(t.x - x, t.z - z) < d) return true; } return false; };
   const fan = (x, z, fx, fz, seated = 0, y) => { if (r() > dens) return; fans.push({x, z, y:y ?? H.height(x, z), yaw:Math.atan2(fx - x, fz - z) + (r() - .5)*.5, seated, s:.92 + r()*.16}); };
   const ropeLine = pts => { for (let i=0;i<pts.length-1;i++){ const a = pts[i], b = pts[i+1]; if (!bad(a[0], a[1]) && !bad(b[0], b[1])) ropes.push([a[0], a[1], b[0], b[1]]); } };
@@ -629,7 +703,7 @@ function planGallery(H, q){
     for (let t = 0; t < per; t += step){ const a = t/per*Math.PI*2; if (Math.abs(Math.cos(a/2)) < .42) continue; /* the front (a near pi) is the approach */
       if (Math.cos(a) > .82) continue; for (let row = 0; row < rows; row++){ const kk = k + row*.055 + (r() - .5)*.02, x = G[0] + gd[0]*Math.cos(a)*H.ga*kk + pp[0]*Math.sin(a)*H.gb*kk, z = G[1] + gd[1]*Math.cos(a)*H.ga*kk + pp[1]*Math.sin(a)*H.gb*kk;
         if (!bad(x, z) && !nearTree(x, z, 1.4) && r() < .82) fan(x, z, G[0], G[1]); } } };
-  { const k0 = 1.9 + (H.bunk.filter(b => b.gs).reduce((m, b) => Math.max(m, H.gq(b.x, b.z) + .45), 0) > 1.9 ? .25 : 0); ring(k0 + .08, .75, 3);
+  { const k0 = 1.9 + (H.bunk.filter(b => b.gs).reduce((m, b) => Math.max(m, H.gq(b.x, b.z) + .45), 0) > 1.9 ? .25 : 0); ring(k0 + .08, .75, H.stadium ? 10 : 3); if (H.stadium){ ring(k0 + .7, .6, 8); }
     const pts = []; for (let i=0;i<=72;i++){ const a = i/72*Math.PI*2; if (Math.abs(Math.cos(a/2)) < .42 || Math.cos(a) > .82){ ropeLine(pts.splice(0)); continue; } pts.push([G[0] + gd[0]*Math.cos(a)*H.ga*k0 + pp[0]*Math.sin(a)*H.gb*k0, G[1] + gd[1]*Math.cos(a)*H.ga*k0 + pp[1]*Math.sin(a)*H.gb*k0]); } ropeLine(pts); }
   /* TV tower beside the green: the commentators' booth */
   const side = r() < .5 ? 1 : -1, tw = {c:[G[0] + pp[0]*side*(H.gb*2.6 + 9) - gd[0]*H.ga*.4, G[1] + pp[1]*side*(H.gb*2.6 + 9) - gd[1]*H.ga*.4]};
@@ -771,13 +845,19 @@ let H = null, ROUND = null, S = null, mode = 'menu', camMode = 'menu', look = {y
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 let nHoles = store.get('holes', 9);
 function roundPars(r, n){ const nine = () => { const a = [4,4,3,5,4,3,4,5,4]; for (let i=a.length-1;i>1;i--){ const j = 1 + Math.floor(r()*i); [a[i], a[j]] = [a[j], a[i]]; } return a; }; return n === 18 ? [...nine(), ...nine()] : nine(); }
+let courseSel = store.get('course', 'daily');
+const dayNum = () => Math.floor(Date.now()/864e5 - new Date().getTimezoneOffset()/1440);
+const dailyCourse = () => COURSE_KEYS[dayNum() % COURSE_KEYS.length];
+/* a round on one of the tour courses: its holes, pars and wind */
+function useCourse(R, key){ if (!key || !COURSES[key]) return R; const C = COURSES[key]; R.course = key; R.holeIdx = courseHoles(key, R.pars.length); R.pars = R.holeIdx.map(i => C.holes[i][0]); R.windBase *= C.wind || 1; return R; }
 function newRound(daily){
   const seed = daily ? hashS('caddie' + today() + nHoles) : (Math.random()*4294967295) >>> 0, r = rngF(seed);
-  ROUND = {daily, seed, pars:roundPars(r, nHoles), scores:[], hole:0, date:today(), windBase:4 + r()*10, windDir:r()*Math.PI*2, good:0};
+  ROUND = useCourse({daily, seed, pars:roundPars(r, nHoles), scores:[], hole:0, date:today(), windBase:4 + r()*10, windDir:r()*Math.PI*2, good:0}, daily ? dailyCourse() : courseSel === 'random' ? null : courseSel === 'daily' ? dailyCourse() : courseSel);
   startHole(0);
 }
 function holeWind(r){ const sp = clamp(ROUND.windBase + (r() - .5)*8, 0, 24), dir = ROUND.windDir + (r() - .5)*1.2; return {mph:sp, dir, v:[Math.sin(dir)*sp*.447, Math.cos(dir)*sp*.447]}; }
-function loadHole(i){ H = makeHole(ROUND.seed + i*7919, ROUND.pars[i], i + 1, ROUND.lenMul || 1); H.wind = holeWind(rngF(ROUND.seed + i*31)); buildTerrain(H); planGallery(H, QL); buildTrees(H); buildWater(H); buildGallery(H);
+function loadHole(i){ const C = ROUND.course && COURSES[ROUND.course], hi = C ? ROUND.holeIdx[i] : i;
+  H = C ? makeHole(hashS(ROUND.course + '#' + hi), ROUND.pars[i], hi + 1, ROUND.lenMul || 1, C.holes[hi], C.th) : makeHole(ROUND.seed + i*7919, ROUND.pars[i], i + 1, ROUND.lenMul || 1); H.wind = holeWind(rngF(ROUND.seed + i*31)); buildTerrain(H); planGallery(H, QL); buildTrees(H); buildWater(H); buildGallery(H);
   pinG.position.set(H.pin[0], H.height(H.pin[0], H.pin[1]), H.pin[1]); }
 function startHole(i){
   ROUND.hole = i; loadHole(i);
@@ -789,7 +869,7 @@ function startHole(i){
 const camT = {p:V3(0, 50, -40), l:V3(0, 0, 100)}, camC = {p:V3(), l:V3()};
 let introT = 0, introPath = null;
 function intro(){ mode = 'intro'; camMode = 'intro'; introT = 0; hideCard(); $('hud').classList.remove('hide');
-  const hc = $('holecard'); hc.innerHTML = `<div>HOLE ${H.num}</div><small>Par ${H.par} · ${H.yards} yds · ${windTxt(H.wind).short}</small>`; hc.classList.remove('hide'); $('skip').classList.remove('hide');
+  const hc = $('holecard'); hc.innerHTML = `${ROUND.course ? `<small>${COURSES[ROUND.course].n}</small>` : ''}<div>HOLE ${H.num}</div><small>Par ${H.par} · ${H.yards} yds · ${windTxt(H.wind).short}</small>`; hc.classList.remove('hide'); $('skip').classList.remove('hide');
   ballM.visible = false; golfer.root.visible = false; for (const k in clubGs) clubGs[k].visible = false; bag.visible = false; tracer.visible = false; aimVis(false); setTimeout(() => { if (mode === 'intro' || mode === 'aim') TALK.hole(); }, 600); }
 function endIntro(){ $('holecard').classList.add('hide'); $('skip').classList.add('hide'); prepareShot(); }
 function introCam(t){ const u = smooth(0, 1, t/5.5), s = u*H.L, p = H.atS(Math.min(s, H.L), 0), q = H.atS(Math.min(s + 60, H.L), 0);
@@ -1340,6 +1420,7 @@ function carStartEvent(){ const T = TIERS[CAR.tier], E = carEvent(), seed = hash
   const fs = carFieldScores(nHoles, seed); fs.forEach(f => f.jit = gauss(r)*1.2);
   ROUND = {daily:false, seed, pars:roundPars(r, nHoles), scores:[], hole:0, date:today(), windBase:(4 + r()*10)*T.wind, windDir:r()*Math.PI*2, good:0, lenMul:T.len*(E.major ? 1.03 : 1),
     kS:lerp(1.65, .7, CAR.player.sk/100), career:{tier:CAR.tier, major:E.major, name:E.name, fs, trust:CAR.player.trust, trust0:CAR.player.trust, lastPos:null}};
+  useCourse(ROUND, E.major ? 'magnolia' : COURSE_KEYS[(CAR.ev*3 + CAR.tier + CAR.season) % COURSE_KEYS.length]);
   $('career').classList.add('hide'); $('menu').classList.add('hide'); startHole(0); }
 /* end of an event: leaderboard, pay, trust, reputation, money list, offers, promotion */
 function carFinish(){ const C = ROUND.career, T = TIERS[CAR.tier], E = carEvent(); let you = 0; ROUND.scores.forEach((s, i) => you += s - ROUND.pars[i]);
@@ -1557,7 +1638,8 @@ function frame(now){
 function showMenu(){ mode = 'menu'; camMode = 'menu'; $('menu').classList.remove('hide'); $('over').classList.add('hide'); $('hud').classList.add('hide'); hideCard(); aimVis(false); tracer.visible = false;
   const d = store.get('daily', null), dd = d && d.date === today();
   $('dTitle').textContent = `Today's round · ${new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}`;
-  $('dDesc').textContent = dd ? `You shot ${d.tot} (${parTxt(d.t)}) on ${d.n} holes today. Play it again or try a random course.` : `${nHoles} holes, same course and wind for everyone today. Breezy, firm greens.`;
+  $('dDesc').textContent = dd ? `You shot ${d.tot} (${parTxt(d.t)}) on ${d.n} holes today. Play it again or try a random course.` : `${COURSES[dailyCourse()].n}, ${nHoles === 18 ? 'all 18' : 'the signature nine'}. Same course and wind for everyone today. ${COURSES[dailyCourse()].desc}`;
+  document.querySelectorAll('#coursePick button').forEach(b => b.classList.toggle('on', b.dataset.c === courseSel));
   document.querySelectorAll('#holesPick button').forEach(b => b.classList.toggle('on', +b.dataset.n === nHoles)); document.querySelectorAll('#rolePick button').forEach(b => b.classList.toggle('on', b.dataset.r === role));
   document.querySelectorAll('#swingPick button').forEach(b => b.classList.toggle('on', b.dataset.s === swingMode)); document.querySelectorAll('#diffPick button').forEach(b => b.classList.toggle('on', b.dataset.d === diff));
   $('swingPick').classList.toggle('dimRow', role === 'caddie'); $('diffPick').classList.toggle('dimRow', role === 'caddie');
@@ -1582,6 +1664,7 @@ $('bCareer').onclick = () => { ac(); startAmb(); carHub(); }; $('bDaily').onclic
 $('swingPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; swingMode = b.dataset.s; store.set('swing', swingMode); role = 'both'; store.set('role', role); showMenu(); });
 $('diffPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; diff = b.dataset.d; store.set('diff', diff); role = 'both'; store.set('role', role); showMenu(); });
 $('rolePick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; role = b.dataset.r; store.set('role', role); showMenu(); });
+$('coursePick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; courseSel = b.dataset.c; store.set('course', courseSel); showMenu(); });
 $('holesPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; nHoles = +b.dataset.n; store.set('holes', nHoles); showMenu(); });
 const talkLbl = () => $('bTalk').textContent = 'Commentary: ' + {voice:'Voice', captions:'Captions', off:'Off'}[talkMode]; talkLbl();
 $('bTalk').onclick = () => { const o = ['voice', 'captions', 'off']; talkMode = o[(o.indexOf(talkMode) + 1) % 3]; store.set('talk', talkMode); talkLbl(); if (talkMode !== 'voice') talkStop(); else say('w_welcome', {}, true); };
@@ -1595,7 +1678,8 @@ $('oShare').onclick = () => { const t = shareTxt(); (navigator.clipboard?.writeT
 
 /* boot: show the first hole of today's course behind the menu */
 applyGfx(); resize();
-{ const seed = hashS('caddie' + today() + nHoles), r = rngF(seed); ROUND = {daily:true, seed, pars:roundPars(r, nHoles), scores:[], hole:0, windBase:4 + r()*10, windDir:r()*Math.PI*2}; loadHole(0); ballM.visible = false; golfer.root.visible = false; bag.visible = false; for (const k in clubGs) clubGs[k].visible = false; }
+{ const seed = hashS('caddie' + today() + nHoles), r = rngF(seed); ROUND = useCourse({daily:true, seed, pars:roundPars(r, nHoles), scores:[], hole:0, windBase:4 + r()*10, windDir:r()*Math.PI*2}, dailyCourse()); loadHole(ROUND.holeIdx ? ROUND.holeIdx.findIndex(h => COURSES[ROUND.course].holes[h][3].isl || COURSES[ROUND.course].holes[h][3].o || COURSES[ROUND.course].holes[h][3].stadium) >= 0 ? ROUND.holeIdx.findIndex(h => COURSES[ROUND.course].holes[h][3].isl || COURSES[ROUND.course].holes[h][3].o || COURSES[ROUND.course].holes[h][3].stadium) : 0 : 0); ballM.visible = false; golfer.root.visible = false; bag.visible = false; for (const k in clubGs) clubGs[k].visible = false; }
 showMenu();
 requestAnimationFrame(frame);
+window.__course = (key, hi) => { nHoles = 18; ROUND = useCourse({daily:false, seed:5, pars:roundPars(rngF(5), 18), scores:[], hole:0, windBase:6, windDir:1, good:0}, key); $('menu').classList.add('hide'); startHole(hi); };
 window.__g = {simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
