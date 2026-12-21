@@ -19,21 +19,21 @@ function mkNoise(seed){ const r = rngF(seed), P = new Float32Array(512); for (le
     return lerp(lerp(h(xi,yi), h(xi+1,yi), u), lerp(h(xi,yi+1), h(xi+1,yi+1), u), v)*2 - 1; };
   return (x, y, oct = 4) => { let a = 0, f = 1, s = 0, t = 0; for (let i=0;i<oct;i++){ a += n(x*f + i*17.3, y*f - i*9.1)*(f === 1 ? 1 : 1/f); t += 1/f; f *= 2; } return a/t; }; }
 
-/* ===== the bag: stock carries in yards, launch angle, lift (spin) ===== */
+/* ===== the bag: stock carries in yards, tour launch angle and spin rpm ===== */
 const CLUBS = [
-  {k:'Dr', n:'Driver', c:255, la:11.5, cl:.16, sp:.0, len:1.12, wood:1, roll:.5, sd:.06},
-  {k:'3W', n:'3 wood', c:232, la:12.5, cl:.17, sp:.05, len:1.07, wood:1, roll:.45, sd:.055},
-  {k:'5W', n:'5 wood', c:216, la:14, cl:.18, sp:.08, len:1.04, wood:1, roll:.4, sd:.05},
-  {k:'4H', n:'4 hybrid', c:202, la:15, cl:.19, sp:.1, len:1.0, wood:1, roll:.36, sd:.05},
-  {k:'5i', n:'5 iron', c:189, la:16.5, cl:.2, sp:.14, len:.97, roll:.32, sd:.045},
-  {k:'6i', n:'6 iron', c:177, la:18, cl:.21, sp:.17, len:.96, roll:.28, sd:.043},
-  {k:'7i', n:'7 iron', c:165, la:20, cl:.22, sp:.2, len:.95, roll:.24, sd:.04},
-  {k:'8i', n:'8 iron', c:153, la:23, cl:.23, sp:.24, len:.94, roll:.2, sd:.038},
-  {k:'9i', n:'9 iron', c:141, la:26, cl:.24, sp:.28, len:.93, roll:.16, sd:.037},
-  {k:'PW', n:'Pitching wedge', c:128, la:29, cl:.25, sp:.33, len:.92, roll:.12, sd:.036},
-  {k:'GW', n:'Gap wedge', c:113, la:32, cl:.26, sp:.37, len:.91, roll:.1, sd:.036},
-  {k:'SW', n:'Sand wedge', c:97, la:36, cl:.27, sp:.42, len:.9, roll:.08, sd:.037},
-  {k:'LW', n:'Lob wedge', c:78, la:42, cl:.28, sp:.46, len:.89, roll:.06, sd:.04},
+  {k:'Dr', n:'Driver', c:255, la:10.9, rpm:2686, cl:.16, sp:.0, len:1.12, wood:1, roll:.5, sd:.06},
+  {k:'3W', n:'3 wood', c:232, la:9.4, rpm:3655, cl:.17, sp:.05, len:1.07, wood:1, roll:.45, sd:.055},
+  {k:'5W', n:'5 wood', c:216, la:10.2, rpm:4350, cl:.18, sp:.08, len:1.04, wood:1, roll:.4, sd:.05},
+  {k:'4H', n:'4 hybrid', c:202, la:10.8, rpm:4437, cl:.19, sp:.1, len:1.0, wood:1, roll:.36, sd:.05},
+  {k:'5i', n:'5 iron', c:189, la:12.1, rpm:5361, cl:.2, sp:.14, len:.97, roll:.32, sd:.045},
+  {k:'6i', n:'6 iron', c:177, la:14.1, rpm:6231, cl:.21, sp:.17, len:.96, roll:.28, sd:.043},
+  {k:'7i', n:'7 iron', c:165, la:16.3, rpm:7097, cl:.22, sp:.2, len:.95, roll:.24, sd:.04},
+  {k:'8i', n:'8 iron', c:153, la:18.1, rpm:7998, cl:.23, sp:.24, len:.94, roll:.2, sd:.038},
+  {k:'9i', n:'9 iron', c:141, la:20.4, rpm:8647, cl:.24, sp:.28, len:.93, roll:.16, sd:.037},
+  {k:'PW', n:'Pitching wedge', c:128, la:24.2, rpm:9304, cl:.25, sp:.33, len:.92, roll:.12, sd:.036},
+  {k:'GW', n:'Gap wedge', c:113, la:27.5, rpm:9700, cl:.26, sp:.37, len:.91, roll:.1, sd:.036},
+  {k:'SW', n:'Sand wedge', c:97, la:31, rpm:10100, cl:.27, sp:.42, len:.9, roll:.08, sd:.037},
+  {k:'LW', n:'Lob wedge', c:78, la:35, rpm:10400, cl:.28, sp:.46, len:.89, roll:.06, sd:.04},
   {k:'Pt', n:'Putter', c:0, la:0, cl:0, sp:0, len:.86, putter:1}];
 const SWINGS = [{k:'full', n:'Full', p:1, d:'stock'}, {k:'sting', n:'Stinger', p:.9, la:-6, cl:.6, spn:.5, d:'low runner'}, {k:'knock', n:'Knockdown', p:.93, la:-4, cl:.75, spn:.8, d:'low'},
   {k:'34', n:'¾', p:.84, la:2, d:'84%'}, {k:'half', n:'Pitch', p:.62, la:4, d:'½ swing'}, {k:'punch', n:'Punch out', p:.42, la:-9, cl:.4, spn:.3, d:'under trees'},
@@ -47,20 +47,16 @@ function shotSpec(sw, ht){ ht = ht || HEIGHTS[1]; if (FIXH.includes(sw.k)) ht = 
   return {k:sw.k + ht.k, n:sw.n, p:sw.p, la:(sw.la || 0) + ht.la, cl:(sw.cl || 1)*ht.cl, spn:(sw.spn || 1)*ht.spn, base:sw.k}; }
 /* how far a curve bends off its start line on flat ground, so the golfer can aim it to finish on target: returns [start yaw, peak offset as a share of carry] */
 const SHP = new Map();
-function shapeAim(v, la, cl, tilt){ const key = v.toFixed(1) + '|' + la.toFixed(3) + '|' + cl.toFixed(3) + '|' + tilt; if (SHP.has(key)) return SHP.get(key);
-  let x = 0, y = 0, z = 0, vx = v*Math.cos(la), vy = v*Math.sin(la), vz = 0, t = 0; const dt = 1/200; let zmax = 0, xs = [];
-  while (t < 15){ const sp = Math.hypot(vx, vy, vz), ux = vx/sp, uy = vy/sp, uz = vz/sp; let nx = -uy*ux, ny = 1 - uy*uy, nz = -uy*uz; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
-    const cx = uy*nz - uz*ny, cy = uz*nx - ux*nz, cz = ux*ny - uy*nx, ct = Math.cos(tilt), st = Math.sin(tilt), lx = nx*ct + cx*st, ly = ny*ct + cy*st, lz = nz*ct + cz*st, L = KL*cl*Math.exp(-t/7)*sp*sp;
-    vx += (-KD*sp*vx + L*lx)*dt; vy += (-9.81 - KD*sp*vy + L*ly)*dt; vz += (-KD*sp*vz + L*lz)*dt; x += vx*dt; y += vy*dt; z += vz*dt; t += dt; xs.push([x, z]); if (y < 0 && vy < 0) break; }
-  const yaw = -Math.atan2(z, x); let pk = 0; for (const [a, b] of xs){ const o = b + Math.tan(yaw)*a; if (Math.abs(o) > Math.abs(pk)) pk = o; }
-  const r = [yaw, x > 1 ? pk/x : 0, xs]; SHP.set(key, r); return r; }
+function shapeAim(v, la, rpm, tilt){ const key = v.toFixed(1) + '|' + la.toFixed(3) + '|' + Math.round(rpm) + '|' + tilt; if (SHP.has(key)) return SHP.get(key);
+  const f = flatFly(v, la, rpm, tilt, 1), xs = f.pts.map(p => [p[0], p[2]]), yaw = -Math.atan2(f.z, f.x); let pk = 0; for (const [a, b] of xs){ const o = b + Math.tan(yaw)*a; if (Math.abs(o) > Math.abs(pk)) pk = o; }
+  const r = [yaw, f.x > 1 ? pk/f.x : 0, xs]; SHP.set(key, r); return r; }
 const PACES = [{k:'die', n:'Die it', e:.25}, {k:'firm', n:'Firm', e:.6}, {k:'charge', n:'Charge', e:1.1}];
 
 /* lies: 0 rough 1 fairway 2 green 3 sand 4 water 5 tee 6 fringe 7 deep rough */
 const LIE = ['Rough', 'Fairway', 'Green', 'Bunker', 'Water', 'Tee', 'Fringe', 'Deep rough'];
 const SURF = { /* restitution, tangential keep, rolling decel m/s², stop slope accel */
-  0:{e:.14, k:.42, dec:3.2, st:1.4}, 1:{e:.28, k:.56, dec:1.5, st:.5}, 2:{e:.2, k:.7, dec:.62, st:.22}, 3:{e:.02, k:.05, dec:9, st:3},
-  4:{e:0, k:0, dec:20, st:9}, 5:{e:.28, k:.56, dec:1.5, st:.5}, 6:{e:.24, k:.68, dec:.85, st:.3}, 7:{e:.08, k:.28, dec:5, st:2}};
+  0:{e:.2, k:.72, kn:.024, dec:3.2, st:1.4, hop:.35}, 1:{e:.36, k:.93, kn:.014, dec:1.9, st:.5, hop:.35}, 2:{e:.24, k:.88, kn:.035, dec:.62, st:.22, back:1}, 3:{e:.02, k:.05, kn:0, dec:9, st:3},
+  4:{e:0, k:0, kn:0, dec:20, st:9}, 5:{e:.36, k:.93, kn:.014, dec:1.9, st:.5, hop:.35}, 6:{e:.26, k:.9, kn:.03, dec:.85, st:.3, back:1}, 7:{e:.1, k:.5, kn:.03, dec:5, st:2}};
 
 /* ======================= course generation ======================= */
 function makeHole(seed, par, num, lenMul = 1, sp = null, th = null){
@@ -245,32 +241,39 @@ function courseHoles(key, n){ const C = COURSES[key]; const idx = n === 18 ? [..
 /* ======================= ball physics ======================= */
 const KD = .00478, KL = .0191, BR = .0214, CUP = .054;
 const windAt = (W, y) => { const f = clamp(.45 + y/35, .45, 1.15); return [W[0]*f, W[1]*f]; };
-function flatCarry(v, la, cl){ let x = 0, y = 0, vx = v*Math.cos(la), vy = v*Math.sin(la), t = 0; const dt = 1/200;
-  while (t < 15){ const sp = Math.hypot(vx, vy), ux = vx/sp, uy = vy/sp, nx = -uy, ny = ux, sf = Math.exp(-t/7);
-    vx += (-KD*sp*vx + KL*cl*sf*sp*sp*nx)*dt; vy += (-9.81 - KD*sp*vy + KL*cl*sf*sp*sp*ny)*dt; x += vx*dt; y += vy*dt; t += dt; if (y < 0 && vy < 0) return x; } return x; }
-function flatTraj(v, la, cl){ let x = 0, y = 0, vx = v*Math.cos(la), vy = v*Math.sin(la), t = 0; const dt = 1/100, out = [[0, 0]];
-  while (t < 15){ const sp = Math.hypot(vx, vy), ux = vx/sp, uy = vy/sp, nx = -uy, ny = ux, sf = Math.exp(-t/7);
-    vx += (-KD*sp*vx + KL*cl*sf*sp*sp*nx)*dt; vy += (-9.81 - KD*sp*vy + KL*cl*sf*sp*sp*ny)*dt; x += vx*dt; y += vy*dt; t += dt; out.push([x, y]); if (y < 0 && vy < 0) break; } return out; }
+/* aerodynamics fitted to tour launch-monitor averages: drag and lift from the spin parameter S = r*omega/v, slow spin decay */
+const AERO = {ka:.5*1.204*Math.PI*BR*BR/.04593, cd0:.2635, cdS:.134, cdv:.146, a:.63, b:.586, cmax:.324, tau:35};
+function aeroCoef(S, v){ return [AERO.cd0 + AERO.cdS*S + AERO.cdv*(45 - v)/45, Math.min(AERO.cmax, AERO.a*Math.pow(Math.max(S, 0), AERO.b))]; }
+/* one flight step: v = velocity relative to the air, w = backspin rad/s, tilt = spin-axis tilt (+ = fade), returns acceleration */
+function aeroAcc(rx, ry, rz, w, tilt){ const sp = Math.hypot(rx, ry, rz) || 1e-6, ux = rx/sp, uy = ry/sp, uz = rz/sp, [cd, cl] = aeroCoef(BR*w/sp, sp);
+  let nx = -uy*ux, ny = 1 - uy*uy, nz = -uy*uz; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+  const cx = uy*nz - uz*ny, cy = uz*nx - ux*nz, cz = ux*ny - uy*nx, ct = Math.cos(tilt), st = Math.sin(tilt), D = AERO.ka*cd*sp*sp, L = AERO.ka*cl*sp*sp;
+  return [-D*ux + L*(nx*ct + cx*st), -9.81 - D*uy + L*(ny*ct + cy*st), -D*uz + L*(nz*ct + cz*st)]; }
+const RPS = rpm => rpm*Math.PI/30;
+/* flat-ground flight in the shot's own frame (x forward, z = golfer's right): for calibration, previews and shaping */
+function flatFly(v, la, rpm, tilt = 0, rec = 0){ let x = 0, y = 0, z = 0, vx = v*Math.cos(la), vy = v*Math.sin(la), vz = 0, w = RPS(rpm), t = 0, apex = 0; const dt = 1/200, out = rec ? [[0, 0, 0]] : null;
+  while (t < 15){ const a = aeroAcc(vx, vy, vz, w, tilt); vx += a[0]*dt; vy += a[1]*dt; vz += a[2]*dt; x += vx*dt; y += vy*dt; z += vz*dt; t += dt; w *= Math.exp(-dt/AERO.tau); if (y > apex) apex = y; if (out) out.push([x, y, z]); if (y < 0 && vy < 0) break; }
+  return {x, z, apex, t, land:Math.atan2(-vy, Math.hypot(vx, vz)), pts:out}; }
+function flatCarry(v, la, rpm){ return flatFly(v, la, rpm).x; }
+function flatTraj(v, la, rpm){ return flatFly(v, la, rpm, 0, 1).pts.filter((p, i) => i % 2 === 0).map(p => [p[0], p[1]]); }
 const CAL = new Map();
+/* spin for a club and shot: full swings carry the club's spin, part swings less */
+function shotRpm(club, sw){ return club.rpm*(sw.spn || 1)*(.55 + .45*Math.min(1, sw.p)); }
 function speedFor(club, sw){ const key = club.k + sw.k; if (CAL.has(key)) return CAL.get(key);
-  const la = (club.la + (sw.la || 0))*Math.PI/180, cl = club.cl*(sw.cl || 1), want = club.c*sw.p/YD; let lo = 5, hi = 95;
-  for (let i=0;i<34;i++){ const m = (lo + hi)/2; if (flatCarry(m, la, cl) < want) lo = m; else hi = m; }
+  const la = (club.la + (sw.la || 0))*Math.PI/180, rpm = shotRpm(club, sw), want = club.c*sw.p/YD; let lo = 3, hi = 95;
+  for (let i=0;i<34;i++){ const m = (lo + hi)/2; if (flatCarry(m, la, rpm) < want) lo = m; else hi = m; }
   const v = (lo + hi)/2; CAL.set(key, v); return v; }
 
 /* full shot simulation: flight, trees, bounces, roll, cup. Returns a recorded path for playback. */
 function simulate(H, start, v, o){
-  const pts = [], ev = []; let x = start[0], y = start[1], z = start[2], vx = v[0], vy = v[1], vz = v[2], t = 0, rec = 0, mode = o.roll ? 'roll' : 'air', bounces = 0, spinK = o.spin, landed = null, res = null;
+  const pts = [], ev = []; let x = start[0], y = start[1], z = start[2], vx = v[0], vy = v[1], vz = v[2], t = 0, rec = 0, mode = o.roll ? 'roll' : 'air', bounces = 0, w = RPS(o.rpm || 0), landed = null, res = null, landRpm = 0, landAng = 0;
   const dt = 1/240, push = () => pts.push([x, y, z, t]);
   push();
-  const W = o.wind, cl = o.cl, tilt = o.tilt || 0; for (const tr of H.trees) tr.hit = 0;
+  const W = o.wind, tilt = o.tilt || 0; for (const tr of H.trees) tr.hit = 0;
   while (t < 40 && !res){
     if (mode === 'air'){
-      const gy = H.height(x, z), w = windAt(W, y - gy), rx = vx - w[0], ry = vy, rz = vz - w[1], sp = Math.hypot(rx, ry, rz) || 1e-6, ux = rx/sp, uy = ry/sp, uz = rz/sp;
-      let nx = -uy*ux, ny = 1 - uy*uy, nz = -uy*uz; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
-      const cx = uy*nz - uz*ny, cy = uz*nx - ux*nz, cz = ux*ny - uy*nx, ct = Math.cos(tilt), st = Math.sin(tilt);
-      const lx = nx*ct + cx*st, ly = ny*ct + cy*st, lz = nz*ct + cz*st, L = KL*cl*Math.exp(-t/7)*sp*sp*(bounces ? 0 : 1);
-      vx += (-KD*sp*rx + L*lx)*dt; vy += (-9.81 - KD*sp*ry + L*ly)*dt; vz += (-KD*sp*rz + L*lz)*dt;
-      x += vx*dt; y += vy*dt; z += vz*dt; t += dt;
+      const gy = H.height(x, z), wa = windAt(W, y - gy), a = aeroAcc(vx - wa[0], vy, vz - wa[1], bounces ? 0 : w, tilt);
+      vx += a[0]*dt; vy += a[1]*dt; vz += a[2]*dt; x += vx*dt; y += vy*dt; z += vz*dt; t += dt; w *= Math.exp(-dt/AERO.tau);
       /* trees */
       const tk = H.treeGrid.get(Math.floor(x/10) + ',' + Math.floor(z/10));
       if (tk) for (const tr of tk){ const d = Math.hypot(x - tr.x, z - tr.z), top = tr.y + (tr.kind ? 14 : 11)*tr.s, base = tr.y + (tr.kind ? 2.5 : 3.2)*tr.s, rad = (tr.kind ? 3 : 4.2)*tr.s*(tr.kind ? clamp((top - y)/(top - base), .2, 1) : 1);
@@ -282,18 +285,22 @@ function simulate(H, start, v, o){
       if (y <= H.height(x, z) + BR){
         y = H.height(x, z) + BR; const g = H.grad(x, z); let nx2 = -g[0], ny2 = 1, nz2 = -g[1]; const l = Math.hypot(nx2, ny2, nz2); nx2 /= l; ny2 /= l; nz2 /= l;
         const vn = vx*nx2 + vy*ny2 + vz*nz2, tx = vx - vn*nx2, ty = vy - vn*ny2, tz = vz - vn*nz2, S = SURF[lie];
-        if (!landed){ landed = [x, z, lie, t]; ev.push({t, type:'land', lie}); }
+        if (!landed){ landed = [x, z, lie, t]; landRpm = w*30/Math.PI; landAng = Math.atan2(-vn, Math.hypot(tx, ty, tz))*180/Math.PI; ev.push({t, type:'land', lie, rpm:landRpm, ang:landAng}); }
         if (lie === 3){ ev.push({t, type:'sand'}); res = {type:'stop', x, z, y}; break; }
-        const k = Math.max(.03, S.k - spinK*(lie === 2 || lie === 6 ? 1 : .55));
-        vx = tx*k - vn*nx2*S.e; vy = ty*k - vn*ny2*S.e; vz = tz*k - vn*nz2*S.e; spinK *= .35; bounces++;
-        if (Math.abs(vn*S.e) < 1.1 || bounces > 6){ mode = 'roll'; vy = 0; }
+        /* impact: the ball slides and grips (rolling = 5/7 rule), soft turf soaks up steep landings, backspin can check it or pull it back */
+        const an = Math.abs(vn), vt = Math.hypot(tx, ty, tz) || 1e-6, kf = Math.max(.05, S.k - S.kn*an); let v2 = kf*(5*vt - 2*BR*w)/7;
+        if (!S.back && v2 < 0) v2 = 0; if (S.back) v2 = Math.max(v2, -2.2);
+        const e = S.e*Math.max(.3, 1 - an/45), q = v2/vt; vx = tx*q - vn*nx2*e; vy = ty*q - vn*ny2*e; vz = tz*q - vn*nz2*e; w = -v2/BR; bounces++;
+        if (an*e < 1.1 || bounces > 6){ mode = 'roll'; vy = 0;
+          /* a high-spinning, steep shot onto a green checks and can zip back */
+          if (S.back && landRpm > 6500 && landAng > 40){ const h = Math.hypot(vx, vz), d = Math.min(1, (landRpm - 6500)/4000)*2.6; if (h > 1e-4){ const n2 = Math.max(-1.6, h - d)/h; vx *= n2; vz *= n2; } } }
       }
     } else {
       const lie = H.lie(x, z), S = SURF[lie], g = H.grad(x, z), sp = Math.hypot(vx, vz), gx = -9.81*g[0], gz = -9.81*g[1];
       if (lie === 4){ const pond = H.water.find(w2 => H.ell(w2, x, z) < 1.5); ev.push({t, type:'splash'}); res = {type:'water', x, z, y:pond ? pond.lvl : y, landed:landed || [x, z]}; break; }
       if (!H.inBounds(x, z)){ res = {type:'ob', x, z, y}; break; }
       if (sp < .04 && Math.hypot(gx, gz) < S.st){ res = {type:'stop', x, z, y:H.height(x, z) + BR}; break; }
-      const d = S.dec*(sp > 1e-4 ? 1 : 0);
+      const d = (S.dec + (S.hop || 0)*Math.max(0, sp - 4))*(sp > 1e-4 ? 1 : 0); /* a fast ball hops and skids through the grass, so it slows harder */
       vx += (gx - d*vx/(sp || 1))*dt; vz += (gz - d*vz/(sp || 1))*dt;
       if (sp < .04 && Math.hypot(vx, vz) > sp + .02 && Math.hypot(gx, gz) < S.st){ vx = vz = 0; }
       x += vx*dt; z += vz*dt; y = H.height(x, z) + BR; t += dt;
@@ -945,6 +952,7 @@ function grade(M){ const ratio = M.tb/Math.max(.04, M.td), te = Math.log(ratio/3
   const tempo = slow ? 'Slow' : te > .45 ? 'Quick' : te < -.45 ? 'Lazy' : Math.abs(te) < .2 ? 'Perfect' : 'Good';
   const pd = M.path*180/Math.PI, path = Math.abs(pd) < 3 ? 'Straight' : pd > 0 ? (pd > 9 ? 'Way in-to-out' : 'In-to-out') : (pd < -9 ? 'Way out-to-in' : 'Out-to-in');
   return {ratio, te, slow, tempo, pd, path}; }
+let shot0 = null;
 function hit(M){
   hideCard(); aimVis(false); ac(); startAmb(); M = easeSwing({...M});
   const r = rngF((ROUND.seed ^ (ROUND.hole*977 + S.strokes*131 + 7)) >>> 0), B = S.ball, T = shotDir(), c = S.club, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
@@ -963,10 +971,10 @@ function hit(M){
     const pw = M.p <= sw.p ? Math.pow(Math.max(.05, M.p), .82) : Math.pow(sw.p, .82)*(1 + (M.p/sw.p - 1)*.32), over = 1 + Math.max(0, M.p - 1)*5;
     const sp = base*pw*Math.pow(lf.c, .78)*(1 + gauss(r)*c.sd*.2*lf.sd*over*kS)*(mis ? .86 : 1)*(Gd.slow ? .95 : 1);
     const la = (c.la + (sw.la || 0) + lf.la + gauss(r)*.8*kS + (mis ? -3 : 0) + (1 - Math.min(1, M.p))*3)*Math.PI/180;
-    const shA = shp.t ? shapeAim(base*Math.pow(sw.p, .82)*Math.pow(lf.c, .78), (c.la + (sw.la || 0) + lf.la)*Math.PI/180, c.cl*sw.cl*(.75 + .25*lf.sp), shp.t) : [0], yawOff = shA[0] + M.path*.42 - Gd.te*.025 + gauss(r)*c.sd*.15*lf.sd*over*kS + (mis ? (r() < .5 ? -1 : 1)*.04 : 0), cy = Math.cos(yawOff), sy = Math.sin(yawOff), dx = T[0]*cy - T[1]*sy, dz = T[0]*sy + T[1]*cy;
+    const rpm0 = shotRpm(c, sw)*lf.sp, shA = shp.t ? shapeAim(base*Math.pow(sw.p, .82)*Math.pow(lf.c, .78), (c.la + (sw.la || 0) + lf.la)*Math.PI/180, rpm0, shp.t) : [0], yawOff = shA[0] + M.path*.42 - Gd.te*.025 + gauss(r)*c.sd*.15*lf.sd*over*kS + (mis ? (r() < .5 ? -1 : 1)*.04 : 0), cy = Math.cos(yawOff), sy = Math.sin(yawOff), dx = T[0]*cy - T[1]*sy, dz = T[0]*sy + T[1]*cy;
     v = [dx*Math.cos(la)*sp, Math.sin(la)*sp, dz*Math.cos(la)*sp];
     const tilt = shp.t - M.path*2.1 - Gd.te*.2 + gauss(r)*c.sd*1.6*lf.sd*over*kS + (mis ? (r() < .5 ? -.3 : .3) : 0);
-    o = {wind, cl:c.cl*sw.cl*(.75 + .25*lf.sp), tilt:clamp(tilt, -1.1, 1.1), spin:Math.min(.95, c.sp*lf.sp*sw.spn), r};
+    o = {wind, rpm:rpm0*(1 + gauss(r)*.06*kS)*(mis ? .7 : 1)*(1 - Math.max(0, M.p - 1)*1.5), tilt:clamp(tilt, -1.1, 1.1), r}; shot0 = {mph:Math.hypot(...v)*2.237, la:Math.atan2(v[1], Math.hypot(v[0], v[2]))*180/Math.PI, rpm:o.rpm};
   }
   const sim = simulate(H, [B[0], B[1], B[2]], v, o);
   shot = {sim, t:0, start:[...B], T, putt:S.putt, cam0:camC.p.clone(), sideSign:r() < .5 ? -1 : 1, evI:0, club:c, p:M.p, kind:S.swing.k === 'flop' ? 'full' : S.swing.k === 'bump' ? 'chip' : S.swing.k === 'punch' || S.swing.k === 'sting' ? 'knock' : S.swing.k};
@@ -1175,8 +1183,8 @@ const ov = $('cv').getContext('2d');
 function proj(x, y, z){ const v = V3(x, y, z).project(cam); return v.z < 1 ? [(v.x + 1)/2*W, (1 - v.y)/2*Hh] : null; }
 const TRJ = new Map();
 function previewArc(){ const c = S.club, sw = curSpec(), key = c.k + sw.k; let tr = TRJ.get(key);
-  if (!tr){ tr = flatTraj(speedFor(c, sw), (c.la + (sw.la || 0))*Math.PI/180, c.cl*(sw.cl || 1)); TRJ.set(key, tr); }
-  const shp = S.shape || SHAPES[0], sa = shp.t ? shapeAim(speedFor(c, sw), (c.la + (sw.la || 0))*Math.PI/180, c.cl*(sw.cl || 1), shp.t) : null, rtx = -shotDir()[1], rtz = shotDir()[0];
+  if (!tr){ tr = flatTraj(speedFor(c, sw), (c.la + (sw.la || 0))*Math.PI/180, shotRpm(c, sw)); TRJ.set(key, tr); }
+  const shp = S.shape || SHAPES[0], sa = shp.t ? shapeAim(speedFor(c, sw), (c.la + (sw.la || 0))*Math.PI/180, shotRpm(c, sw), shp.t) : null, rtx = -shotDir()[1], rtz = shotDir()[0];
   const lat = x => { if (!sa) return 0; const xs = sa[2], X = x/(tr[tr.length-1][0] || 1)*xs[xs.length-1][0]; let i = 0; while (i < xs.length - 1 && xs[i][0] < X) i++; return xs[i][1] + Math.tan(sa[0])*xs[i][0]; };
   const B = S.ball, T = shotDir(), lf = lieFactor(S.lie, c, 1e9).c, carry = tr[tr.length-1][0]*lf, ex = B[0] + T[0]*carry, ez = B[2] + T[1]*carry, eh = H.height(ex, ez) - (B[1] - BR);
   ov.save(); ov.lineCap = 'round';
@@ -1588,6 +1596,13 @@ function puttRead(){ const B = S.ball, P = H.pin, dx = P[0] - B[0], dz = P[1] - 
     const pts = PRV.pts, n = Math.max(2, Math.floor(pts.length*frac)); ov.setLineDash([2, 7]); ov.lineWidth = 3; ov.strokeStyle = 'rgba(120,220,255,.95)'; ov.beginPath(); let on = false;
     for (let i=0;i<n;i+=2){ const q = proj(pts[i][0], pts[i][1] + .01, pts[i][2]); if (!q){ on = false; continue; } on ? ov.lineTo(q[0], q[1]) : ov.moveTo(q[0], q[1]); on = true; } ov.stroke(); ov.setLineDash([]); }
   ov.restore(); }
+
+/* launch monitor read-out after each full shot */
+function showLM(e){ if (!shot0 || !shot) return; const P = shot.sim.pts, s0 = shot.start; let ap = 0; for (const p of P){ if (p[3] > e.t) break; ap = Math.max(ap, p[1] - s0[1]); }
+  const L = shot.sim.landed, carry = L ? Math.hypot(L[0] - s0[0], L[1] - s0[2])*YD : 0, el = $('lm');
+  el.innerHTML = [['Ball speed', `${Math.round(shot0.mph)}<i>mph</i>`], ['Launch', `${shot0.la.toFixed(1)}°`], ['Spin', `${Math.round(shot0.rpm).toLocaleString()}<i>rpm</i>`], ['Carry', `${Math.round(carry)}<i>yds</i>`], ['Height', `${Math.round(ap*YD)}<i>yds</i>`], ['Land', `${Math.round(e.ang)}°`]]
+    .map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join('');
+  el.classList.remove('hide'); clearTimeout(showLM.t); showLM.t = setTimeout(() => el.classList.add('hide'), 5200); }
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
@@ -1603,7 +1618,7 @@ function frame(now){
   if (mode === 'address' && S){ autoTick(now); altTick(now); golferPose(SWG.ph === 'back' ? swingAt('back', 1, SWG.p, S.putt) : SWG.ph === 'down' ? swingAt('down', SWG.x, SWG.p, S.putt) : swingAt('addr')); }
   if (mode === 'flight' && shot){
     let rate = 1; if (shot.sim.landed && shot.t > shot.sim.landed[3] + 2.5) rate = 2.2; shot.t += dt*rate;
-    while (shot.evI < shot.sim.ev.length && shot.sim.ev[shot.evI].t <= shot.t){ const e = shot.sim.ev[shot.evI++]; if (e.type === 'splash') SND.splash(); else if (e.type === 'tree') SND.tree(); else if (e.type === 'land'){ const q = ballAt(shot.t); SND.land(H.lie(q[0], q[2])); } else if (e.type === 'cup') SND.cup(); }
+    while (shot.evI < shot.sim.ev.length && shot.sim.ev[shot.evI].t <= shot.t){ const e = shot.sim.ev[shot.evI++]; if (e.type === 'splash') SND.splash(); else if (e.type === 'tree') SND.tree(); else if (e.type === 'land'){ if (!shot.putt) showLM(e); const q = ballAt(shot.t); SND.land(H.lie(q[0], q[2])); } else if (e.type === 'cup') SND.cup(); }
     golferPose(swingAt('follow', clamp(shot.t/(shot.putt ? .7 : 1.0), 0, 1), shot.p, shot.putt, shot.kind));
     { const p = ballAt(shot.t); ballM.position.set(p[0], p[1], p[2]); if (!shot.putt) drawTracer(shot.sim.pts, shot.t); camMode = 'flight'; }
     if (shot.t > shot.sim.T + .7 && !shot.done){ shot.done = 1; finishShot(); }
