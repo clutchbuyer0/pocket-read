@@ -158,11 +158,12 @@
     <div class="chips" id="rolePick" style="justify-content:center;margin-bottom:6px"><button data-r="both" class="on">Caddie &amp; player<small>you swing</small></button><button data-r="caddie">Caddie only<small>he swings</small></button></div>
     <div class="chips" id="swingPick" style="justify-content:center;margin-bottom:6px"><button data-s="swipe" class="on">Swipe<small>pull &amp; push</small></button><button data-s="meter">Tap meter<small>3 taps</small></button><button data-s="hold">Hold<small>hold &amp; let go</small></button></div>
     <div class="chips" id="diffPick" style="justify-content:center;margin-bottom:6px"><button data-d="easy">Easy</button><button data-d="normal" class="on">Normal</button><button data-d="pro">Pro</button></div>
+    <div class="chips" id="coursePick" style="justify-content:center;margin-bottom:6px;flex-wrap:wrap"><button data-c="daily">Today's<small>course</small></button><button data-c="magnolia">Magnolia<small>pines</small></button><button data-c="ponte">Ponte Palms<small>island 17</small></button><button data-c="pacific">Pacific<small>cliffs</small></button><button data-c="strand">Old Strand<small>links</small></button><button data-c="saguaro">Saguaro<small>desert</small></button><button data-c="random">Random<small>new layout</small></button></div>
     <div class="chips" id="holesPick" style="justify-content:center;margin-bottom:10px"><button data-n="9" class="on">9 holes</button><button data-n="18">18 holes</button></div>
     <button class="big hide" id="bResume" style="background:#6fdc5a;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"></button>
     <button class="big" id="bCareer">Career mode</button>
     <button class="big" id="bDaily" style="background:var(--cream)">Play today's round</button>
-    <button class="ghost" id="bQuick">Quick round (random course)</button>
+    <button class="ghost" id="bQuick">Play the course picked above</button>
     <div class="row2"><button class="ghost" id="bGfx">Graphics: Auto</button><button class="ghost" id="bFs2">Full screen</button></div>
     <button class="ghost" id="bTalk">Commentary: Voice</button>
     <div class="row2"><a class="ghost" href="../">Football</a></div>
@@ -216,8 +217,8 @@
 </section>
 
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = 'c680cba1d2'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = '1f8790a725'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=c680cba1d2"></script>
+<script type="module" src="./golf.js?v=1f8790a725"></script>
 </body>
 </html>
