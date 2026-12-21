@@ -27,6 +27,13 @@
 .chips button small{font-size:11px;opacity:.75;margin-top:2px}
 .chips button.dim{opacity:.35}
 .dimRow{opacity:.45}
+#bResume small{font:600 14px Barlow,sans-serif;margin-top:3px;opacity:.8}
+#pause{position:fixed;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + var(--hud) + 116px);width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--bg) 82%,transparent);z-index:6;display:grid;place-items:center}
+#pause svg{width:20px;height:20px}#pause.hide{display:none}
+#pauseM{position:fixed;inset:0;z-index:20;background:#0b1a10f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px}
+#pauseM.hide{display:none}#pauseM h2{margin:0 0 6px;font:700 56px/1 Teko,sans-serif;color:#fff}
+#pauseM button{width:min(340px,90vw);height:52px;border-radius:14px;background:#ffffff14;box-shadow:inset 0 0 0 2px #ffffff30;font-weight:700;font-size:17px}
+#pauseM #pResume{background:var(--acc);color:#1a1a12;box-shadow:0 4px 0 var(--accd);font:700 27px/1 Teko,sans-serif;padding-top:4px}
 #menu .sub{padding:0 52px}
 @media (min-width:600px){#menu .sub{padding:0}}
 #shapes button[data-h="low"]{margin-left:10px}
@@ -104,6 +111,7 @@
   <div class="r"><b id="hShot">Shot 1</b><span id="hLie">Tee</span></div>
 </div>
 <button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button>
+<button id="pause" aria-label="Pause" class="hide"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
 <button id="fs" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 <div id="callout"></div>
 <div id="booth"></div>
@@ -130,6 +138,7 @@
   <div class="ctl"><button class="sm" id="bBook">Yardage book</button><button class="go" id="bGo">Address the ball</button></div>
 </div>
 
+<div id="pauseM" class="hide"><h2>Paused</h2><button id="pResume">Resume</button><button id="pSwing"></button><button id="pDiff"></button><button id="pRole"></button><button id="pTalk"></button><button id="pGfx"></button><button id="pRestart">Restart this hole</button><button id="pQuit">Save &amp; quit to menu</button></div>
 <div id="pad" class="hide"><div id="trk"><i id="mkFull" data-t="Full"></i><i id="mkTgt"></i><i id="mkZone" class="hide"></i><b id="knob"></b></div>
   <p id="padTxt">Pull down, then push up through the ball.</p>
   <div class="pb"><button id="padBack">Back to the bag</button><button id="padAuto">Press &amp; hold: auto swing</button></div></div>
@@ -150,6 +159,7 @@
     <div class="chips" id="swingPick" style="justify-content:center;margin-bottom:6px"><button data-s="swipe" class="on">Swipe<small>pull &amp; push</small></button><button data-s="meter">Tap meter<small>3 taps</small></button><button data-s="hold">Hold<small>hold &amp; let go</small></button></div>
     <div class="chips" id="diffPick" style="justify-content:center;margin-bottom:6px"><button data-d="easy">Easy</button><button data-d="normal" class="on">Normal</button><button data-d="pro">Pro</button></div>
     <div class="chips" id="holesPick" style="justify-content:center;margin-bottom:10px"><button data-n="9" class="on">9 holes</button><button data-n="18">18 holes</button></div>
+    <button class="big hide" id="bResume" style="background:#6fdc5a;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"></button>
     <button class="big" id="bCareer">Career mode</button>
     <button class="big" id="bDaily" style="background:var(--cream)">Play today's round</button>
     <button class="ghost" id="bQuick">Quick round (random course)</button>
@@ -206,8 +216,8 @@
 </section>
 
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = '18dae6e554'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = 'c680cba1d2'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=18dae6e554"></script>
+<script type="module" src="./golf.js?v=c680cba1d2"></script>
 </body>
 </html>
