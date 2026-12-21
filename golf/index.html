@@ -27,6 +27,9 @@
 .chips button small{font-size:11px;opacity:.75;margin-top:2px}
 .chips button.dim{opacity:.35}
 .dimRow{opacity:.45}
+#lm{position:fixed;left:10px;right:64px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:6;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#000b;border-radius:14px;padding:8px;pointer-events:none;border-top:3px solid var(--acc)}
+#lm div{text-align:center}#lm small{display:block;font-size:10px;font-weight:700;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
+#lm b{display:block;font:600 24px/1 Teko,sans-serif;padding-top:3px;color:#fff}#lm i{font-style:normal;font-size:13px;opacity:.7;margin-left:2px}
 #bResume small{font:600 14px Barlow,sans-serif;margin-top:3px;opacity:.8}
 #pause{position:fixed;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + var(--hud) + 116px);width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--bg) 82%,transparent);z-index:6;display:grid;place-items:center}
 #pause svg{width:20px;height:20px}#pause.hide{display:none}
@@ -138,6 +141,7 @@
   <div class="ctl"><button class="sm" id="bBook">Yardage book</button><button class="go" id="bGo">Address the ball</button></div>
 </div>
 
+<div id="lm" class="hide"></div>
 <div id="pauseM" class="hide"><h2>Paused</h2><button id="pResume">Resume</button><button id="pSwing"></button><button id="pDiff"></button><button id="pRole"></button><button id="pTalk"></button><button id="pGfx"></button><button id="pRestart">Restart this hole</button><button id="pQuit">Save &amp; quit to menu</button></div>
 <div id="pad" class="hide"><div id="trk"><i id="mkFull" data-t="Full"></i><i id="mkTgt"></i><i id="mkZone" class="hide"></i><b id="knob"></b></div>
   <p id="padTxt">Pull down, then push up through the ball.</p>
@@ -217,8 +221,8 @@
 </section>
 
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = '1f8790a725'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = '186e278046'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=1f8790a725"></script>
+<script type="module" src="./golf.js?v=186e278046"></script>
 </body>
 </html>
