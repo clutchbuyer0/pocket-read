@@ -202,6 +202,9 @@
   </div>
 </section>
 
-<script type="module" src="./golf.js"></script>
+<script>/* if this page is an old cached copy, load the current one (once) */
+window.BUILD = '20ddb4320a'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+  if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
+<script type="module" src="./golf.js?v=20ddb4320a"></script>
 </body>
 </html>
