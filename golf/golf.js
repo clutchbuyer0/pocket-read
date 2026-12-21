@@ -350,7 +350,7 @@ function blobGeo(seed, det = 1){ const g = new THREE.IcosahedronGeometry(1, det)
   for (let i=0;i<p.count;i++){ const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + N(x*1.7 + 3, z*1.7 + y*1.3, 2)*.28; p.setXYZ(i, x*k, y*k*.85, z*k); } g.computeVertexNormals();
   /* soften: normals from the sphere so canopies light like foliage, not facets */
   const n = g.attributes.normal; for (let i=0;i<p.count;i++){ const v = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)).normalize(); const o = new THREE.Vector3(n.getX(i), n.getY(i), n.getZ(i)).lerp(v, .7).normalize(); n.setXYZ(i, o.x, o.y, o.z); } return g; }
-const BLOB = blobGeo(3, 2), PINE = (() => { const gs = []; for (let i=0;i<4;i++){ const c = new THREE.ConeGeometry(1 - i*.2, 1.3, 9, 1, true); c.translate(0, i*.85, 0); gs.push(c); } return THREE.BufferGeometryUtils.mergeGeometries(gs); })();
+const BLOB = blobGeo(3, 1), BLOB_FAR = blobGeo(5, 0), PINE = (() => { const gs = []; for (let i=0;i<4;i++){ const c = new THREE.ConeGeometry(1 - i*.2, 1.3, 9, 1, true); c.translate(0, i*.85, 0); gs.push(c); } return THREE.BufferGeometryUtils.mergeGeometries(gs); })();
 const TRUNK = new THREE.CylinderGeometry(.13, .22, 1, 7); TRUNK.translate(0, .5, 0);
 let treeMeshes = [];
 function buildTrees(H){
@@ -368,7 +368,7 @@ function buildTrees(H){
   });
   for (const im of [trunks, blobs, pines]){ im.castShadow = true; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); holeObjs.add(im); treeMeshes.push(im); }
   /* distant tree line on a ring around the hole */
-  const cx = H.x0 + H.nx/2, cz = H.z0 + H.nz/2, rad = Math.hypot(H.nx, H.nz)/2 + 40, nF = 900, far = new THREE.InstancedMesh(BLOB, leafMat, nF);
+  const cx = H.x0 + H.nx/2, cz = H.z0 + H.nz/2, rad = Math.hypot(H.nx, H.nz)/2 + 40, nF = 900, far = new THREE.InstancedMesh(BLOB_FAR, leafMat, nF);
   for (let i=0;i<nF;i++){ const a = i/nF*Math.PI*2 + r()*.01, rr = rad + r()*160, s = 6 + r()*7; m.compose(new THREE.Vector3(cx + Math.cos(a)*rr, H.height(cx, cz) - 4 + s*.6 + r()*6, cz + Math.sin(a)*rr), q.identity(), new THREE.Vector3(s, s*1.2, s)); far.setMatrixAt(i, m); c.setHSL(.22 + r()*.08, .26, .08 + r()*.04); far.setColorAt(i, c); }
   far.instanceMatrix.needsUpdate = true; far.instanceColor.needsUpdate = true; far.computeBoundingSphere(); holeObjs.add(far); treeMeshes.push(far);
   farGround.position.set(cx, H.height(cx, cz) - 3.5, cz);
@@ -548,18 +548,18 @@ const FAN_GEO = (() => {
   const put = (g, part, arm, x, y, z) => { g.translate(x, y, z); const n = g.attributes.position.count; g.setAttribute('aPart', new THREE.Float32BufferAttribute(new Array(n).fill(part), 1)); g.setAttribute('aArm', new THREE.Float32BufferAttribute(new Array(n).fill(arm), 1)); gs.push(g.index ? g.toNonIndexed() : g); };
   for (const s of [1, -1]){
     put(new THREE.BoxGeometry(.11, .07, .26), 4, 0, .1*s, .035, .04);
-    put(new THREE.CylinderGeometry(.088, .07, .82, 7), 2, 0, .1*s, .46, 0);
-    put(new THREE.CylinderGeometry(.056, .05, .28, 6), 1, s, .25*s, 1.27, 0);
-    put(new THREE.CylinderGeometry(.045, .04, .3, 6), 0, s, .25*s, .98, 0);
+    put(new THREE.CylinderGeometry(.088, .07, .82, 7, 1, true), 2, 0, .1*s, .46, 0);
+    put(new THREE.CylinderGeometry(.056, .05, .28, 6, 1, true), 1, s, .25*s, 1.27, 0);
+    put(new THREE.CylinderGeometry(.045, .04, .3, 6, 1, true), 0, s, .25*s, .98, 0);
     put(new THREE.IcosahedronGeometry(.046, 0), 0, s, .25*s, .8, .01);
   }
   put(new THREE.BoxGeometry(.4, .22, .24), 2, 0, 0, .92, 0);
-  { const t = new THREE.CylinderGeometry(.2, .17, .54, 8); t.scale(1, 1, .68); put(t, 1, 0, 0, 1.25, 0); }
-  { const t = new THREE.SphereGeometry(.2, 8, 4, 0, Math.PI*2, 0, Math.PI/2); t.scale(1.05, .35, .7); put(t, 1, 0, 0, 1.51, 0); }
-  put(new THREE.CylinderGeometry(.05, .055, .1, 6), 0, 0, 0, 1.56, 0);
-  { const h = new THREE.SphereGeometry(.105, 9, 7); h.scale(.92, 1.05, 1); put(h, 0, 0, 0, 1.7, .01); }
-  { const h = new THREE.SphereGeometry(.114, 10, 6, 0, Math.PI*2, 0, Math.PI*.58); h.rotateX(-.55); h.scale(.95, 1.04, 1.04); put(h, 5, 0, 0, 1.71, -.012); }
-  put(new THREE.CylinderGeometry(.118, .12, .07, 10), 3, 0, 0, 1.8, 0);
+  { const t = new THREE.CylinderGeometry(.2, .17, .54, 7, 1); t.scale(1, 1, .68); put(t, 1, 0, 0, 1.25, 0); }
+  { const t = new THREE.SphereGeometry(.2, 7, 3, 0, Math.PI*2, 0, Math.PI/2); t.scale(1.05, .35, .7); put(t, 1, 0, 0, 1.51, 0); }
+  put(new THREE.CylinderGeometry(.05, .055, .1, 6, 1, true), 0, 0, 0, 1.56, 0);
+  { const h = new THREE.SphereGeometry(.105, 7, 5); h.scale(.92, 1.05, 1); put(h, 0, 0, 0, 1.7, .01); }
+  { const h = new THREE.SphereGeometry(.114, 8, 4, 0, Math.PI*2, 0, Math.PI*.58); h.rotateX(-.55); h.scale(.95, 1.04, 1.04); put(h, 5, 0, 0, 1.71, -.012); }
+  put(new THREE.CylinderGeometry(.118, .12, .07, 8, 1, true), 3, 0, 0, 1.8, 0);
   { const b = new THREE.BoxGeometry(.2, .015, .11); put(b, 3, 0, 0, 1.76, .14); }
   const g = THREE.BufferGeometryUtils.mergeGeometries(gs.map(x => { for (const k of Object.keys(x.attributes)) if (!['position', 'normal', 'aPart', 'aArm'].includes(k)) x.deleteAttribute(k); return x; }));
   g.computeBoundingSphere(); return g;
@@ -654,7 +654,7 @@ function buildGallery(H){
   F.forEach((f, i) => { m.compose(V3(f.x, f.y, f.z), q.setFromEuler(e.set(0, f.yaw, 0)), V3(f.s, f.s*(.94 + r()*.12), f.s)); im.setMatrixAt(i, m);
     push3('iShirt', pick(SHIRTS)); push3('iPants', pick(PANTS)); push3('iSkin', pick(SKINS)); push3('iHat', pick(HATS)); cols.iInfo.push(r()*6.28, f.seated, r(), r() < .55 ? 1 : 0); });
   for (const k in cols) geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(cols[k]), k === 'iInfo' ? 4 : 3));
-  im.castShadow = QL >= 2; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); add(im);
+  im.castShadow = false; im.receiveShadow = QL >= 2; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); add(im);
   /* ropes and stakes */
   const R2 = Gl.ropes, stk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.02, .02, .95, 5).translate(0, .475, 0), stakeMat, R2.length*2), rp = new THREE.InstancedMesh(new THREE.CylinderGeometry(.011, .011, 1, 4).translate(0, .5, 0).rotateX(Math.PI/2), ropeMat, R2.length);
   R2.forEach((s, i) => { const ya = H.height(s[0], s[1]), yb = H.height(s[2], s[3]), a = V3(s[0], ya, s[1]), b = V3(s[2], yb, s[3]);
@@ -830,7 +830,7 @@ function lieFactor(lie, club, distToPin){
 function stockCarry(club, sw){ return club.c*sw.p; }
 const curSpec = () => shotSpec(S.swing, S.height);
 function prepareShot(){
-  mode = 'aim'; camMode = 'caddie'; look.yaw = look.pitch = 0;
+  setTimeout(saveRound, 0); mode = 'aim'; camMode = 'caddie'; look.yaw = look.pitch = 0;
   const B = S.ball, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
   S.lie = S.tee ? 5 : H.lie(B[0], B[2]);
   S.putt = S.lie === 2 || (S.lie === 6 && dPin < 22) || (S.lie === 1 && dPin < 9 && H.gq(B[0], B[2]) < 1.6);
@@ -971,7 +971,7 @@ function holeOut(pick){ mode = 'holed'; const d = S.strokes - H.par; ROUND.score
   setTimeout(() => { if (ROUND.hole + 1 < ROUND.pars.length) startHole(ROUND.hole + 1); else endRound(); }, 3000); }
 function toPar(){ let t = 0, n = 0; ROUND.scores.forEach((s, i) => { if (s != null){ t += s - ROUND.pars[i]; n++; } }); return {t, n}; }
 const parTxt = t => t === 0 ? 'E' : t > 0 ? '+' + t : String(t);
-function endRound(){ if (ROUND.career) return carFinish(); mode = 'over'; camMode = 'menu'; const {t} = toPar(), tot = ROUND.scores.reduce((a, b) => a + b, 0), par = ROUND.pars.reduce((a, b) => a + b, 0);
+function endRound(){ clearSaved(); if (ROUND.career) return carFinish(); mode = 'over'; camMode = 'menu'; const {t} = toPar(), tot = ROUND.scores.reduce((a, b) => a + b, 0), par = ROUND.pars.reduce((a, b) => a + b, 0);
   $('oT').textContent = t < 0 ? 'Under par!' : t === 0 ? 'Even par' : 'Round complete'; $('oS').textContent = `${tot} (${parTxt(t)}) over ${ROUND.pars.length} holes`;
   $('oCard').innerHTML = scoreTable(); $('oNote').textContent = t <= -3 ? 'Your player is buying dinner.' : t < 0 ? 'Good reads all day.' : t === 0 ? 'Steady bag.' : 'Tomorrow is a new loop.';
   if (ROUND.daily) store.set('daily', {date:ROUND.date, n:ROUND.pars.length, tot, t}); TALK.end(t);
@@ -984,7 +984,7 @@ function shareTxt(){ const {t} = toPar(), tot = ROUND.scores.reduce((a, b) => a 
 
 /* ======================= UI ======================= */
 function hud(){ if (!H) return; $('hHole').textContent = `Hole ${H.num}`; $('hPar').textContent = `Par ${H.par} · ${H.yards} yds`; const {t, n} = toPar(); $('hTot').textContent = parTxt(t); $('hThru').textContent = `Thru ${n}` + (ROUND?.career && n ? ' · ' + posTxt(carLive()) : '');
-  $('hShot').textContent = mode === 'holed' ? 'Holed' : `Shot ${S ? S.strokes + 1 : 1}`; $('hLie').textContent = S ? LIE[S.tee ? 5 : H.lie(S.ball[0], S.ball[2])] : ''; }
+  $('hShot').textContent = mode === 'holed' ? 'Holed' : `Shot ${S ? S.strokes + (mode === 'flight' ? 0 : 1) : 1}`; $('hLie').textContent = S ? LIE[S.tee ? 5 : H.lie(S.ball[0], S.ball[2])] : ''; }
 function windTxt(w, T){ const mph = Math.round(w.mph); if (mph < 2) return {short:'Calm', rel:'Calm'}; if (!T) return {short:`Wind ${mph} mph`};
   const wx = Math.sin(w.dir), wz = Math.cos(w.dir), along = wx*T[0] + wz*T[1], cross = wx*(-T[1]) + wz*T[0]; /* + cross = pushing to the golfer's right */
   const a = Math.abs(along) > .38 ? (along > 0 ? 'Helping' : 'Into') : '', c = Math.abs(cross) > .38 ? (cross > 0 ? 'left to right' : 'right to left') : '';
@@ -1007,7 +1007,7 @@ function updateCard(){ if (!S) return; const B = S.ball, T = shotDir(), dPin = M
   const ph = H.height(H.pin[0], H.pin[1]), el = ph - (B[1] - BR);
   if (S.putt){ $('iDistL').textContent = 'Putt'; $('iDist').textContent = `${ft(dPin).toFixed(dPin < 3 ? 1 : 0)} ft`; $('iDist2').textContent = `${dPin.toFixed(1)} m`;
     const g = H.grad((B[0] + H.pin[0])/2, (B[2] + H.pin[1])/2), along = g[0]*T[0] + g[1]*T[1], side = g[0]*(-T[1]) + g[1]*T[0];
-    $('iElev').textContent = `${el > 0 ? '+' : ''}${(el*12*FT).toFixed(0)} in`; $('iElev2').textContent = Math.abs(along) < .004 ? 'Flat' : along > 0 ? `Uphill ${(along*100).toFixed(1)}%` : `Downhill ${(-along*100).toFixed(1)}%`;
+    { const ei = Math.round(el*12*FT); $('iElev').textContent = `${ei > 0 ? '+' : ''}${ei} in`; } $('iElev2').textContent = Math.abs(along) < .004 ? 'Flat' : along > 0 ? `Uphill ${(along*100).toFixed(1)}%` : `Downhill ${(-along*100).toFixed(1)}%`;
     $('iWind').innerHTML = Math.abs(side) < .003 ? 'Straight' : `${(Math.abs(side)*100).toFixed(1)}%`; $('iWind2').textContent = Math.abs(side) < .003 ? 'Little break' : side > 0 ? 'Falls to the left' : 'Falls to the right';
     $('iWind').previousElementSibling.textContent = 'Side slope';
     $('iLie').textContent = LIE[H.lie(B[0], B[2])]; $('iLie2').textContent = 'Stimp 11';
@@ -1051,18 +1051,18 @@ function drawBook(){ const cv = $('bk'), dpr = Math.min(2, devicePixelRatio || 1
       const o = (py*iw + px)*4; if (!H.inBounds(x, z)){ id.data[o] = 30; id.data[o+1] = 52; id.data[o+2] = 28; id.data[o+3] = 255; continue; }
       const lie = H.lie(x, z), cc = COL[lie], gr = H.grad(x, z), shade = clamp(1 + (gr[0]*.6 - gr[1]*.6)*4, .7, 1.25);
       id.data[o] = cc[0]*shade; id.data[o+1] = cc[1]*shade; id.data[o+2] = cc[2]*shade; id.data[o+3] = 255; }
-    g2.putImageData(id, 0, 0); g2.fillStyle = 'rgba(18,40,16,.85)'; for (const t of H.trees){ const p = toM(t.x, t.z); g2.beginPath(); g2.arc(p[0], p[1], Math.max(1.5, (t.kind ? 2.6 : 3.6)*t.s*sc), 0, 7); g2.fill(); }
+    g2.putImageData(id, 0, 0); for (const pass of [0, 1, 2]) for (const t of H.trees){ const p = toM(t.x, t.z), rr = Math.max(2.2, (t.kind ? 2.6 : 3.6)*t.s*sc); g2.fillStyle = pass === 0 ? 'rgba(0,0,0,.28)' : pass === 1 ? '#24451f' : 'rgba(120,170,80,.35)'; g2.beginPath(); pass === 0 ? g2.arc(p[0] + rr*.35, p[1] + rr*.35, rr, 0, 7) : pass === 1 ? g2.arc(p[0], p[1], rr, 0, 7) : g2.arc(p[0] - rr*.3, p[1] - rr*.3, rr*.45, 0, 7); g2.fill(); }
     BK.img = c2; }
   g.drawImage(BK.img, 0, 0, w, h);
   const B = S.ball, b = toM(B[0], B[2]), p = toM(H.pin[0], H.pin[1]);
-  g.font = '700 13px Barlow, sans-serif'; g.textAlign = 'center';
+  g.font = '700 13px Barlow, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; const tx = (s, x, y, col) => { g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); };
   /* carry arc */
   const T = shotDir(), cr = stockCarry(S.club, S.swing)/YD*lieFactor(S.lie, S.club, 1e9).c, a0 = Math.atan2(T[1], T[0]);
   g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 2; g.setLineDash([5, 4]); g.beginPath(); for (let i=0;i<=24;i++){ const a = a0 - .45 + i/24*.9, q = toM(B[0] + Math.cos(a)*cr, B[2] + Math.sin(a)*cr); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); } g.stroke(); g.setLineDash([]);
-  { const q = toM(B[0] + Math.cos(a0)*cr, B[2] + Math.sin(a0)*cr); g.fillStyle = '#fff'; g.fillText(`${S.club.k} ${Math.round(stockCarry(S.club, S.swing))}`, q[0], q[1] - 8); }
+  { const q = toM(B[0] + Math.cos(a0 + .45)*cr, B[2] + Math.sin(a0 + .45)*cr); g.setLineDash([]); tx(`${S.club.k} ${Math.round(stockCarry(S.club, S.swing))}`, q[0], q[1] + 16, '#fff'); }
   if (S.aim){ const a = toM(S.aim[0], S.aim[1]); g.strokeStyle = '#ffe27a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(a[0], a[1]); g.stroke(); g.beginPath(); g.arc(a[0], a[1], 7, 0, 7); g.stroke();
     const ad = Math.hypot(S.aim[0] - B[0], S.aim[1] - B[2]), ap = Math.hypot(S.aim[0] - H.pin[0], S.aim[1] - H.pin[1]);
-    g.fillStyle = '#ffe27a'; g.fillText(`${yd(ad)}`, (a[0] + b[0])/2 + 16, (a[1] + b[1])/2); if (ap > 8){ g.fillStyle = '#fff'; g.fillText(`${yd(ap)} to pin`, a[0], a[1] - 12); } }
+    tx(`${yd(ad)}`, (a[0] + b[0])/2 + 18, (a[1] + b[1])/2, '#ffe27a'); if (ap > 8){ g.textAlign = 'left'; tx(`${yd(ap)} to pin`, a[0] + 12, a[1] + 4, '#fff'); g.textAlign = 'center'; } }
   g.fillStyle = '#fff'; g.beginPath(); g.arc(b[0], b[1], 5, 0, 7); g.fill(); g.strokeStyle = '#111'; g.lineWidth = 1.5; g.stroke();
   g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0], p[1] - 16); g.stroke(); g.fillStyle = '#f2d21b'; g.fillRect(p[0], p[1] - 16, 9, 6);
   /* wind arrow */
@@ -1106,6 +1106,9 @@ function previewArc(){ const c = S.club, sw = curSpec(), key = c.k + sw.k; let t
   ov.restore(); }
 function overlay(){ ov.setTransform(lastPR, 0, 0, lastPR, 0, 0); ov.clearRect(0, 0, W, Hh); if (!H || !S) return;
   if ((mode === 'aim' || mode === 'address') && !S.putt) previewArc();
+  if ((mode === 'aim' || mode === 'address') && S.putt) puttRead();
+  if (mode === 'flight' && shot && !shot.putt){ const b = ballM.position, q = proj(b.x, b.y, b.z); if (q && q[0] > -20 && q[0] < W + 20 && q[1] > -20 && q[1] < Hh + 20){ const t = performance.now()/1000, rr = 11 + Math.sin(t*8)*1.5;
+    ov.lineWidth = 4; ov.strokeStyle = 'rgba(0,0,0,.35)'; ov.beginPath(); ov.arc(q[0], q[1], rr, 0, 7); ov.stroke(); ov.lineWidth = 2; ov.strokeStyle = 'rgba(255,255,255,.95)'; ov.beginPath(); ov.arc(q[0], q[1], rr, 0, 7); ov.stroke(); } }
   if (mode === 'address' && SWG.pts.length > 1){ ov.lineWidth = 4; ov.lineCap = 'round'; for (let i=1;i<SWG.pts.length;i++){ const a = SWG.pts[i-1], b = SWG.pts[i]; ov.strokeStyle = b[2] ? 'rgba(255,226,122,.9)' : 'rgba(255,255,255,.6)'; ov.beginPath(); ov.moveTo(a[0], a[1]); ov.lineTo(b[0], b[1]); ov.stroke(); } }
   ov.font = '700 14px Barlow, sans-serif'; ov.textAlign = 'center';
   const tag = (p, txt, col = '#fff') => { if (!p) return; const w2 = ov.measureText(txt).width + 14; ov.fillStyle = '#000b'; ov.beginPath(); ov.roundRect ? ov.roundRect(p[0] - w2/2, p[1] - 30, w2, 22, 11) : ov.rect(p[0] - w2/2, p[1] - 30, w2, 22); ov.fill(); ov.fillStyle = col; ov.fillText(txt, p[0], p[1] - 14); };
@@ -1477,13 +1480,43 @@ SND.land = (lie = 1) => { if (lie === 3) return strike([{d:.12, fc:3000, q:.4, a
   if (lie === 2) return strike([{d:.03, fc:500, q:.8, a:.35}, {f:180, d:.04, a:.25, bend:.8}], .55);
   strike([{d:.05, fc:420, q:.7, a:.45}, {f:110, d:.06, a:.3, bend:.8}, {d:.04, fc:1800, q:.8, a:.08}], .65); };
 
+/* ======================= save / resume, green reading ======================= */
+function saveRound(){ if (!ROUND || !S || !H) return; try { store.set('saved', {v:1, R:ROUND, S:{ball:S.ball, strokes:S.strokes, tee:S.tee, prev:S.prev, prevLie:S.prevLie}, at:Date.now()}); } catch(e){} }
+function clearSaved(){ store.set('saved', null); }
+function savedInfo(){ const sv = store.get('saved', null); if (!sv || sv.v !== 1 || !sv.R) return null; let t = 0; sv.R.scores.forEach((s, i) => { if (s != null) t += s - sv.R.pars[i]; });
+  return {sv, txt:`Hole ${sv.R.hole + 1} of ${sv.R.pars.length} · ${t === 0 ? 'E' : t > 0 ? '+' + t : t}${sv.R.career ? ' · career event' : ''}`}; }
+function resumeRound(){ const si = savedInfo(); if (!si) return; const sv = si.sv; ROUND = sv.R; loadHole(ROUND.hole);
+  S = {ball:sv.S.ball, strokes:sv.S.strokes, lie:5, prev:sv.S.prev, prevLie:sv.S.prevLie, tee:sv.S.tee, aim:null, club:CLUBS[0], swing:SWINGS[0], cups:0, pace:PACES[1]};
+  hud(); intro(); }
+
+/* slope arrows on the green and the first part of the putt's roll */
+const PRV = {key:'', pts:null};
+function puttRead(){ const B = S.ball, P = H.pin, dx = P[0] - B[0], dz = P[1] - B[2], d = Math.hypot(dx, dz) || 1, ux = dx/d, uz = dz/d, rx = -uz, rz = ux;
+  const st = clamp(d/7, .55, 1.6), wd = Math.max(1.6, d*.32); ov.save(); ov.lineCap = 'round';
+  for (let a=-1; a<=d + 1.5; a+=st) for (let b=-wd; b<=wd + 1e-6; b+=st){ const x = B[0] + ux*a + rx*b, z = B[2] + uz*a + rz*b, lie = H.lie(x, z); if (lie !== 2 && lie !== 6) continue;
+    const g = H.grad(x, z), m = Math.hypot(g[0], g[1]); if (m < .004) continue; const L = st*.42, ex = -g[0]/m*L, ez = -g[1]/m*L, y = H.height(x, z) + .02;
+    const p0 = proj(x - ex*.5, y, z - ez*.5), p1 = proj(x + ex*.5, H.height(x + ex*.5, z + ez*.5) + .02, z + ez*.5); if (!p0 || !p1) continue;
+    const k = clamp((m - .004)/.03, 0, 1), col = `rgba(${255}, ${Math.round(255 - k*140)}, ${Math.round(255 - k*230)}, ${.35 + k*.5})`, hx = p1[0] - p0[0], hy = p1[1] - p0[1], hl = Math.hypot(hx, hy); if (hl < 3) continue;
+    ov.strokeStyle = col; ov.lineWidth = 2; ov.beginPath(); ov.moveTo(p0[0], p0[1]); ov.lineTo(p1[0], p1[1]); const nx = hx/hl, ny = hy/hl, hs = Math.min(6, hl*.45);
+    ov.moveTo(p1[0] - nx*hs - ny*hs*.6, p1[1] - ny*hs + nx*hs*.6); ov.lineTo(p1[0], p1[1]); ov.lineTo(p1[0] - nx*hs + ny*hs*.6, p1[1] - ny*hs - nx*hs*.6); ov.stroke(); }
+  /* preview roll: none on Pro, half on Normal, all of it on Easy */
+  const frac = diff === 'pro' ? 0 : diff === 'easy' ? 1 : .5;
+  if (frac && mode === 'aim'){ const key = B.join() + '|' + S.cups + '|' + S.pace.k; if (PRV.key !== key){ PRV.key = key;
+      const T = shotDir(), rgt = [-T[1], T[0]], off = S.cups*.108, tx = P[0] + rgt[0]*off, tz = P[1] + rgt[1]*off; let ex = tx - B[0], ez = tz - B[2]; const l = Math.hypot(ex, ez) || 1; ex /= l; ez /= l;
+      const sp = Math.sqrt(2*.62*PUTT_MAX(d))*puttTargetP(); PRV.pts = simulate(H, [B[0], B[1], B[2]], [ex*sp, 0, ez*sp], {roll:true, wind:[0, 0], cl:0, spin:0, r:() => .5}).pts; }
+    const pts = PRV.pts, n = Math.max(2, Math.floor(pts.length*frac)); ov.setLineDash([2, 7]); ov.lineWidth = 3; ov.strokeStyle = 'rgba(120,220,255,.95)'; ov.beginPath(); let on = false;
+    for (let i=0;i<n;i+=2){ const q = proj(pts[i][0], pts[i][1] + .01, pts[i][2]); if (!q){ on = false; continue; } on ? ov.lineTo(q[0], q[1]) : ov.moveTo(q[0], q[1]); on = true; } ov.stroke(); ov.setLineDash([]); }
+  ov.restore(); }
+let VOFF = 0, PAUSED = false;
+
 /* ======================= main loop ======================= */
 let last = performance.now(), perf = {t:0, n:0, w:0};
 let gfxMode = store.get('gfx', 'auto');
 function applyGfx(){ setQuality(gfxMode === 'auto' ? store.get('gfxAuto', 2) : {high:2, med:1, low:0}[gfxMode]); $('bGfx').textContent = 'Graphics: ' + {auto:'Auto', high:'High', med:'Medium', low:'Low'}[gfxMode]; }
 function frame(now){
-  const dt = clamp((now - last)/1000, 0, .05); last = now; TU.uTime.value = now/1000; su.time.value = now/1000;
+  const dt = PAUSED ? 0 : clamp((now - last)/1000, 0, .05); last = now; TU.uTime.value = now/1000; su.time.value = now/1000;
   if (gfxMode === 'auto' && !document.hidden){ perf.t += dt; perf.n++; if (perf.t > 2.5){ const fps = perf.n/perf.t; perf.t = 0; perf.n = 0; perf.w++; if (perf.w > 1 && fps < 40 && QL > 0){ store.set('gfxAuto', QL - 1); setQuality(QL - 1); if (H && S) buildBlades(H, S.ball[0], S.ball[2]); perf.w = 0; } } }
+  { const pr = inRound() && !PAUSED; if (pr !== frame.pv){ frame.pv = pr; $('pause').classList.toggle('hide', !pr); } }
   /* game time */
   if (mode === 'intro'){ introT += dt; introCam(introT); if (introT > 6) endIntro(); }
   if (mode === 'address' && S){ autoTick(now); altTick(now); golferPose(SWG.ph === 'back' ? swingAt('back', 1, SWG.p, S.putt) : SWG.ph === 'down' ? swingAt('down', SWG.x, SWG.p, S.putt) : swingAt('addr')); }
@@ -1513,6 +1546,9 @@ function frame(now){
   if (H){ const w = H.wind; pinG.getObjectByName('flag').rotation.y = Math.atan2(-Math.cos(w.dir), Math.sin(w.dir)); flagU.uWind.value.set(w.mph, 0); }
   const f = (mode === 'flight' && shot) ? ballM.position : S ? V3(S.ball[0], S.ball[1], S.ball[2]) : camC.l;
   const fx = lerp(f.x, camC.l.x, .3), fz = lerp(f.z, camC.l.z, .3); sun.target.position.set(fx, H ? H.height(fx, fz) : 0, fz); sun.position.copy(sun.target.position).addScaledVector(SUN, 200); sun.target.updateMatrixWorld();
+  /* while the caddie card covers the bottom of the screen, slide the picture up so the hole shows above it */
+  { const cd = $('card'), on = mode === 'aim' && S && !S.putt && !cd.classList.contains('hide'), tgt = on ? Math.min(cd.offsetHeight*.55, Hh*.32) : 0; VOFF += (tgt - VOFF)*Math.min(1, dt*5);
+    if (VOFF > .5) cam.setViewOffset(W, Hh, 0, VOFF, W, Hh); else if (cam.view && cam.view.enabled) cam.clearViewOffset(); }
   composer.render(); overlay();
   requestAnimationFrame(frame);
 }
@@ -1524,7 +1560,23 @@ function showMenu(){ mode = 'menu'; camMode = 'menu'; $('menu').classList.remove
   $('dDesc').textContent = dd ? `You shot ${d.tot} (${parTxt(d.t)}) on ${d.n} holes today. Play it again or try a random course.` : `${nHoles} holes, same course and wind for everyone today. Breezy, firm greens.`;
   document.querySelectorAll('#holesPick button').forEach(b => b.classList.toggle('on', +b.dataset.n === nHoles)); document.querySelectorAll('#rolePick button').forEach(b => b.classList.toggle('on', b.dataset.r === role));
   document.querySelectorAll('#swingPick button').forEach(b => b.classList.toggle('on', b.dataset.s === swingMode)); document.querySelectorAll('#diffPick button').forEach(b => b.classList.toggle('on', b.dataset.d === diff));
-  $('swingPick').classList.toggle('dimRow', role === 'caddie'); $('diffPick').classList.toggle('dimRow', role === 'caddie'); }
+  $('swingPick').classList.toggle('dimRow', role === 'caddie'); $('diffPick').classList.toggle('dimRow', role === 'caddie');
+  const si = savedInfo(); $('bResume').classList.toggle('hide', !si); if (si) $('bResume').innerHTML = `Resume round<small>${si.txt}</small>`; }
+$('bResume').onclick = () => { ac(); startAmb(); $('menu').classList.add('hide'); $('over').classList.add('hide'); resumeRound(); };
+/* pause menu */
+const inRound = () => ['intro', 'aim', 'address', 'flight', 'holed'].includes(mode);
+function pauseLbls(){ $('pSwing').innerHTML = `Swing: ${{swipe:'Swipe', meter:'Tap meter', hold:'Hold'}[swingMode]}`; $('pDiff').innerHTML = `Difficulty: ${{easy:'Easy', normal:'Normal', pro:'Pro'}[diff]}`;
+  $('pRole').innerHTML = role === 'caddie' ? 'Mode: Caddie only' : 'Mode: Caddie &amp; player'; $('pTalk').textContent = 'Commentary: ' + {voice:'Voice', captions:'Captions', off:'Off'}[talkMode]; $('pGfx').textContent = $('bGfx').textContent; }
+function pauseOpen(){ if (!inRound()) return; PAUSED = true; if (mode === 'address') leaveAddress(); talkStop(); pauseLbls(); $('pauseM').classList.remove('hide'); }
+function pauseClose(){ PAUSED = false; last = performance.now(); $('pauseM').classList.add('hide'); if (mode === 'aim') showCard(); }
+$('pause').onclick = pauseOpen; $('pResume').onclick = pauseClose;
+$('pSwing').onclick = () => { const o = ['swipe', 'meter', 'hold']; swingMode = o[(o.indexOf(swingMode) + 1) % 3]; store.set('swing', swingMode); pauseLbls(); };
+$('pDiff').onclick = () => { const o = ['easy', 'normal', 'pro']; diff = o[(o.indexOf(diff) + 1) % 3]; store.set('diff', diff); PRV.key = ''; pauseLbls(); };
+$('pRole').onclick = () => { role = role === 'caddie' ? 'both' : 'caddie'; store.set('role', role); pauseLbls(); };
+$('pTalk').onclick = () => { $('bTalk').onclick(); talkStop(); pauseLbls(); };
+$('pGfx').onclick = () => { $('bGfx').onclick(); pauseLbls(); };
+$('pRestart').onclick = () => { if (!ROUND) return; PAUSED = false; $('pauseM').classList.add('hide'); voiceStop && voiceStop(); startHole(ROUND.hole); };
+$('pQuit').onclick = () => { saveRound(); PAUSED = false; $('pauseM').classList.add('hide'); talkStop(); showMenu(); };
 function begin(daily){ ac(); startAmb(); $('menu').classList.add('hide'); $('over').classList.add('hide'); newRound(daily); }
 $('bCareer').onclick = () => { ac(); startAmb(); carHub(); }; $('bDaily').onclick = () => begin(true); $('bQuick').onclick = () => begin(false);
 $('swingPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; swingMode = b.dataset.s; store.set('swing', swingMode); role = 'both'; store.set('role', role); showMenu(); });
