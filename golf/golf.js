@@ -179,7 +179,9 @@ function makeHole(seed, par, num, lenMul = 1, sp = null, th = null){
   /* flowering bushes around tees and greens */
   if (th.flowers){ const spot = (cx, cz, rad, n) => { for (let i=0;i<n;i++){ const a = r()*6.28, rr = rad + r()*10, x = cx + Math.cos(a)*rr, z = cz + Math.sin(a)*rr, ix = Math.floor(z - H.z0)*nx + Math.floor(x - H.x0);
       if (ix < 0 || ix >= nx*nz || (cls[ix] !== 0 && cls[ix] !== 7) || H.water.some(w => ell(w, x, z) < 1.3) || H.bunk.some(b => ell(b, x, z) < 1.6)) continue;
-      H.trees.push({x, z, y:sampleArr(H, h, x, z), kind:2, s:.9 + r()*.7, rot:r()*6.28, c:r()}); } };
+      /* never in the line of play from the tee */
+      { const dx = G[0] - H.tee[0], dz = G[1] - H.tee[1], dl = Math.hypot(dx, dz) || 1, ax = x - H.tee[0], az = z - H.tee[1], fw = (ax*dx + az*dz)/dl, sd = Math.abs(ax*dz - az*dx)/dl; if (fw > -3 && sd < 9 + fw*.35) continue; }
+      H.trees.push({x, z, y:sampleArr(H, h, x, z), kind:2, s:.7 + r()*.5, rot:r()*6.28, c:r()}); } };
     spot(H.tee[0], H.tee[1] - 4, 20, 26); spot(G[0], G[1], Math.max(H.ga, H.gb)*1.9 + 8, 34);
   }
   H.treeGrid = new Map(); for (const t of H.trees){ const k = Math.floor(t.x/10) + ',' + Math.floor(t.z/10); if (!H.treeGrid.has(k)) H.treeGrid.set(k, []); H.treeGrid.get(k).push(t); }
@@ -429,25 +431,99 @@ function blobGeo(seed, det = 1){ const g = new THREE.IcosahedronGeometry(1, det)
   const n = g.attributes.normal; for (let i=0;i<p.count;i++){ const v = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)).normalize(); const o = new THREE.Vector3(n.getX(i), n.getY(i), n.getZ(i)).lerp(v, .7).normalize(); n.setXYZ(i, o.x, o.y, o.z); } return g; }
 const BLOB = blobGeo(3, 1), BLOB_FAR = blobGeo(5, 0), PINE = (() => { const gs = []; for (let i=0;i<4;i++){ const c = new THREE.ConeGeometry(1 - i*.2, 1.3, 9, 1, true); c.translate(0, i*.85, 0); gs.push(c); } return THREE.BufferGeometryUtils.mergeGeometries(gs); })();
 const TRUNK = new THREE.CylinderGeometry(.13, .22, 1, 7); TRUNK.translate(0, .5, 0);
-let treeMeshes = [];
+/* leaf-card foliage: hundreds of small alpha-cut cards of drawn leaves, lit with normals that point out from the
+   crown so each tree shades like a real canopy (bright top and sun side, dark under-side) */
+const leafTex = (() => { const S = 256, [c, g] = mkC(S, S), r = rngF(41);
+  for (let i=0;i<230;i++){ const x = 12 + r()*(S - 24), y = 12 + r()*(S - 24), a = r()*Math.PI*2, l = 6 + r()*6, w = l*(.55 + r()*.2), v = 150 + r()*105;
+    g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = `rgb(${v*.9|0},${v|0},${v*.8|0})`; g.beginPath(); g.moveTo(-l, 0); g.quadraticCurveTo(0, -w, l, 0); g.quadraticCurveTo(0, w, -l, 0); g.fill();
+    g.strokeStyle = `rgba(60,60,50,.35)`; g.lineWidth = 1; g.beginPath(); g.moveTo(-l*.9, 0); g.lineTo(l*.9, 0); g.stroke(); g.restore(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+const needleTex = (() => { const S = 256, [c, g] = mkC(S, S), r = rngF(43);
+  for (let k=0;k<5;k++){ const y0 = 30 + k*48 + r()*8; g.strokeStyle = 'rgb(90,80,60)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(8, y0); g.lineTo(S - 8, y0 + (r() - .5)*10); g.stroke();
+    for (let x=12;x<S - 12;x+=3){ const v = 140 + r()*110, L = 14 + r()*12*(1 - x/S*.5); g.strokeStyle = `rgb(${v*.85|0},${v|0},${v*.8|0})`; g.lineWidth = 1.3;
+      g.beginPath(); g.moveTo(x, y0); g.lineTo(x + L*.5, y0 - L); g.moveTo(x, y0); g.lineTo(x + L*.5, y0 + L); g.stroke(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+function foliageMat(tex){ const m = new THREE.MeshStandardMaterial({color:'#ffffff', map:tex, alphaTest:.45, side:THREE.DoubleSide, roughness:.82, metalness:0});
+  m.onBeforeCompile = sh => { sh.uniforms.uTime = TU.uTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+        { vec3 ip = instanceMatrix[3].xyz; float h = max(position.y, 0.); transformed.x += sin(uTime*1.4 + ip.x*.3 + ip.z*.2 + position.z*2.)*.035*h; transformed.z += cos(uTime*1.1 + ip.z*.3 + position.x*2.)*.03*h; }
+        #endif`);
+    /* light through the leaves: sunlit cards glow a little on the far side too */
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*.07;'); };
+  m.customProgramCacheKey = () => 'foliage'; return m; }
+const blossomTex = (() => { const S = 256, [c, g] = mkC(S, S), r = rngF(47);
+  for (let i=0;i<120;i++){ const x = 12 + r()*(S - 24), y = 12 + r()*(S - 24), l = 7 + r()*6, a = r()*6.28; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = 'rgb(70,105,50)'; g.beginPath(); g.ellipse(0, 0, l, l*.5, 0, 0, 6.28); g.fill(); g.restore(); }
+  for (let i=0;i<110;i++){ const x = 12 + r()*(S - 24), y = 12 + r()*(S - 24), R = 3 + r()*3, v = 200 + r()*55; g.fillStyle = `rgb(${v},${v},${v})`;
+    for (let k=0;k<5;k++){ const a = k*1.2566; g.beginPath(); g.arc(x + Math.cos(a)*R*.8, y + Math.sin(a)*R*.8, R*.7, 0, 6.28); g.fill(); } g.fillStyle = 'rgb(255,235,160)'; g.beginPath(); g.arc(x, y, R*.35, 0, 6.28); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+const canopyMat = foliageMat(leafTex), pineMat = foliageMat(needleTex), bloomMat = foliageMat(blossomTex);
+const crownDepth = new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking, map:leafTex, alphaTest:.45, side:THREE.DoubleSide}), pineDepth = new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking, map:needleTex, alphaTest:.45, side:THREE.DoubleSide});
+/* broadleaf crown: lumpy clusters of cards on and inside an ellipsoid; unit radius, base at y = 0 */
+function crownGeo(seed, n){ const r = rngF(seed), P = [], N = [], U = [], I = []; const lumps = [];
+  for (let i=0;i<6;i++){ const a = r()*Math.PI*2, e = r()*.9 - .2; lumps.push([Math.cos(a)*Math.cos(e)*.55, .95 + Math.sin(e)*.5, Math.sin(a)*Math.cos(e)*.55, .55 + r()*.25]); }
+  lumps.push([0, 1.05, 0, .75]);
+  for (let k=0;k<n;k++){ const L = lumps[Math.floor(r()*lumps.length)], u = r()*2 - 1, ph = r()*Math.PI*2, rad = L[3]*Math.pow(r(), .35), sq = Math.sqrt(1 - u*u);
+    const cx = L[0] + Math.cos(ph)*sq*rad, cy = L[1] + u*rad*.85, cz = L[2] + Math.sin(ph)*sq*rad, sz = .32 + r()*.22;
+    /* card faces roughly outward, tipped at random */
+    const nx0 = cx, ny0 = (cy - .95)*1.2, nz0 = cz, nl = Math.hypot(nx0, ny0, nz0) || 1, nrm = [nx0/nl, ny0/nl, nz0/nl];
+    const t1 = new THREE.Vector3(r() - .5, r() - .5, r() - .5).normalize(), t2 = new THREE.Vector3().crossVectors(t1, new THREE.Vector3(r() - .5, r() - .5, r() - .5)).normalize(), t3 = new THREE.Vector3().crossVectors(t1, t2);
+    const b = P.length/3, uo = Math.floor(r()*2)*.5, vo = Math.floor(r()*2)*.5;
+    for (const [s1, s2, uu, vv] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]){ P.push(cx + (t1.x*s1 + t3.x*s2)*sz, cy + (t1.y*s1 + t3.y*s2)*sz, cz + (t1.z*s1 + t3.z*s2)*sz);
+      /* normals blend from the card toward the crown's outward direction: soft, foliage-like shading */
+      const sh = (cy - .4)/1.6; N.push(nrm[0], nrm[1]*.8 + .2 + sh*.1, nrm[2]); U.push(uo + uu*.5, vo + vv*.5); }
+    I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const nn = new THREE.Float32BufferAttribute(N, 3); g.setAttribute('normal', nn); g.normalizeNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g; }
+/* conifer: whorls of drooping branch cards that shrink toward the top; base at y = 0, unit radius */
+function pineGeo(seed, whorls){ const r = rngF(seed), P = [], N = [], U = [], I = [];
+  for (let w=0;w<whorls;w++){ const f = w/(whorls - 1), y = f*2.7, R = (1 - f*.85)*(1 + (r() - .5)*.15), nb = Math.max(4, Math.round(8 - f*4)), a0 = r()*6;
+    for (let k=0;k<nb;k++){ const a = a0 + k/nb*Math.PI*2 + (r() - .5)*.4, ca = Math.cos(a), sa = Math.sin(a), droop = .25 + r()*.2, wd = .22 + R*.22;
+      const b = P.length/3, pts = [[0, 0, -wd*.4, 0, 0], [R, -droop*R, -wd, 1, 0], [R, -droop*R, wd, 1, 1], [0, 0, wd*.4, 0, 1]];
+      for (const [d, dy, s, uu, vv] of pts){ P.push(ca*d - sa*s, y + .15 + dy, sa*d + ca*s); const nl = Math.hypot(ca*d, .9, sa*d) || 1; N.push(ca*(d + .2)/nl, .9/nl, sa*(d + .2)/nl); U.push(uu, vv); }
+      I.push(b, b + 1, b + 2, b, b + 2, b + 3); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.normalizeNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g; }
+const CROWN = crownGeo(7, 170), PINE2 = pineGeo(9, 9);
+/* a few limbs so the trunk reaches up into the crown */
+const LIMBS = (() => { const gs = [TRUNK.clone()]; for (let i=0;i<4;i++){ const c = new THREE.CylinderGeometry(.05, .09, .55, 5); c.translate(0, .27, 0); c.rotateZ(.7); c.rotateY(i*1.6 + .3); c.translate(0, .82 - i*.04, 0); gs.push(c); } return THREE.BufferGeometryUtils.mergeGeometries(gs); })();
+let treeMeshes = [], treeLOD = null; const shadowOnlyMat = new THREE.MeshBasicMaterial({colorWrite:false, depthWrite:false});
+const ZERO4 = new THREE.Matrix4().makeScale(0, 0, 0);
+/* detailed leaf trees only near the given points (ball, green); simple shapes elsewhere */
+function setTreeLOD(foc, R = 60){ const L = treeLOD; if (!L) return;
+  for (const t of L.T){ const near = foc.some(f => Math.hypot(t.x - f[0], t.z - f[1]) < (f[2] || R)), a = t.p ? L.pines : L.blobs, b = t.p ? L.farP : L.farB;
+    a.setMatrixAt(t.i, near ? t.near : ZERO4); b.setMatrixAt(t.i, near ? ZERO4 : t.far); }
+  for (const im of [L.blobs, L.pines, L.farB, L.farP]){ im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); } }
 function buildTrees(H){
   for (const m of treeMeshes){ holeObjs.remove(m); m.dispose(); } treeMeshes = [];
   const FL = H.trees.filter(t => t.kind === 2), T = H.trees.filter(t => t.kind !== 2), nB = T.filter(t => !t.kind).length, nP = T.length - nB;
-  const trunks = new THREE.InstancedMesh(TRUNK, barkMat, T.length), blobs = new THREE.InstancedMesh(BLOB, leafMat, nB*5), pines = new THREE.InstancedMesh(PINE, leafMat, nP);
+  const trunks = new THREE.InstancedMesh(LIMBS, barkMat, nB), ptrunks = new THREE.InstancedMesh(TRUNK, barkMat, nP), blobs = new THREE.InstancedMesh(CROWN, canopyMat, nB), inner = new THREE.InstancedMesh(BLOB, leafMat, nB), pines = new THREE.InstancedMesh(PINE2, pineMat, nP);
+  /* far versions: plain shaded shapes; setTreeLOD swaps each tree between the two */
+  const farB = new THREE.InstancedMesh(BLOB, leafMat, nB), farP = new THREE.InstancedMesh(PINE, leafMat, nP);
+  blobs.customDepthMaterial = crownDepth; pines.customDepthMaterial = pineDepth; const LOD = treeLOD = {T:[], blobs, pines, farB, farP};
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), r = rngF(H.seed + 99);
   let ib = 0, ip = 0;
-  T.forEach((t, i) => {
-    const th = (t.kind ? 2.5 : 3.4)*t.s; m.compose(new THREE.Vector3(t.x, t.y - .2, t.z), q.setFromEuler(new THREE.Euler(0, t.rot, 0)), new THREE.Vector3(t.s, th + 1.5, t.s)); trunks.setMatrixAt(i, m);
-    if (t.kind){ m.compose(new THREE.Vector3(t.x, t.y + th, t.z), q, new THREE.Vector3(2.9*t.s, 3.1*t.s, 2.9*t.s)); pines.setMatrixAt(ip, m); c.setHSL(.3 + t.c*.05, .42 + t.c*.15, .075 + t.c*.04); pines.setColorAt(ip++, c); }
-    else for (let k=0;k<5;k++){ const a = t.rot + k*1.3, rr = k === 0 ? 0 : 1.9*t.s, s = (k === 0 ? 3.4 : 2.5 + r()*.8)*t.s, y = t.y + th + (k === 0 ? 2.6 : 1.5 + r()*2.2)*t.s;
-      m.compose(new THREE.Vector3(t.x + Math.cos(a)*rr, y, t.z + Math.sin(a)*rr), q.setFromEuler(new THREE.Euler(0, a, 0)), new THREE.Vector3(s, s, s)); blobs.setMatrixAt(ib, m);
-      c.setHSL(.2 + t.c*.09, .5 + t.c*.25, .09 + t.c*.06 + (k === 0 ? .012 : 0)); blobs.setColorAt(ib++, c); }
+  T.forEach(t => {
+    if (t.kind){ const th = 1.2*t.s, sc = 2.6*t.s; m.compose(new THREE.Vector3(t.x, t.y - .2, t.z), q.setFromEuler(new THREE.Euler(0, t.rot, 0)), new THREE.Vector3(t.s*.9, th + 6*t.s, t.s*.9)); ptrunks.setMatrixAt(ip, m);
+      m.compose(new THREE.Vector3(t.x, t.y + th, t.z), q, new THREE.Vector3(sc, sc*1.25, sc)); LOD.T.push({p:1, i:ip, x:t.x, z:t.z, near:m.clone(), far:new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y + th, t.z), q, new THREE.Vector3(sc*1.05, sc*1.2, sc*1.05))});
+      c.setHSL(.3 + t.c*.04, .32 + t.c*.12, .2 + t.c*.07); pines.setColorAt(ip, c); c.setHSL(.3 + t.c*.05, .42 + t.c*.15, .075 + t.c*.04); farP.setColorAt(ip++, c); }
+    else { const th = 3.2*t.s, sc = 3.6*t.s*(.9 + r()*.25), sy = sc*(.85 + r()*.25);
+      m.compose(new THREE.Vector3(t.x, t.y - .2, t.z), q.setFromEuler(new THREE.Euler(0, t.rot, 0)), new THREE.Vector3(t.s*1.1, th + .6*sy, t.s*1.1)); trunks.setMatrixAt(ib, m);
+      m.compose(new THREE.Vector3(t.x, t.y + th - .35*sy, t.z), q, new THREE.Vector3(sc, sy, sc)); LOD.T.push({p:0, i:ib, x:t.x, z:t.z, near:m.clone(), far:new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y + th + .6*sy, t.z), q, new THREE.Vector3(sc*1.02, sy*.95, sc*1.02))});
+      c.setHSL(.2 + t.c*.08, .38 + t.c*.2, .24 + t.c*.09); blobs.setColorAt(ib, c); c.setHSL(.2 + t.c*.09, .5 + t.c*.25, .09 + t.c*.06); farB.setColorAt(ib, c);
+      /* dark core so you never see sky through the middle of a crown */
+      m.compose(new THREE.Vector3(t.x, t.y + th + .55*sy, t.z), q, new THREE.Vector3(sc*.72, sy*.62, sc*.72)); inner.setMatrixAt(ib, m); c.setHSL(.22 + t.c*.06, .45, .055 + t.c*.02); inner.setColorAt(ib++, c); }
   });
-  if (FL.length){ const fl = new THREE.InstancedMesh(BLOB, leafMat, FL.length); const PAL = [[.93,.62,.42], [.95,.75,.55], [.0,.0,.92], [.88,.55,.5], [.33,.5,.16]];
-    FL.forEach((t, i) => { m.compose(new THREE.Vector3(t.x, t.y + .5*t.s, t.z), q.setFromEuler(new THREE.Euler(0, t.rot, 0)), new THREE.Vector3(1.5*t.s, .85*t.s, 1.5*t.s)); fl.setMatrixAt(i, m); const p = PAL[Math.floor(t.c*PAL.length)]; c.setHSL(p[0], p[1], p[2] > .9 ? .82 : p[2]*.55 + .08); fl.setColorAt(i, c); });
-    fl.castShadow = true; fl.receiveShadow = true; fl.instanceMatrix.needsUpdate = true; fl.instanceColor.needsUpdate = true; fl.computeBoundingSphere(); holeObjs.add(fl); treeMeshes.push(fl); }
+  if (FL.length){ const fl = new THREE.InstancedMesh(CROWN, bloomMat, FL.length), flc = new THREE.InstancedMesh(BLOB, leafMat, FL.length); const PAL = [[.93,.62,.42], [.95,.75,.55], [.0,.0,.92], [.88,.55,.5], [.33,.5,.16]];
+    FL.forEach((t, i) => { q.setFromEuler(new THREE.Euler(0, t.rot, 0)); m.compose(new THREE.Vector3(t.x, t.y - .3*t.s, t.z), q, new THREE.Vector3(1.25*t.s, .75*t.s, 1.25*t.s)); fl.setMatrixAt(i, m); const p = PAL[Math.floor(t.c*PAL.length)]; c.setHSL(p[0], p[1]*.9, p[2] > .9 ? .95 : p[2]*.75 + .2); fl.setColorAt(i, c);
+      m.compose(new THREE.Vector3(t.x, t.y + .45*t.s, t.z), q, new THREE.Vector3(.95*t.s, .6*t.s, .95*t.s)); flc.setMatrixAt(i, m); c.setHSL(.27, .45, .06); flc.setColorAt(i, c); });
+    fl.customDepthMaterial = new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking, map:blossomTex, alphaTest:.45, side:THREE.DoubleSide});
+    for (const im of [fl, flc]){ im.castShadow = true; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); holeObjs.add(im); treeMeshes.push(im); } }
   if (H.theme && H.theme.scrub) barkMat.color.set('#6b5a44'); else barkMat.color.set('#4a3a2c');
-  for (const im of [trunks, blobs, pines]){ im.castShadow = true; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); holeObjs.add(im); treeMeshes.push(im); }
+  setTreeLOD([]);
+  /* shadows come from the simple shapes for every tree (cheap); the leaf cards themselves cast none */
+  const shB = new THREE.InstancedMesh(BLOB, shadowOnlyMat, nB), shP = new THREE.InstancedMesh(PINE, shadowOnlyMat, nP); for (const t of LOD.T) (t.p ? shP : shB).setMatrixAt(t.i, t.far);
+  for (const im of [shB, shP]){ im.castShadow = true; im.receiveShadow = false; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); holeObjs.add(im); treeMeshes.push(im); }
+  for (const im of [trunks, ptrunks, blobs, inner, pines, farB, farP]){ im.castShadow = im === trunks || im === ptrunks; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); holeObjs.add(im); treeMeshes.push(im); }
   /* distant tree line on a ring around the hole */
   const cx = H.x0 + H.nx/2, cz = H.z0 + H.nz/2, rad = Math.hypot(H.nx, H.nz)/2 + 40, nF = 900, far = new THREE.InstancedMesh(BLOB_FAR, leafMat, nF);
   const oc = H.water.find(w => w.ocean); for (let i=0;i<nF;i++){ const a = i/nF*Math.PI*2 + r()*.01, rr = rad + r()*160, s = 6 + r()*7; if ((oc && H.ell(oc, cx + Math.cos(a)*rr, cz + Math.sin(a)*rr) < 1.05) || (H.theme && H.theme.trees < .1 && r() < .93)){ m.makeScale(0, 0, 0); far.setMatrixAt(i, m); continue; } m.compose(new THREE.Vector3(cx + Math.cos(a)*rr, H.height(cx, cz) - 4 + s*.6 + r()*6, cz + Math.sin(a)*rr), q.identity(), new THREE.Vector3(s, s*1.2, s)); far.setMatrixAt(i, m); c.setHSL(.22 + r()*.08, .26, .08 + r()*.04); far.setColorAt(i, c); }
@@ -516,8 +592,9 @@ function drawTracer(path, upto){ const P = trGeo.attributes.position.array, A = 
   const pts = []; for (const p of path){ if (p[3] > upto) break; pts.push(p); } const stride = Math.max(1, Math.ceil(pts.length/TRN));
   const use = []; for (let i=0;i<pts.length;i+=stride) use.push(pts[i]); if (pts.length) use.push(pts[pts.length-1]);
   for (let i=0;i<use.length && n < TRN;i++){ const p = use[i], q = use[Math.min(use.length-1, i+1)], q0 = use[Math.max(0, i-1)];
-    d.set(q[0]-q0[0], q[1]-q0[1], q[2]-q0[2]); v.set(p[0]-cp.x, p[1]-cp.y, p[2]-cp.z); const w = v.length()*.0024 + .02; s.crossVectors(d, v).normalize().multiplyScalar(w);
-    const a = .9*Math.min(1, (i + 1)/use.length*3);
+    d.set(q[0]-q0[0], q[1]-q0[1], q[2]-q0[2]); v.set(p[0]-cp.x, p[1]-cp.y, p[2]-cp.z); const w = v.length()*.0024 + .02; s.crossVectors(d, v); const sl = s.length(), al = sl/Math.max(1e-6, d.length()*v.length()); s.multiplyScalar(sl > 1e-9 ? w/sl : 0);
+    /* where the line points straight at the camera the ribbon would twist into a wedge: fade it there */
+    const a = .9*Math.min(1, (i + 1)/use.length*3)*clamp((al - .12)/.25, 0, 1);
     P.set([p[0]+s.x, p[1]+s.y, p[2]+s.z, p[0]-s.x, p[1]-s.y, p[2]-s.z], n*6); A[n*2] = A[n*2+1] = a; n++; }
   for (let i=n;i<TRN;i++){ P.fill(0, i*6, i*6+6); A[i*2] = A[i*2+1] = 0; }
   trGeo.attributes.position.needsUpdate = true; trGeo.attributes.alpha.needsUpdate = true; tracer.visible = n > 1; }
@@ -895,13 +972,17 @@ function flightCam(t){
   const sh = shot, p = ballAt(t), L = sh.sim.landed ? sh.sim.landed : [sh.sim.res.x, sh.sim.res.z], carry = Math.hypot(L[0] - sh.start[0], L[1] - sh.start[2]);
   if (sh.putt){ const T = shotDir(); const back = 2.4 + clamp(t*.6, 0, 3); camT.p.set(p[0] - sh.T[0]*back + .2, H.height(p[0], p[2]) + .9 + t*.08, p[2] - sh.T[1]*back); camT.l.set(lerp(p[0], H.pin[0], .4), H.height(H.pin[0], H.pin[1]), lerp(p[2], H.pin[1], .4)); return; }
   const tl = sh.sim.landed ? sh.sim.landed[3] : sh.sim.T, cut = carry > 55 ? tl*.62 : 1e9;
-  if (t < cut){ const u = smooth(.35, 2.2, t), gy = H.height(p[0], p[2]), ch = V3(p[0] - sh.T[0]*16, Math.max(gy + 3, p[1] + 2.5), p[2] - sh.T[1]*16);
-    camT.p.copy(sh.cam0).lerp(ch, u*.85); camT.l.set(p[0], p[1], p[2]); return; }
+  if (t < cut){ const u = smooth(.35, 2.2, t), gy = H.height(p[0], p[2]), ch = V3(p[0] - sh.T[0]*16, Math.max(gy + 3, lerp(gy + 3, p[1] + 2.5, .4)), p[2] - sh.T[1]*16);
+    /* keep the landing area in frame: look between the ball and where it is coming down, so the shot reads against the fairway, not empty sky */
+    const ly = H.height(L[0], L[1]), w = .45*smooth(.2, 1.5, t);
+    camT.p.copy(sh.cam0).lerp(ch, u*.85); camT.l.set(lerp(p[0], L[0], w), lerp(p[1], ly, w), lerp(p[2], L[1], w)); return; }
   const e = sh.lcam || (sh.lcam = (() => { const T = sh.T, rx = -T[1], rz = T[0]; let best = null, bs = -1;
     for (const side of [1, -1]) for (const fwd of [22, 12]){ const x = L[0] + T[0]*fwd + rx*16*side, z = L[1] + T[1]*fwd + rz*16*side; let near = 1e9;
       for (const tr of H.trees){ const d = Math.hypot(tr.x - x, tr.z - z); if (d < near) near = d; } if (near > bs){ bs = near; best = [x, z]; } }
     return V3(best[0], H.height(best[0], best[1]) + 5.5, best[1]); })());
-  camT.p.copy(e); camT.l.set(p[0], p[1], p[2]); if (!sh.cutDone){ sh.cutDone = 1; camC.p.copy(camT.p); camC.l.copy(camT.l); }
+  /* landing camera: frame the landing spot and let the ball drop into the picture, instead of staring up into the sky */
+  { const ly = H.height(L[0], L[1]), up = Math.max(0, p[1] - ly), w = clamp((up - 4)/30, 0, .75); camT.p.copy(e); camT.l.set(lerp(p[0], L[0], w), lerp(p[1], ly + 1, w), lerp(p[2], L[1], w)); }
+  if (!sh.cutDone){ sh.cutDone = 1; setTreeLOD([[L[0], L[1], 65], [H.pin[0], H.pin[1], 45]]); camC.p.copy(camT.p); camC.l.copy(camT.l); }
 }
 function ballAt(t){ const P = shot.sim.pts; let lo = 0, hi = P.length - 1; if (t >= P[hi][3]) return P[hi]; while (hi - lo > 1){ const m = (lo + hi) >> 1; if (P[m][3] <= t) lo = m; else hi = m; }
   const a = P[lo], b = P[hi], u = (t - a[3])/Math.max(1e-6, b[3] - a[3]); return [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u), t]; }
@@ -917,6 +998,7 @@ function lieFactor(lie, club, distToPin){
 function stockCarry(club, sw){ return club.c*sw.p; }
 const curSpec = () => shotSpec(S.swing, S.height);
 function prepareShot(){
+  setTreeLOD([[S.ball[0], S.ball[2], 70], [H.pin[0], H.pin[1], 45]]);
   setTimeout(saveRound, 0); mode = 'aim'; camMode = 'caddie'; look.yaw = look.pitch = 0;
   const B = S.ball, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
   S.lie = S.tee ? 5 : H.lie(B[0], B[2]);
