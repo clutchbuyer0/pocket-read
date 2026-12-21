@@ -1524,11 +1524,11 @@ function showMenu(){ mode = 'menu'; camMode = 'menu'; $('menu').classList.remove
   $('dDesc').textContent = dd ? `You shot ${d.tot} (${parTxt(d.t)}) on ${d.n} holes today. Play it again or try a random course.` : `${nHoles} holes, same course and wind for everyone today. Breezy, firm greens.`;
   document.querySelectorAll('#holesPick button').forEach(b => b.classList.toggle('on', +b.dataset.n === nHoles)); document.querySelectorAll('#rolePick button').forEach(b => b.classList.toggle('on', b.dataset.r === role));
   document.querySelectorAll('#swingPick button').forEach(b => b.classList.toggle('on', b.dataset.s === swingMode)); document.querySelectorAll('#diffPick button').forEach(b => b.classList.toggle('on', b.dataset.d === diff));
-  $('swingPick').style.display = $('diffPick').style.display = role === 'caddie' ? 'none' : ''; }
+  $('swingPick').classList.toggle('dimRow', role === 'caddie'); $('diffPick').classList.toggle('dimRow', role === 'caddie'); }
 function begin(daily){ ac(); startAmb(); $('menu').classList.add('hide'); $('over').classList.add('hide'); newRound(daily); }
 $('bCareer').onclick = () => { ac(); startAmb(); carHub(); }; $('bDaily').onclick = () => begin(true); $('bQuick').onclick = () => begin(false);
-$('swingPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; swingMode = b.dataset.s; store.set('swing', swingMode); showMenu(); });
-$('diffPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; diff = b.dataset.d; store.set('diff', diff); showMenu(); });
+$('swingPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; swingMode = b.dataset.s; store.set('swing', swingMode); role = 'both'; store.set('role', role); showMenu(); });
+$('diffPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; diff = b.dataset.d; store.set('diff', diff); role = 'both'; store.set('role', role); showMenu(); });
 $('rolePick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; role = b.dataset.r; store.set('role', role); showMenu(); });
 $('holesPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; nHoles = +b.dataset.n; store.set('holes', nHoles); showMenu(); });
 const talkLbl = () => $('bTalk').textContent = 'Commentary: ' + {voice:'Voice', captions:'Captions', off:'Off'}[talkMode]; talkLbl();
