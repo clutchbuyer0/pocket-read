@@ -27,6 +27,8 @@
 .chips button small{font-size:11px;opacity:.75;margin-top:2px}
 .chips button.dim{opacity:.35}
 .dimRow{opacity:.45}
+#menu .sub{padding:0 52px}
+@media (min-width:600px){#menu .sub{padding:0}}
 #shapes button[data-h="low"]{margin-left:10px}
 .ctl{display:flex;gap:8px;align-items:center}
 .ctl .go{flex:1;height:54px;border-radius:14px;background:var(--acc);color:#1a1a12;font:700 27px/1 Teko,sans-serif;padding-top:4px;box-shadow:0 4px 0 var(--accd)}
@@ -36,7 +38,7 @@
 .aimrow div{flex:1;text-align:center;font-weight:700}
 .aimrow div b{display:block;font:600 26px/1 Teko,sans-serif;color:var(--acc2)}
 .tip{font-size:13px;opacity:.8;margin:0 0 8px;text-align:center}
-#book{position:fixed;inset:0;z-index:8;background:#0b1a10ee;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px)}
+#book{position:fixed;inset:0;z-index:8;background:#0b1a10;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px)}
 #book canvas{flex:1;width:100%;max-width:620px;min-height:0;touch-action:none;border-radius:12px;background:#183824}
 #book .bh{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:620px;margin-bottom:8px}
 #book h2{margin:0;font:700 34px/.9 Teko,sans-serif}
@@ -85,8 +87,8 @@
 #pad p{position:absolute;left:0;right:0;top:14px;margin:0 auto;max-width:440px;text-align:center;font-weight:700;font-size:15px;background:#000b;border-radius:14px;padding:8px 14px;pointer-events:none}
 #pad .pb{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;justify-content:center;gap:10px}
 #pad .pb button{height:46px;padding:0 18px;border-radius:999px;background:#000b;font-weight:700;box-shadow:inset 0 0 0 2px #ffffff40}
-#fb{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + var(--hud) + 12px);transform:translateX(-50%);z-index:6;display:flex;gap:6px;background:#000c;border-radius:14px;padding:8px;pointer-events:none}
-#fb div{min-width:92px;text-align:center;padding:2px 8px}
+#fb{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + var(--hud) + 12px);max-width:calc(100vw - 86px);z-index:6;display:flex;gap:6px;background:#000c;border-radius:14px;padding:8px;pointer-events:none}
+#fb div{min-width:74px;text-align:center;padding:2px 4px}
 #fb small{display:block;font-size:11px;font-weight:700;opacity:.7;text-transform:uppercase}
 #fb b{display:block;font:600 26px/1 Teko,sans-serif;padding-top:3px}
 #fb em{display:block;font-style:normal;font-size:12px;font-weight:700;opacity:.8}
@@ -204,8 +206,8 @@
 </section>
 
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = 'e2c439349b'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = '18dae6e554'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=e2c439349b"></script>
+<script type="module" src="./golf.js?v=18dae6e554"></script>
 </body>
 </html>
