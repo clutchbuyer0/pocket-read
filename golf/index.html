@@ -26,6 +26,7 @@
 .chips button{height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;padding:0 11px;min-width:52px}
 .chips button small{font-size:11px;opacity:.75;margin-top:2px}
 .chips button.dim{opacity:.35}
+.dimRow{opacity:.45}
 #shapes button[data-h="low"]{margin-left:10px}
 .ctl{display:flex;gap:8px;align-items:center}
 .ctl .go{flex:1;height:54px;border-radius:14px;background:var(--acc);color:#1a1a12;font:700 27px/1 Teko,sans-serif;padding-top:4px;box-shadow:0 4px 0 var(--accd)}
@@ -203,8 +204,8 @@
 </section>
 
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = '20ddb4320a'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = 'e2c439349b'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=20ddb4320a"></script>
+<script type="module" src="./golf.js?v=e2c439349b"></script>
 </body>
 </html>
