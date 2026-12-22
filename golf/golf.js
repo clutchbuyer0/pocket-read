@@ -325,8 +325,8 @@ R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(50, 1, .1, 6000);
 const SUN = new THREE.Vector3(.86, .42, -.12).normalize();
-const FOGC = new THREE.Color('#a7b9c6');
-scene.fog = new THREE.FogExp2(FOGC, .0007);
+const FOGC = new THREE.Color('#9fb6c4');
+scene.fog = new THREE.FogExp2(FOGC, .00042);
 const sky = new THREE.Sky(); sky.scale.setScalar(5000); sky.material.fragmentShader = sky.material.fragmentShader.replace('760.0 * sundisc', '22.0 * sundisc');
 const su = sky.material.uniforms; su.turbidity.value = 2.8; su.rayleigh.value = 1.4; su.mieCoefficient.value = .0028; su.mieDirectionalG.value = .8; su.sunPosition.value.copy(SUN);
 su.cloudCoverage.value = .45; su.cloudDensity.value = .5; su.cloudElevation.value = .55;
@@ -679,7 +679,7 @@ let QL = 2, composer, bloomP;
 function setupPost(){ const rt = new THREE.WebGLRenderTarget(1, 1, {type:THREE.HalfFloatType, samples:4}); composer = new THREE.EffectComposer(R, rt); composer.addPass(new THREE.RenderPass(scene, cam));
   bloomP = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), .12, .4, 2.2); composer.addPass(bloomP);
   composer.addPass(new THREE.ShaderPass({uniforms:{tDiffuse:{value:null}}, vertexShader:'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader:'uniform sampler2D tDiffuse; varying vec2 vU; void main(){ vec2 d = vU - .5; vec3 c = texture2D(tDiffuse, vU).rgb; c *= 1. - dot(d,d)*.5; gl_FragColor = vec4(c, 1.); }'}));
+    fragmentShader:'uniform sampler2D tDiffuse; varying vec2 vU; void main(){ vec2 d = vU - .5; vec3 c = texture2D(tDiffuse, vU).rgb; float l = dot(c, vec3(.2126,.7152,.0722)); c = max(mix(vec3(l), c, 1.18), 0.); c = c*c/(c + .018)*1.018; c *= 1. - dot(d,d)*.5; gl_FragColor = vec4(c, 1.); }'}));
   composer.addPass(new THREE.OutputPass());
   /* contrast-adaptive sharpening on the final image */
   sharpP = new THREE.ShaderPass({uniforms:{tDiffuse:{value:null}, uPx:{value:new THREE.Vector2(1, 1)}, uAmt:{value:.55}},
@@ -744,6 +744,7 @@ uniform float uTime; uniform float uClap; uniform float uCheer; varying vec3 vPC
   transformed.x += sin(uTime*.8 + ph*6.)*.018*(position.y/1.7)*(1. - iInfo.y);
   transformed.y += cheer*max(0., sin(uTime*8.5 + ph*3.))*.07*(1. - iInfo.y*.6);
   float hs = fract(ph*5.3); vec3 hair = hs < .45 ? vec3(.05, .035, .025) : hs < .7 ? vec3(.2, .11, .05) : hs < .85 ? vec3(.55, .42, .24) : vec3(.55, .55, .55);
+  { vec4 iw = modelMatrix*instanceMatrix*vec4(0., 0., 0., 1.); if (distance(iw.xz, cameraPosition.xz) < 7.5) transformed = vec3(0.); }
   vPC = aPart < .5 ? iSkin : aPart < 1.5 ? iShirt : aPart < 2.5 ? iPants : aPart < 3.5 ? iHat : aPart < 4.5 ? mix(vec3(.9), vec3(.12), step(.6, fract(ph*3.7))) : hair;`);
   sh.fragmentShader = 'varying vec3 vPC;\n' + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse*vPC, opacity );');
 };
@@ -961,7 +962,7 @@ function introCam(t){ const u = smooth(0, 1, t/5.5), s = u*H.L, p = H.atS(Math.m
 function shotDir(){ const a = S.aim || [H.pin[0], H.pin[1]]; const dx = a[0] - S.ball[0], dz = a[1] - S.ball[2], l = Math.hypot(dx, dz) || 1; return [dx/l, dz/l]; }
 function caddieCam(){ const T = shotDir(), rx = -T[1], rz = T[0], B = S.ball; /* right of target line, three coords: right = (-Tz, Tx) */
   const putt = S.putt, back = putt ? 4.4 : 5.4, side = putt ? .35 : .5;
-  const px = B[0] - T[0]*back - rx*side, pz = B[2] - T[1]*back - rz*side; camT.p.set(px, H.height(px, pz) + (putt ? 1.55 : 1.78), pz);
+  const px = B[0] - T[0]*back - rx*side, pz = B[2] - T[1]*back - rz*side; camT.p.set(px, Math.max(H.height(px, pz), B[1] - .05) + (putt ? 1.55 : 1.78), pz);
   const a = S.aim || H.pin, ad = Math.hypot(a[0] - B[0], a[1] - B[2]), la = Math.min(ad, putt ? 2.2 : 200);
   const lx = B[0] + T[0]*la, lz = B[2] + T[1]*la; camT.l.set(lx, H.height(lx, lz) + (putt ? -.35 : .5), lz);
   const d = camT.l.clone().sub(camT.p); const yaw = Math.atan2(d.x, d.z) + look.yaw, pit = Math.atan2(d.y, Math.hypot(d.x, d.z)) + look.pitch, L = d.length();
@@ -975,10 +976,11 @@ function flightCam(t){
     const along = (p[0] - s0[0])*T[0] + (p[2] - s0[2])*T[1], fw = Math.max(0, along - 4), sd = -.35 + 1.6*smooth(0, 2.5, fw), px = s0[0] - T[0]*4.4 + rx*sd + T[0]*fw, pz = s0[2] - T[1]*4.4 + rz*sd + T[1]*fw;
     camT.p.set(px, H.height(px, pz) + 1.55, pz); const w = .55; camT.l.set(lerp(p[0], H.pin[0], w), lerp(p[1], H.height(H.pin[0], H.pin[1]), w) - .2, lerp(p[2], H.pin[1], w)); return; }
   const tl = sh.sim.landed ? sh.sim.landed[3] : sh.sim.T, cut = carry > 55 ? tl*.62 : 1e9;
-  if (t < cut){ const u = smooth(.05, 1.8, t), gy = H.height(p[0], p[2]), rxF = -sh.T[1], rzF = sh.T[0], ch = V3(p[0] - sh.T[0]*16 + rxF*2.5, Math.max(gy + 3, lerp(gy + 3, p[1] + 2.5, .4)), p[2] - sh.T[1]*16 + rzF*2.5);
+  if (t < cut){ const u = smooth(.5, 2.6, t), gy = H.height(p[0], p[2]), rxF = -sh.T[1], rzF = sh.T[0], ch = V3(p[0] - sh.T[0]*16 + rxF*2.5, Math.max(gy + 3, lerp(gy + 3, p[1] + 2.5, .4)), p[2] - sh.T[1]*16 + rzF*2.5);
     /* keep the landing area in frame: look between the ball and where it is coming down, so the shot reads against the fairway, not empty sky */
-    const ly = H.height(L[0], L[1]), w = .45*smooth(.2, 1.5, t);
-    camT.p.copy(sh.cam0).lerp(ch, u*.85); camT.l.set(lerp(p[0], L[0], w), lerp(p[1], ly, w), lerp(p[2], L[1], w)); return; }
+    const ly = H.height(L[0], L[1]), w = .7 - .25*smooth(.8, 2.2, t);
+    camT.p.copy(sh.cam0).lerp(ch, u*.85); camT.l.set(lerp(p[0], L[0], w), lerp(p[1], ly, w), lerp(p[2], L[1], w));
+    { const dx = camT.l.x - camT.p.x, dz = camT.l.z - camT.p.z, hz = Math.hypot(dx, dz), mx = camT.p.y - hz*Math.tan(.07); if (camT.l.y > mx) camT.l.y = mx; } return; }
   const e = sh.lcam || (sh.lcam = (() => { const T = sh.T, rx = -T[1], rz = T[0]; let best = null, bs = -1;
     for (const side of [1, -1]) for (const fwd of [22, 12]){ const x = L[0] + T[0]*fwd + rx*16*side, z = L[1] + T[1]*fwd + rz*16*side; let near = 1e9;
       for (const tr of H.trees){ const d = Math.hypot(tr.x - x, tr.z - z); if (d < near) near = d; } if (near > bs){ bs = near; best = [x, z]; } }
@@ -1785,6 +1787,10 @@ $('pQuit').onclick = () => { saveRound(); PAUSED = false; $('pauseM').classList.
 function begin(daily){ ac(); startAmb(); $('menu').classList.add('hide'); $('over').classList.add('hide'); newRound(daily); }
 $('bCareer').onclick = () => { ac(); startAmb(); carHub(); }; $('bDaily').onclick = () => begin(true); $('bQuick').onclick = () => begin(false);
 $('swingPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; swingMode = b.dataset.s; store.set('swing', swingMode); role = 'both'; store.set('role', role); showMenu(); });
+let simple = store.get('simple', true); document.body.classList.toggle('simple', simple);
+function cardPickUI(){ document.querySelectorAll('#cardPick button').forEach(b => b.classList.toggle('on', (b.dataset.k === 'simple') === simple)); document.body.classList.toggle('simple', simple); }
+$('cardPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; simple = b.dataset.k === 'simple'; store.set('simple', simple); cardPickUI(); });
+cardPickUI();
 $('diffPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; diff = b.dataset.d; store.set('diff', diff); role = 'both'; store.set('role', role); showMenu(); });
 $('rolePick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; role = b.dataset.r; store.set('role', role); showMenu(); });
 $('coursePick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; courseSel = b.dataset.c; store.set('course', courseSel); showMenu(); });
