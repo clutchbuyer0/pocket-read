@@ -156,13 +156,13 @@ function makeHole(seed, par, num, lenMul = 1, sp = null, th = null){
     if (tl) c = 5;
     if (q < 1.25 + N(px/6, pz/6, 1)*.05) c = q < 1 ? 2 : 6;
     for (const b of H.bunk){ const e = ell(b, px, pz); if (e < 1.3){ const n = N(px/4 + b.x, pz/4, 1)*.08; if (e < 1 + n){ y -= (b.pot ? 1.35 : .75)*Math.sqrt(Math.max(0, 1 - e*e)) + .05; c = 3; } else if (b.gs) y += .25*(1 - smooth(1, 1.3, e)); } }
-    for (const w of H.water){ const e = ell(w, px, pz); if (w.ocean){ if (e < 1.006) y -= 10*(1 - smooth(.996, 1.006, e)); continue; } if (w.island && q < 1.45) continue; if (e < 1.5){ y -= 2.6*Math.pow(Math.max(0, 1 - e*e/2.25), .7); } }
+    for (const w of H.water){ const e = ell(w, px, pz); if (w.ocean){ if (e < 1.006) y -= 10*(1 - smooth(.996, 1.006, e)); continue; } if (w.island && q < 1.45) continue; if (!w.island && q < 1.7) continue; if (e < 1.5){ y -= 2.6*Math.pow(Math.max(0, 1 - e*e/2.25), .7); } }
     h[ix] = y; cls[ix] = c; }
   /* water level per pond: rim height - .35 */
   for (const w of H.water){ let mn = 1e9; if (w.ocean){ for (let j=0;j<nz;j+=2) for (let i=0;i<nx;i+=2){ const e = ell(w, H.x0 + i, H.z0 + j); if (e > 1.006 && e < 1.03) mn = Math.min(mn, h[j*nx + i]); } w.lvl = (mn < 1e8 ? mn : 0) - 6.5;
       for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (h[ix] < w.lvl + .2 && ell(w, H.x0 + i, H.z0 + j) < 1.01) cls[ix] = 4; } continue; }
     for (let k=0;k<64;k++){ const a = k/64*Math.PI*2, c = Math.cos(w.rot), s2 = Math.sin(w.rot), u = Math.cos(a)*w.a*1.5, v = Math.sin(a)*w.b*1.5, px = w.x + u*s2 + v*c, pz = w.z + u*c - v*s2; mn = Math.min(mn, sampleArr(H, h, px, pz)); } w.lvl = mn - .3;
-    for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (h[ix] < w.lvl && ell(w, H.x0 + i, H.z0 + j) < 1.5) cls[ix] = 4; } }
+    for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (h[ix] < w.lvl && ell(w, H.x0 + i, H.z0 + j) < 1.5 && cls[ix] !== 2 && cls[ix] !== 6) cls[ix] = 4; } }
   H.h = h; H.cls = cls;
   /* trees */
   H.trees = [];
@@ -217,7 +217,7 @@ const COURSES = {
       [4,470,[0],{}], [4,390,[.2],{w:[{s:200,d:-30,a:50,b:12}]}], [4,445,[0],{}], [3,235,[],{}], [5,585,[.2,-.1],{w:[{creek:310,w:10,len:120}]}],
       [4,425,[0],{}], [5,560,[-.2,.2],{w:[{s:420,d:-32,a:80,b:20}]}], [4,300,[-.1],{w:[{s:-10,d:-32,a:40,b:12}]}], [3,180,[],{w:[{s:120,d:-22,a:40,b:14}]}],
       [4,480,[-.2],{w:[{s:260,d:-36,a:90,b:14}]}], [4,450,[0],{}], [5,525,[0,-.2],{w:[{s:-30,d:34,a:60,b:16}]}],
-      [3,137,[],{g:[11,10], el:0, w:[{isl:1}], b:[{g:-35,a:3,b:2,k:2.2}]}], [4,465,[-.3],{w:[{s:250,d:-36,a:230,b:16}]}]]},
+      [3,137,[],{g:[11,10], el:0, w:[{isl:1}], b:[{g:-35,a:3,b:2,k:2.2}]}], [4,465,[-.3],{w:[{s:230,d:-36,a:195,b:16}]}]]},
   pacific:{n:'Pacific Bluffs Links', short:'Pacific Bluffs', nine:0, th:{hills:1.1, trees:.75, pine:.55, rough:[.27,.38,.15], deep:[.33,.36,.16], sand:[.82,.76,.62]},
     desc:'Clifftop holes along the ocean, tiny greens and sea wind. The short 7th plays to a green over the surf.',
     holes:[[4,380,[.3],{}], [5,510,[0,0],{}], [4,400,[-.35],{}], [4,330,[0],{o:[1,190,26]}], [3,195,[],{o:[1,110,30]}], [5,520,[0,.15],{el:10, o:[1,300,28]}],
@@ -972,7 +972,7 @@ function caddieCam(){ const T = shotDir(), rx = -T[1], rz = T[0], B = S.ball; /*
   const lx = B[0] + T[0]*la, lz = B[2] + T[1]*la; camT.l.set(lx, H.height(lx, lz) + (putt ? -.35 : .5), lz);
   const d = camT.l.clone().sub(camT.p); const yaw = Math.atan2(d.x, d.z) + look.yaw, pit = Math.atan2(d.y, Math.hypot(d.x, d.z)) + look.pitch, L = d.length();
   camT.l.set(camT.p.x + Math.sin(yaw)*Math.cos(pit)*L, camT.p.y + Math.sin(pit)*L, camT.p.z + Math.cos(yaw)*Math.cos(pit)*L);
-  { const bb = back - 2.6, bs = side + 2.3, bx = B[0] - T[0]*bb - rx*bs, bz = B[2] - T[1]*bb - rz*bs; bag.position.set(bx, H.height(bx, bz), bz); } bag.rotation.y = Math.atan2(T[0], T[1]);
+  { const bb = back + .7, bs = side + 1.4, bx = B[0] - T[0]*bb - rx*bs, bz = B[2] - T[1]*bb - rz*bs; bag.position.set(bx, H.height(bx, bz), bz); } bag.rotation.y = Math.atan2(T[0], T[1]);
 }
 function flightCam(t){
   const sh = shot, p = ballAt(t), L = sh.sim.landed ? sh.sim.landed : [sh.sim.res.x, sh.sim.res.z], carry = Math.hypot(L[0] - sh.start[0], L[1] - sh.start[2]);
@@ -1034,7 +1034,7 @@ function prepareShot(){
   showCard(); hud(); aimVis(true); setTimeout(() => { if (mode === 'aim') TALK.setup(); }, 500);
 }
 function aimVis(on){ aimRing.visible = aimDot.visible = aimBeam.visible = carryRing.visible = on && !S?.putt; puttLine.visible = on && !!S?.putt; }
-function setAim(x, z){ if (!S || mode !== 'aim' || S.putt) return; const B = S.ball, d = Math.hypot(x - B[0], z - B[2]); if (d < 5) return; const k = Math.min(1, 320/d); S.aim = [B[0] + (x - B[0])*k, B[2] + (z - B[2])*k]; placeGolfer(S.ball, shotDir(), S.club, false); updateCard(); }
+function setAim(x, z){ if (!S || mode !== 'aim' || S.putt) return; const B = S.ball, d = Math.hypot(x - B[0], z - B[2]); if (d < 5) return; const k = Math.min(1, 320/d); S.aim = [B[0] + (x - B[0])*k, B[2] + (z - B[2])*k]; placeGolfer(S.ball, shotDir(), S.club, false); look.yaw = look.pitch = 0; updateCard(); }
 
 /* ======================= the swing ======================= */
 /* M = {p: power 0..1.2 (1 = full swing), tb: backswing s, td: downswing s, path: radians (+ = in-to-out, swiped right)} */
