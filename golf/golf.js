@@ -1429,12 +1429,12 @@ $('bBook').onclick = openBook; $('bkClose').onclick = () => $('book').classList.
 /* ---------- pointer: drag to look, tap to aim ---------- */
 const ray = new THREE.Raycaster();
 let pd = null;
-canvas.addEventListener('pointerdown', e => { ac(); pd = {x:e.clientX, y:e.clientY, yaw:look.yaw, pitch:look.pitch, moved:false}; });
+canvas.addEventListener('pointerdown', e => { ac(); pd = {x:e.clientX, y:e.clientY, yaw:look.yaw, pitch:look.pitch, moved:false, m0:mode}; });
 addEventListener('pointermove', e => { if (!pd) return; const dx = e.clientX - pd.x, dy = e.clientY - pd.y; if (Math.hypot(dx, dy) > 8) pd.moved = true; if (pd.moved && mode === 'aim'){ look.yaw = pd.yaw - dx*.004; look.pitch = clamp(pd.pitch + dy*.003, -.5, .5); } });
-addEventListener('pointerup', e => { if (!pd) return; const moved = pd.moved; pd = null;
+addEventListener('pointerup', e => { if (!pd) return; const moved = pd.moved, pd0m = pd.m0; pd = null;
   if (mode === 'intro') return endIntro();
   if (mode === 'flight' && shot){ shot.t = Math.max(shot.t, shot.sim.T - .05); return; }
-  if (moved || mode !== 'aim' || S.putt) return;
+  if (moved || mode !== 'aim' || S.putt || pd0m !== 'aim') return;
   ray.setFromCamera(new THREE.Vector2(e.clientX/W*2 - 1, -(e.clientY/Hh)*2 + 1), cam); const hitT = ray.intersectObject(terrain, false)[0]; if (hitT) setAim(hitT.point.x, hitT.point.z); });
 addEventListener('keydown', e => { if (e.repeat) return; if (mode === 'aim' && e.key === 'Enter'){ e.preventDefault(); enterAddress(); } else if (mode === 'address' && e.key === ' '){ e.preventDefault(); autoStart(); } else if (mode === 'address' && e.key === 'Escape') leaveAddress(); if (e.key === 'b' && mode === 'aim') openBook(); });
 addEventListener('keyup', e => { if (e.key === ' ' && mode === 'address'){ e.preventDefault(); autoRelease(); } });
@@ -1949,7 +1949,7 @@ function cardOpen(){ $('scT').textContent = `${ROUND.course ? COURSES[ROUND.cour
 let REPLAY = null;
 function later(fn, ms){ setTimeout(() => { if (REPLAY) REPLAY.after = fn; else fn(); }, ms); }
 function replayWorthy(res){ if (!shot || !shot.sim) return false; if (window.__rpAny) return true; const sim = shot.sim, L = sim.pts[sim.pts.length - 1], dp = Math.hypot(H.pin[0] - L[0], H.pin[1] - L[2]), dist = Math.hypot(L[0] - shot.start[0], L[2] - shot.start[2]);
-  if (res.type === 'holed') return !shot.putt || dist > 4.5; return !shot.putt && dp < 3.2 && dist > 25; }
+  if (res.type === 'holed') return !shot.putt || (dist > 4.5 && S.strokes <= H.par); return !shot.putt && dp < 3.2 && dist > 25; }
 function replayStart(){ if (!shot || REPLAY) return; const sh = shot;
   REPLAY = {t: sh.putt ? -.5 : -.9, end:sh.sim.T + (sh.putt ? .9 : 1.2), after:null, t0:sh.t, cut:sh.cutDone};
   sh.cutDone = false; placeGolfer(sh.start, sh.T, sh.club, sh.putt); ballM.visible = true; tracer.visible = !sh.putt;
