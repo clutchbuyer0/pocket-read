@@ -162,7 +162,9 @@ function makeHole(seed, par, num, lenMul = 1, sp = null, th = null){
   for (const w of H.water){ let mn = 1e9; if (w.ocean){ for (let j=0;j<nz;j+=2) for (let i=0;i<nx;i+=2){ const e = ell(w, H.x0 + i, H.z0 + j); if (e > 1.006 && e < 1.03) mn = Math.min(mn, h[j*nx + i]); } w.lvl = (mn < 1e8 ? mn : 0) - 6.5;
       for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (h[ix] < w.lvl + .2 && ell(w, H.x0 + i, H.z0 + j) < 1.01) cls[ix] = 4; } continue; }
     for (let k=0;k<64;k++){ const a = k/64*Math.PI*2, c = Math.cos(w.rot), s2 = Math.sin(w.rot), u = Math.cos(a)*w.a*1.5, v = Math.sin(a)*w.b*1.5, px = w.x + u*s2 + v*c, pz = w.z + u*c - v*s2; mn = Math.min(mn, sampleArr(H, h, px, pz)); } w.lvl = mn - .3;
-    for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (h[ix] < w.lvl && ell(w, H.x0 + i, H.z0 + j) < 1.5 && cls[ix] !== 2 && cls[ix] !== 6) cls[ix] = 4; } }
+    for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (h[ix] < w.lvl && ell(w, H.x0 + i, H.z0 + j) < 1.5 && cls[ix] !== 2 && cls[ix] !== 6) cls[ix] = 4; }
+    /* dry ground (greens, fringes, banks) never sits under the water surface: lift it just above the pond's level */
+    for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (cls[ix] === 4) continue; const e = ell(w, H.x0 + i, H.z0 + j); if (e < 1.6 && h[ix] < w.lvl + .18) h[ix] = w.lvl + .18; } }
   H.h = h; H.cls = cls;
   /* trees */
   H.trees = [];
