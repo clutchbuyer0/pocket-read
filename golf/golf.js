@@ -981,23 +981,21 @@ function rainTick(){ if (!rainM.visible) return; rainM.material.uniforms.uCam.va
 let rainG = null;
 /* rain: a soft low "shhh" bed plus thousands of tiny drops on grass, leaves and umbrellas,
    rendered once into a seamless 10 s stereo loop (no harsh hiss) */
-const RAIN_VOL = .55;
+const RAIN_VOL = .38;
 function rainBuf(a){ const sr = a.sampleRate, n = sr*10, b = a.createBuffer(2, n, sr), L = b.getChannelData(0), R = b.getChannelData(1);
-  // bed: brown-ish noise, gently swelling
-  for (let c=0;c<2;c++){ const d = c ? R : L; let y1 = 0, y2 = 0;
-    for (let i=0;i<n;i++){ const w = Math.random()*2 - 1; y1 += (w - y1)*.06; y2 += (y1 - y2)*.18; d[i] = y2*.9*(1 + .25*Math.sin(i/sr*Math.PI*2*.1 + c*1.7)); } }
-  // drops: short damped tones and ticks, wrapped so the loop has no seam
-  const drop = (t, f, amp, dec, pan, tick) => { const st = Math.floor(t*sr), len = Math.floor(sr*dec*6);
-    for (let k=0;k<len;k++){ const tt = k/sr, e = Math.exp(-tt/dec)*(1 - Math.exp(-tt*4000)); let v = tick ? (Math.random()*2 - 1)*e : Math.sin(Math.PI*2*f*tt*(1 - tt*1.5))*e; v *= amp;
-      const ix = (st + k) % n; L[ix] += v*(1 - pan); R[ix] += v*(1 + pan); } };
-  for (let k=0;k<5200;k++) drop(Math.random()*10, 0, .05 + Math.random()*.09, .0015 + Math.random()*.003, Math.random()*1.6 - .8, true);   // patter on grass
-  for (let k=0;k<900;k++) drop(Math.random()*10, 1800 + Math.random()*3200, .02 + Math.random()*.05, .004 + Math.random()*.008, Math.random()*1.6 - .8, false); // drops on leaves
-  for (let k=0;k<70;k++) drop(Math.random()*10, 700 + Math.random()*500, .05 + Math.random()*.05, .012 + Math.random()*.01, Math.random()*1.4 - .7, false);   // heavier plops on umbrellas
+  /* no tones at all: real rain is just countless tiny noise clicks, softened by distance.
+     bed = dense, distant, very soft patter (low-passed noise); near drops = short, damped noise clicks */
+  for (let c=0;c<2;c++){ const d = c ? R : L; let y1 = 0, y2 = 0, y3 = 0;
+    for (let i=0;i<n;i++){ const w = Math.random()*2 - 1; y1 += (w - y1)*.22; y2 += (y1 - y2)*.22; y3 += (y2 - y3)*.5; d[i] = (y2 - y3*.6)*1.6*(1 + .18*Math.sin(i/sr*Math.PI*2*.07 + c*1.9)); } }
+  const drop = (t, amp, dec, pan, tone) => { const st = Math.floor(t*sr), len = Math.floor(sr*dec*5); let lp = 0;
+    for (let k=0;k<len;k++){ const e = Math.exp(-k/sr/dec); lp += ((Math.random()*2 - 1) - lp)*tone; const v = lp*e*amp, ix = (st + k) % n; L[ix] += v*(1 - pan); R[ix] += v*(1 + pan); } };
+  for (let k=0;k<9000;k++) drop(Math.random()*10, .12 + Math.random()*.2, .0008 + Math.random()*.0018, Math.random()*1.6 - .8, .25 + Math.random()*.35);   // drops on grass and leaves
+  for (let k=0;k<160;k++) drop(Math.random()*10, .25 + Math.random()*.2, .003 + Math.random()*.004, Math.random()*1.4 - .7, .08 + Math.random()*.08);    // a few fat drops close by
   let pk = 0; for (let i=0;i<n;i++) pk = Math.max(pk, Math.abs(L[i]), Math.abs(R[i])); const k2 = .9/pk; for (let i=0;i<n;i++){ L[i] *= k2; R[i] *= k2; }
   return b; }
 function rainSnd(on){ const a = typeof AC !== 'undefined' && AC; if (!a){ rainSnd.want = on; return; }
   if (on && !rainG){ const s = a.createBufferSource(); s.buffer = rainSnd.buf || (rainSnd.buf = rainBuf(a)); s.loop = true;
-    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6500; lp.Q.value = .5;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = .5;
     const lo = a.createBiquadFilter(); lo.type = 'highpass'; lo.frequency.value = 90;
     const g = a.createGain(); g.gain.value = 0; s.connect(lo); lo.connect(lp); lp.connect(g); g.connect(a.destination); s.start();
     g.gain.setTargetAtTime(muted ? 0 : RAIN_VOL, a.currentTime, .8); rainG = {g, s}; }
