@@ -979,10 +979,29 @@ const rainM = (() => { const N = QL >= 2 ? 2600 : QL >= 1 ? 1600 : 900, pos = ne
   const L = new THREE.LineSegments(g, m); L.frustumCulled = false; L.visible = false; L.renderOrder = 5; scene.add(L); return L; })();
 function rainTick(){ if (!rainM.visible) return; rainM.material.uniforms.uCam.value.copy(cam.position); const w = H ? H.wind.v : [0, 0]; rainM.material.uniforms.uWind.value.set(w[0], w[1]); }
 let rainG = null;
+/* rain: a soft low "shhh" bed plus thousands of tiny drops on grass, leaves and umbrellas,
+   rendered once into a seamless 10 s stereo loop (no harsh hiss) */
+const RAIN_VOL = .55;
+function rainBuf(a){ const sr = a.sampleRate, n = sr*10, b = a.createBuffer(2, n, sr), L = b.getChannelData(0), R = b.getChannelData(1);
+  // bed: brown-ish noise, gently swelling
+  for (let c=0;c<2;c++){ const d = c ? R : L; let y1 = 0, y2 = 0;
+    for (let i=0;i<n;i++){ const w = Math.random()*2 - 1; y1 += (w - y1)*.06; y2 += (y1 - y2)*.18; d[i] = y2*.9*(1 + .25*Math.sin(i/sr*Math.PI*2*.1 + c*1.7)); } }
+  // drops: short damped tones and ticks, wrapped so the loop has no seam
+  const drop = (t, f, amp, dec, pan, tick) => { const st = Math.floor(t*sr), len = Math.floor(sr*dec*6);
+    for (let k=0;k<len;k++){ const tt = k/sr, e = Math.exp(-tt/dec)*(1 - Math.exp(-tt*4000)); let v = tick ? (Math.random()*2 - 1)*e : Math.sin(Math.PI*2*f*tt*(1 - tt*1.5))*e; v *= amp;
+      const ix = (st + k) % n; L[ix] += v*(1 - pan); R[ix] += v*(1 + pan); } };
+  for (let k=0;k<5200;k++) drop(Math.random()*10, 0, .05 + Math.random()*.09, .0015 + Math.random()*.003, Math.random()*1.6 - .8, true);   // patter on grass
+  for (let k=0;k<900;k++) drop(Math.random()*10, 1800 + Math.random()*3200, .02 + Math.random()*.05, .004 + Math.random()*.008, Math.random()*1.6 - .8, false); // drops on leaves
+  for (let k=0;k<70;k++) drop(Math.random()*10, 700 + Math.random()*500, .05 + Math.random()*.05, .012 + Math.random()*.01, Math.random()*1.4 - .7, false);   // heavier plops on umbrellas
+  let pk = 0; for (let i=0;i<n;i++) pk = Math.max(pk, Math.abs(L[i]), Math.abs(R[i])); const k2 = .9/pk; for (let i=0;i<n;i++){ L[i] *= k2; R[i] *= k2; }
+  return b; }
 function rainSnd(on){ const a = typeof AC !== 'undefined' && AC; if (!a){ rainSnd.want = on; return; }
-  if (on && !rainG){ const n = a.sampleRate*3, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i=0;i<n;i++) d[i] = Math.random()*2 - 1;
-    const s = a.createBufferSource(); s.buffer = b; s.loop = true; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = .4; const g = a.createGain(); g.gain.value = muted ? 0 : .16; s.connect(f); f.connect(g); g.connect(a.destination); s.start(); rainG = {g, s}; }
-  else if (!on && rainG){ try { rainG.s.stop(); } catch(e){} rainG = null; } }
+  if (on && !rainG){ const s = a.createBufferSource(); s.buffer = rainSnd.buf || (rainSnd.buf = rainBuf(a)); s.loop = true;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6500; lp.Q.value = .5;
+    const lo = a.createBiquadFilter(); lo.type = 'highpass'; lo.frequency.value = 90;
+    const g = a.createGain(); g.gain.value = 0; s.connect(lo); lo.connect(lp); lp.connect(g); g.connect(a.destination); s.start();
+    g.gain.setTargetAtTime(muted ? 0 : RAIN_VOL, a.currentTime, .8); rainG = {g, s}; }
+  else if (!on && rainG){ const r = rainG; rainG = null; r.g.gain.setTargetAtTime(0, a.currentTime, .5); setTimeout(() => { try { r.s.stop(); } catch(e){} }, 3000); } }
 
 /* ======================= golfer animation ======================= */
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -2114,7 +2133,7 @@ $('bTalk').onclick = () => { const o = ['voice', 'captions', 'off']; talkMode = 
 $('bGfx').onclick = () => { const order = ['auto', 'high', 'med', 'low']; gfxMode = order[(order.indexOf(gfxMode) + 1) % 4]; store.set('gfx', gfxMode); applyGfx(); if (H){ buildWater(H); if (S) buildBlades(H, S.ball[0], S.ball[2]); } };
 const fsToggle = () => { const d = document; if (!d.fullscreenElement) d.documentElement.requestFullscreen?.().catch(() => {}); else d.exitFullscreen?.(); };
 $('fs').onclick = fsToggle; $('bFs2').onclick = fsToggle;
-$('mute').onclick = () => { muted = !muted; store.set('mute', muted); if (muted) talkStop(); if (amb) amb.gain.value = muted ? 0 : .5; if (rainG) rainG.g.gain.value = muted ? 0 : .16; $('mute').style.opacity = muted ? .5 : 1; };
+$('mute').onclick = () => { muted = !muted; store.set('mute', muted); if (muted) talkStop(); if (amb) amb.gain.value = muted ? 0 : .5; if (rainG) rainG.g.gain.value = muted ? 0 : RAIN_VOL; $('mute').style.opacity = muted ? .5 : 1; };
 $('mute').style.opacity = muted ? .5 : 1;
 $('oMenu').onclick = showMenu;
 $('oShare').onclick = () => { const t = shareTxt(); (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => { $('oShare').textContent = 'Copied!'; setTimeout(() => $('oShare').textContent = 'Copy result', 1500); }).catch(() => prompt('Copy your result', t)); };
