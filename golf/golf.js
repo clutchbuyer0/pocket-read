@@ -1024,8 +1024,9 @@ const camT = {p:V3(0, 50, -40), l:V3(0, 0, 100)}, camC = {p:V3(), l:V3()};
 let introT = 0, introPath = null;
 function intro(){ mode = 'intro'; camMode = 'intro'; introT = 0; hideCard(); $('hud').classList.remove('hide');
   const hc = $('holecard'); hc.innerHTML = `${ROUND.course ? `<small>${COURSES[ROUND.course].n}</small>` : ''}<div>HOLE ${H.num}</div><small>Par ${H.par} · ${H.yards} yds · ${windTxt(H.wind).short}</small>`; hc.classList.remove('hide'); $('skip').classList.remove('hide');
+  if (ROUND.career && ROUND.hole > 0) lbShow(5500);
   ballM.visible = false; golfer.root.visible = false; for (const k in clubGs) clubGs[k].visible = false; bag.visible = false; tracer.visible = false; aimVis(false); setTimeout(() => { if (mode === 'intro' || mode === 'aim') TALK.hole(); }, 600); }
-function endIntro(){ $('holecard').classList.add('hide'); $('skip').classList.add('hide'); prepareShot(); }
+function endIntro(){ $('lb').classList.add('hide'); $('holecard').classList.add('hide'); $('skip').classList.add('hide'); prepareShot(); }
 function introCam(t){ const u = smooth(0, 1, t/5.5), s = u*H.L, p = H.atS(Math.min(s, H.L), 0), q = H.atS(Math.min(s + 60, H.L), 0);
   const back = (1 - u)*30; camT.p.set(p[0] - p[2]*back, H.height(p[0], p[1]) + 42 - u*12, p[1] - p[3]*back); camT.l.set(lerp(q[0], H.pin[0], u), H.height(H.pin[0], H.pin[1]), lerp(q[1], H.pin[1], u)); }
 function shotDir(){ const a = S.aim || [H.pin[0], H.pin[1]]; const dx = a[0] - S.ball[0], dz = a[1] - S.ball[2], l = Math.hypot(dx, dz) || 1; return [dx/l, dz/l]; }
@@ -1231,7 +1232,7 @@ function finishShot(){
 const SCN = d => d <= -3 ? 'ALBATROSS' : d === -2 ? 'EAGLE' : d === -1 ? 'BIRDIE' : d === 0 ? 'PAR' : d === 1 ? 'BOGEY' : d === 2 ? 'DOUBLE BOGEY' : d === 3 ? 'TRIPLE BOGEY' : '+' + d;
 function holeOut(pick){ mode = 'holed'; const d = S.strokes - H.par; react(pick ? 'slump' : d <= -2 || S.strokes === 1 ? 'arms' : d === -1 ? 'pump' : d === 0 ? 'tip' : 'slump'); ROUND.scores[ROUND.hole] = S.strokes; stHole(); hud();
   if (!pick){ SND.cup(); if (d < 0 || S.strokes === 1) crowdReact('cheer', d <= -2 || S.strokes === 1 ? 1.3 : 1); else crowdReact('clap', d === 0 ? .7 : .35); }
-  TALK.holed(d, S.strokes, pick); carHole(d);
+  TALK.holed(d, S.strokes, pick); carHole(d); setTimeout(() => lbShow(5200), 1400);
   callout(pick ? 'PICKED UP' : S.strokes === 1 ? 'HOLE IN ONE!' : SCN(d), pick ? 'Max score: ' + S.strokes : (d < 0 ? 'Great read.' : d === 0 ? 'Solid.' : 'Shake it off.') + ` ${S.strokes} on the par ${H.par}.`, d < 0 ? 'good' : d === 0 ? 'gold' : 'bad');
   later(() => { if (ROUND.hole + 1 < ROUND.pars.length) startHole(ROUND.hole + 1); else endRound(); }, 3000); }
 function toPar(){ let t = 0, n = 0; ROUND.scores.forEach((s, i) => { if (s != null){ t += s - ROUND.pars[i]; n++; } }); return {t, n}; }
@@ -1884,6 +1885,22 @@ function replayEnd(){ const R = REPLAY; if (!R) return; REPLAY = null; $('replay
   const L = shot.sim.pts[shot.sim.pts.length - 1]; ballM.position.set(L[0], L[1], L[2]); if (shot.sim.res.type === 'holed') ballM.visible = false;
   shot.t = R.t0; shot.cutDone = R.cut; camMode = 'caddie'; if (R.after) R.after(); }
 $('skip').addEventListener('click', () => { if (REPLAY) replayEnd(); });
+
+/* ======================= live leaderboard =======================
+   Tournament rounds show a TV-style board: after each hole for a few seconds, on the hole card, and from the pause menu. */
+function lbRows(){ const C = ROUND?.career; if (!C) return null; const n = ROUND.scores.filter(s => s != null).length, N = ROUND.pars.length;
+  let you = 0; ROUND.scores.forEach((s, i) => { if (s != null) you += s - ROUND.pars[i]; });
+  const L = C.fs.map(f => ({n:f.n, s:Math.round(f.s*n/N + (f.jit || 0)*(1 - n/N)*(n ? 1 : 0)), you:false}));
+  L.push({n:'Your player', s:you, you:true}); L.sort((a, b) => a.s - b.s || (a.you ? -1 : b.you ? 1 : 0));
+  let p = 0, last = null; L.forEach((r, i) => { if (r.s !== last){ p = i + 1; last = r.s; } r.p = p; });
+  L.forEach(r => r.t = L.filter(x => x.s === r.s).length > 1); return {L, thru:n, N}; }
+function lbHTML(full){ const R = lbRows(); if (!R) return ''; const {L, thru, N} = R, yi = L.findIndex(r => r.you), show = full ? L : L.slice(0, 5);
+  const row = r => `<tr class="${r.you ? 'me' : ''}"><td>${r.t ? 'T' : ''}${r.p}</td><td>${r.n}</td><td class="${r.s < 0 ? 'g' : r.s > 0 ? 'b' : ''}">${r.s === 0 ? 'E' : (r.s > 0 ? '+' : '') + r.s}</td><td>${thru === N ? 'F' : thru || '–'}</td></tr>`;
+  let h = show.map(row).join(''); if (!full && yi >= 5) h += `<tr class="gap"><td colspan="4">···</td></tr>` + row(L[yi]);
+  return `<div class="lbh"><b>${ROUND.career.name}</b><small>LEADERBOARD</small></div><table>${h}</table>`; }
+let lbTimer = 0;
+function lbShow(ms = 6000){ const el = $('lb'); const h = lbHTML(false); if (!h) return; el.innerHTML = h; el.classList.remove('hide'); clearTimeout(lbTimer); lbTimer = setTimeout(() => el.classList.add('hide'), ms); }
+function lbOpen(){ const h = lbHTML(true); if (!h) return; $('lbFull').innerHTML = h; $('lbM').classList.remove('hide'); }
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
@@ -1949,10 +1966,10 @@ $('bResume').onclick = () => { ac(); startAmb(); $('menu').classList.add('hide')
 const inRound = () => ['intro', 'aim', 'address', 'flight', 'holed'].includes(mode);
 function pauseLbls(){ $('pSwing').innerHTML = `Swing: ${{swipe:'Swipe', meter:'Tap meter', hold:'Hold'}[swingMode]}`; $('pDiff').innerHTML = `Difficulty: ${{easy:'Easy', normal:'Normal', pro:'Pro'}[diff]}`;
   $('pRole').innerHTML = role === 'caddie' ? 'Mode: Caddie only' : 'Mode: Caddie &amp; player'; $('pTalk').textContent = 'Commentary: ' + {voice:'Voice', captions:'Captions', off:'Off'}[talkMode]; $('pGfx').textContent = $('bGfx').textContent; }
-function pauseOpen(){ if (!inRound()) return; PAUSED = true; if (mode === 'address') leaveAddress(); talkStop(); pauseLbls(); $('pauseM').classList.remove('hide'); }
+function pauseOpen(){ if (!inRound()) return; PAUSED = true; $('pLb').classList.toggle('hide', !ROUND.career); if (mode === 'address') leaveAddress(); talkStop(); pauseLbls(); $('pauseM').classList.remove('hide'); }
 function pauseClose(){ PAUSED = false; last = performance.now(); $('pauseM').classList.add('hide'); if (mode === 'aim') showCard(); }
 $('pause').onclick = pauseOpen; $('pResume').onclick = pauseClose;
-$('pCard').onclick = () => cardOpen(); $('scClose').onclick = () => $('scoreM').classList.add('hide');
+$('pCard').onclick = () => cardOpen(); $('pLb').onclick = () => lbOpen(); $('lbClose').onclick = () => $('lbM').classList.add('hide'); $('scClose').onclick = () => $('scoreM').classList.add('hide');
 $('bStats').onclick = () => { $('stBody').innerHTML = stLifeHTML(); $('statsM').classList.remove('hide'); }; $('stClose').onclick = () => $('statsM').classList.add('hide');
 $('pSwing').onclick = () => { const o = ['swipe', 'meter', 'hold']; swingMode = o[(o.indexOf(swingMode) + 1) % 3]; store.set('swing', swingMode); pauseLbls(); };
 $('pDiff').onclick = () => { const o = ['easy', 'normal', 'pro']; diff = o[(o.indexOf(diff) + 1) % 3]; store.set('diff', diff); PRV.key = ''; pauseLbls(); };
@@ -1989,4 +2006,4 @@ applyGfx(); resize();
 showMenu();
 requestAnimationFrame(frame);
 window.__course = (key, hi) => { nHoles = 18; ROUND = useCourse({daily:false, seed:5, pars:roundPars(rngF(5), 18), scores:[], hole:0, windBase:6, windDir:1, good:0}, key); $('menu').classList.add('hide'); startHole(hi); };
-window.__g = {ballPos: () => ballM.position.toArray(), camPos: () => cam.position.toArray(), get camMode(){ return camMode; }, replayStart, get REPLAY(){ return REPLAY; }, cardOpen, endRound, get ROUND(){ return ROUND; }, reactPose, readPose, crowdReact, puttSolve, puttReadBest, puttSpeed, rollTo, puttDir, PSV, PACES, simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
+window.__g = {lbShow, lbOpen, ballPos: () => ballM.position.toArray(), camPos: () => cam.position.toArray(), get camMode(){ return camMode; }, replayStart, get REPLAY(){ return REPLAY; }, cardOpen, endRound, get ROUND(){ return ROUND; }, reactPose, readPose, crowdReact, puttSolve, puttReadBest, puttSpeed, rollTo, puttDir, PSV, PACES, simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
