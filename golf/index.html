@@ -71,6 +71,10 @@ body.simple #swings,body.simple #shapes{display:none}
 .sc td,.sc th{padding:5px 2px;text-align:center;border-bottom:1px solid #ffffff1c}
 .sc th{font-size:11px;opacity:.7}
 .sc .b{color:#ff8a6a}.sc .g{color:#8dff6a}.sc .e{color:var(--acc2)}
+.sc span{display:inline-block;min-width:20px;line-height:18px;padding:1px}.sc .c1{border:2px solid currentColor;border-radius:50%}.sc .c2{border:4px double currentColor;border-radius:50%}.sc .q1{border:2px solid currentColor}.sc .q2{border:4px double currentColor}
+.sc tr.mini td,.sc tr.mini th{font-size:11px;opacity:.65;padding-top:2px}
+.stg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 12px}.stg div{background:#ffffff12;border-radius:10px;padding:7px 4px 5px;text-align:center}.stg b{display:block;font:700 24px/1 Teko,sans-serif;color:var(--acc2)}.stg small{font-size:10.5px;opacity:.75}
+#scoreM,#statsM{position:fixed;inset:0;z-index:40;background:#0d2114;overflow:auto;padding:calc(env(safe-area-inset-top) + 18px) 14px 24px}#scoreM .in,#statsM .in{max-width:520px;margin:0 auto}#scoreM h2,#statsM h2{font:700 40px/1 Teko,sans-serif;margin:0 0 2px;color:#fff}.scw{overflow-x:auto}
 #callout small{max-width:90vw;white-space:normal}
 #cv{pointer-events:none}
 .ch{font:700 54px/.9 Teko,sans-serif;margin:0;text-align:center}
@@ -153,12 +157,14 @@ body.simple #swings,body.simple #shapes{display:none}
 </div>
 
 <div id="lm" class="hide"></div>
-<div id="pauseM" class="hide"><h2>Paused</h2><button id="pResume">Resume</button><button id="pSwing"></button><button id="pDiff"></button><button id="pRole"></button><button id="pTalk"></button><button id="pGfx"></button><button id="pRestart">Restart this hole</button><button id="pQuit">Save &amp; quit to menu</button></div>
+<div id="pauseM" class="hide"><h2>Paused</h2><button id="pResume">Resume</button><button id="pSwing"></button><button id="pDiff"></button><button id="pRole"></button><button id="pTalk"></button><button id="pGfx"></button><button id="pCard">Scorecard</button><button id="pRestart">Restart this hole</button><button id="pQuit">Save &amp; quit to menu</button></div>
 <div id="pad" class="hide"><div id="trk"><i id="mkFull" data-t="Full"></i><i id="mkTgt"></i><i id="mkZone" class="hide"></i><b id="knob"></b></div>
   <p id="padTxt">Pull down, then push up through the ball.</p>
   <div class="pb"><button id="padBack">Back to the bag</button><button id="padAuto">Press &amp; hold: auto swing</button></div></div>
 <div id="fb" class="hide"></div>
 
+<div id="scoreM" class="hide"><div class="in"><h2 id="scT">Scorecard</h2><p class="sub" id="scS"></p><div class="scw"><table class="sc" id="scCard"></table></div><div id="scStats"></div><button class="big" id="scClose">Back</button></div></div>
+<div id="statsM" class="hide"><div class="in"><h2>Your stats</h2><div id="stBody"></div><button class="big" id="stClose">Back</button></div></div>
 <section id="book" class="hide">
   <div class="bh"><h2 id="bkT">Hole 1</h2><button id="bkClose">Done</button></div>
   <canvas id="bk"></canvas>
@@ -184,6 +190,7 @@ body.simple #swings,body.simple #shapes{display:none}
     <button class="ghost" id="bQuick">Play the course picked above</button>
     <div class="row2"><button class="ghost" id="bGfx">Graphics: Auto</button><button class="ghost" id="bFs2">Full screen</button></div>
     <button class="ghost" id="bTalk">Commentary: Voice</button>
+    <button class="ghost" id="bStats">Your stats</button>
     <div class="row2"><a class="ghost" href="../">Football</a></div>
     <ul class="how">
       <li><b>1</b><span>Check distance, wind, elevation and lie. The golfer hits the club you give him; what the wind and the slope do is on you.</span></li>
@@ -229,6 +236,7 @@ body.simple #swings,body.simple #shapes{display:none}
   <div class="in">
     <div class="res"><h2 id="oT" style="font:700 54px/.9 Teko,sans-serif;margin:0">Round complete</h2><p class="sub" id="oS"></p>
     <table class="sc" id="oCard"></table>
+    <div id="oStats"></div>
     <p id="oNote"></p>
     <div class="btns"><button class="big" id="oShare">Copy result</button><button class="ghost" id="oMenu">Menu</button></div></div>
   </div>
@@ -236,8 +244,8 @@ body.simple #swings,body.simple #shapes{display:none}
 
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => { const send = () => reg.active && reg.active.postMessage({cache:[location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) || /fonts\.(googleapis|gstatic)\.com/.test(u))]}); send(); setTimeout(send, 15000); }).catch(() => {}));</script>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = 'c06efd440c'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = '5cf7cc4537'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=c06efd440c"></script>
+<script type="module" src="./golf.js?v=5cf7cc4537"></script>
 </body>
 </html>
