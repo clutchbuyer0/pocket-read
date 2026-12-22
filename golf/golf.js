@@ -707,6 +707,32 @@ function setQuality(q){ QL = clamp(q, 0, 2); const e = QL >= 2 ? 40 : 55; shc.le
 /* ======================= gallery: spectators, ropes, grandstand, TV tower ======================= */
 /* one merged low-poly spectator, origin at the feet, facing +z. aPart picks the colour (0 skin, 1 shirt, 2 pants, 3 hat, 4 shoes), aArm marks the arms (+1 left, -1 right) */
 const FAN_GEO = (() => {
+  /* a spectator, feet at y=0, facing +z. part: 0 skin, 1 shirt, 2 pants, 3 hat, 4 shoes, 5 hair. arm: -1/1 for the arm pieces (they pivot at the shoulder in the shader) */
+  const gs = [], V2 = (a, b) => new THREE.Vector2(a, b);
+  const put = (g, part, arm, x, y, z) => { g.translate(x, y, z); const n = g.attributes.position.count; g.setAttribute('aPart', new THREE.Float32BufferAttribute(new Array(n).fill(part), 1)); g.setAttribute('aArm', new THREE.Float32BufferAttribute(new Array(n).fill(arm), 1)); gs.push(g.index ? g.toNonIndexed() : g); };
+  const lathe = (pts, seg) => { const g = new THREE.LatheGeometry(pts.map(p => V2(p[0], p[1])), seg); g.computeVertexNormals(); return g; };
+  for (const s of [1, -1]){
+    { const sh = new THREE.SphereGeometry(.058, 6, 4); sh.scale(.95, .55, 2.15); put(sh, 4, 0, .1*s, .034, .05); }
+    /* leg: ankle, calf, knee, thigh, hip; knee near y=.48 so the seated pose can fold it */
+    put(lathe([[.001, .06], [.043, .07], [.05, .16], [.062, .3], [.052, .46], [.057, .5], [.08, .68], [.092, .84], [.09, .86]], 7), 2, 0, .1*s, 0, 0);
+    { const q = new THREE.SphereGeometry(.064, 6, 4); q.scale(1.05, .8, .95); put(q, 1, s, .195*s, 1.425, 0); }                                           /* shoulder */
+    put(lathe([[.058, 1.17], [.06, 1.3], [.064, 1.42]], 6), 1, s, .235*s, 0, 0);                                 /* sleeve */
+    put(lathe([[.044, 1.11], [.048, 1.18]], 6), 0, s, .235*s, 0, 0);                                              /* upper arm below the sleeve */
+    put(lathe([[.03, .885], [.034, .93], [.044, 1.07], [.046, 1.13]], 6), 0, s, .235*s, 0, 0);                    /* forearm */
+    { const h = new THREE.SphereGeometry(.044, 5, 4); h.scale(.75, 1.25, .55); put(h, 0, s, .235*s, .84, .005); } /* hand */
+  }
+  { const p = new THREE.SphereGeometry(.19, 8, 4); p.scale(1, .62, .74); put(p, 2, 0, 0, .9, 0); }                  /* seat of the pants */
+  { const t = lathe([[.16, .9], [.165, .98], [.172, 1.08], [.188, 1.22], [.19, 1.33], [.17, 1.43], [.11, 1.49], [.055, 1.53]], 10); t.scale(1, 1, .66); put(t, 1, 0, 0, 0, 0); }
+  put(lathe([[.048, 1.5], [.05, 1.62]], 6), 0, 0, 0, 0, .005);                                        /* neck */
+  { const h = new THREE.SphereGeometry(.1, 9, 6); h.scale(.9, 1.1, 1); put(h, 0, 0, 0, 1.7, .012); }               /* head */
+  { const n = new THREE.ConeGeometry(.018, .045, 5); n.rotateX(Math.PI/2); put(n, 0, 0, 0, 1.685, .112); }          /* nose */
+  { const h = new THREE.SphereGeometry(.108, 8, 3, 0, Math.PI*2, 0, Math.PI*.56); h.rotateX(-.5); h.scale(.95, 1.04, 1.04); put(h, 5, 0, 0, 1.712, -.006); }
+  put(lathe([[.112, 1.77], [.106, 1.81], [.07, 1.835], [.001, 1.84]], 8), 3, 0, 0, 0, 0);                           /* cap */
+  { const b = new THREE.CylinderGeometry(.1, .1, .012, 6, 1, false, -Math.PI/2, Math.PI); b.scale(1, 1, .9); put(b, 3, 0, 0, 1.775, .07); } /* brim */
+  const g = THREE.BufferGeometryUtils.mergeGeometries(gs.map(x => { for (const k of Object.keys(x.attributes)) if (!['position', 'normal', 'aPart', 'aArm'].includes(k)) x.deleteAttribute(k); return x; }));
+  g.computeBoundingSphere(); return g;
+})();
+const FAN_LO = (() => {
   const gs = [];
   const put = (g, part, arm, x, y, z) => { g.translate(x, y, z); const n = g.attributes.position.count; g.setAttribute('aPart', new THREE.Float32BufferAttribute(new Array(n).fill(part), 1)); g.setAttribute('aArm', new THREE.Float32BufferAttribute(new Array(n).fill(arm), 1)); gs.push(g.index ? g.toNonIndexed() : g); };
   for (const s of [1, -1]){
@@ -728,30 +754,59 @@ const FAN_GEO = (() => {
   g.computeBoundingSphere(); return g;
 })();
 const CROWD = {clap:0, cheer:0, tClap:0, tCheer:0};
-const crowdU = {uTime:TU.uTime, uClap:{value:0}, uCheer:{value:0}};
-const fanMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.85, metalness:0});
+const crowdU = {uTime:TU.uTime, uClap:{value:0}, uCheer:{value:0}, uLook:{value:new THREE.Vector3()}};
+const fanMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.82, metalness:0});
 fanMat.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, crowdU);
   sh.vertexShader = `attribute float aPart; attribute float aArm; attribute vec3 iShirt; attribute vec3 iPants; attribute vec3 iSkin; attribute vec3 iHat; attribute vec4 iInfo;
-uniform float uTime; uniform float uClap; uniform float uCheer; varying vec3 vPC;
+uniform float uTime; uniform float uClap; uniform float uCheer; uniform vec3 uLook; varying vec3 vPC; varying vec3 vOP; varying float vFl;
+vec3 rotX(vec3 d, float a){ float c = cos(a), s = sin(a); return vec3(d.x, d.y*c + d.z*s, -d.y*s + d.z*c); }
 ` + sh.vertexShader.replace('#include <begin_vertex>', `
-  vec3 transformed = position; float ph = iInfo.x;
-  float clap = clamp(uClap*1.7 - iInfo.z*.7, 0., 1.), cheer = clamp(uCheer*1.7 - iInfo.z*.7, 0., 1.);
+  vec3 transformed = position; float ph = iInfo.x; vOP = position;
+  float clap = clamp(uClap*1.7 - iInfo.z*.7, 0., 1.), cheer = clamp(uCheer*1.7 - iInfo.z*.7, 0., 1.), act = max(clap, cheer);
+  float hb = fract(ph*3.31), build = .9 + hb*.32, belly = step(.72, hb)*(hb - .72)*1.6, pose = floor(fract(ph*13.7)*4.);
+  vFl = fract(ph*7.13);
+  /* build: wider through the body, a little belly on some */
+  if (aArm == 0. && position.y > .6 && position.y < 1.5){ transformed.x *= build; transformed.z *= mix(1., build, .7);
+    if (aPart == 1. && position.z > 0.) transformed.z += belly*.07*exp(-pow((position.y - 1.08)/.13, 2.)); }
+  if (aArm != 0.) transformed.x += aArm*(build - 1.)*.19;
   if (iInfo.y > .5 && aArm == 0. && position.y < .86){ /* seated: thighs forward, shins hang */
     if (position.y > .47){ transformed.y = .86 + position.z; transformed.z = .86 - position.y; }
     else { transformed.y = position.y + .39; transformed.z = position.z + .39; } }
-  if (aArm != 0.){ vec3 sp = vec3(.25*aArm, 1.42, 0.); vec3 d = position - sp; float t = clamp(length(d)/.66, 0., 1.);
-    float a = clap*1.3 + cheer*1.55 + .06*sin(uTime*.9 + ph*5.); float ca = cos(a), sa = sin(a);
-    d = vec3(d.x, d.y*ca + d.z*sa, -d.y*sa + d.z*ca);
+  if (aArm != 0.){
+    /* resting arms: 0 by the side, 1 folded across the chest, 2 behind the back, 3 hands in pockets; seated fans rest them on their knees */
+    float sf = pose == 1. ? .22 : pose == 2. ? -.28 : .04, eb = pose == 1. ? 1.75 : pose == 2. ? -.95 : pose == 3. ? .3 : .18, inw = pose == 1. ? .17 : pose == 2. ? .1 : pose == 3. ? .03 : 0.;
+    if (iInfo.y > .5){ sf = .42; eb = 1.05; inw = .02; }
+    sf = mix(sf, 0., act); eb = mix(eb, mix(.55, .15, cheer), act); inw *= 1. - act;
+    vec3 sp = vec3(transformed.x - position.x + .235*aArm, 1.42, 0.), E = vec3(sp.x, 1.13, 0.);
+    vec3 p = transformed;
+    if (position.y < 1.13){ vec3 d = rotX(p - E, eb); float u = clamp((1.13 - position.y)/.29, 0., 1.); d.x -= aArm*inw*u; p = E + d; }
+    vec3 d = p - sp; float t = clamp(length(d)/.66, 0., 1.);
+    float a = clap*1.3 + cheer*1.55 + sf + .05*sin(uTime*.9 + ph*5.);
+    d = rotX(d, a);
     float cin = clap*(1. - cheer)*(.78 + .22*sin(uTime*21. + ph*9.));
     d.x -= aArm*.23*t*cin; d.x += aArm*.12*t*cheer; transformed = sp + d; }
+  /* everyone watches the ball: turn the head toward it (and the chest a little) */
+  { vec3 ip = (instanceMatrix*vec4(0., 0., 0., 1.)).xyz; float sc = dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
+    vec3 rl = transpose(mat3(instanceMatrix))*(uLook - ip)/sc; float yaw = clamp(atan(rl.x, rl.z), -1.15, 1.15) + .12*sin(uTime*.31 + ph*4.);
+    float w = smoothstep(1.48, 1.56, position.y) + smoothstep(1.02, 1.4, position.y)*.22*(aArm == 0. ? 1. : 0.);
+    if (aArm == 0. && w > 0.){ float c = cos(yaw*w), s = sin(yaw*w); transformed.xz = vec2(transformed.x*c + transformed.z*s, -transformed.x*s + transformed.z*c); } }
   if (aPart > 2.5 && aPart < 3.5 && iInfo.w < .5) transformed = vec3(0., 1.7, 0.);
   transformed.x += sin(uTime*.8 + ph*6.)*.018*(position.y/1.7)*(1. - iInfo.y);
   transformed.y += cheer*max(0., sin(uTime*8.5 + ph*3.))*.07*(1. - iInfo.y*.6);
-  float hs = fract(ph*5.3); vec3 hair = hs < .45 ? vec3(.05, .035, .025) : hs < .7 ? vec3(.2, .11, .05) : hs < .85 ? vec3(.55, .42, .24) : vec3(.55, .55, .55);
   { vec4 iw = modelMatrix*instanceMatrix*vec4(0., 0., 0., 1.); if (distance(iw.xz, cameraPosition.xz) < 7.5) transformed = vec3(0.); }
-  vPC = aPart < .5 ? iSkin : aPart < 1.5 ? iShirt : aPart < 2.5 ? iPants : aPart < 3.5 ? iHat : aPart < 4.5 ? mix(vec3(.9), vec3(.12), step(.6, fract(ph*3.7))) : hair;`);
-  sh.fragmentShader = 'varying vec3 vPC;\n' + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse*vPC, opacity );');
+  float hs = fract(ph*5.3); vec3 hair = hs < .45 ? vec3(.05, .035, .025) : hs < .7 ? vec3(.2, .11, .05) : hs < .85 ? vec3(.55, .42, .24) : vec3(.55, .55, .55);
+  vec3 shoe = fract(ph*3.7) < .6 ? vec3(.9) : fract(ph*3.7) < .85 ? vec3(.12) : vec3(.55, .42, .3);
+  vPC = aPart < .5 ? iSkin : aPart < 1.5 ? iShirt : aPart < 2.5 ? iPants : aPart < 3.5 ? iHat : aPart < 4.5 ? shoe : hair;
+  /* shorts on some: bare legs below the knee; long sleeves on others */
+  if (aPart > 1.5 && aPart < 2.5 && position.y < .47 && vFl > .55) vPC = iSkin;
+  if (aPart < .5 && aArm != 0. && position.y > .95 && vFl < .18) vPC = iShirt;
+  if (aPart > 1.5 && aPart < 2.5 && abs(position.y - .87) < .02) vPC = vFl > .4 ? vec3(.08) : vec3(.35, .22, .12); /* belt */`);
+  sh.fragmentShader = 'varying vec3 vPC; varying vec3 vOP; varying float vFl;\n' + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec3 pc = vPC;
+    if (vFl > .78 && vFl < .9 && vOP.y > .95 && vOP.y < 1.5 && abs(vOP.x) < .2) pc = mix(pc, vec3(.95), step(.5, fract(vOP.y*16.)));   /* striped shirt */
+    if (vFl > .3 && vFl < .55 && vOP.y > 1.675 && vOP.y < 1.715 && vOP.z > .05 && abs(vOP.x) < .09) pc = vec3(.03);                    /* sunglasses */
+    if (vOP.y > 1.43 && vOP.y < 1.5 && vOP.z > .07 && abs(vOP.x) < .06 && vFl < .6) pc *= .82;                                             /* collar shadow */
+    vec4 diffuseColor = vec4( diffuse*pc, opacity );`);
 };
 const SHIRTS = ['#f4f4f2', '#f4f4f2', '#1f3a68', '#8fb8de', '#c8343a', '#2f6b3b', '#e6c94b', '#e88aa0', '#5b5f66', '#111418', '#f08a3c', '#7d5ba6', '#9fd3c7', '#d9d2c0'];
 const PANTS = ['#d2c3a0', '#1d2638', '#6c7078', '#e9e6dc', '#24262b', '#3c5a80', '#8a7a5c'];
@@ -766,7 +821,7 @@ const glassMat = new THREE.MeshPhysicalMaterial({color:'#1a2430', roughness:.08,
 function bannerTex(txt, w = 1024, h = 128){ const [c, g] = mkC(w, h); g.fillStyle = '#1e4a2c'; g.fillRect(0, 0, w, h); g.fillStyle = '#e9cf3a'; g.fillRect(0, h - 10, w, 10); g.fillRect(0, 0, w, 6);
   g.fillStyle = '#fff'; g.font = `700 ${Math.round(h*.46)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w/2, h*.52);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
-let galleryObjs = [];
+let galleryObjs = [], fanClumps = [];
 /* plan where the gallery goes: done on the hole data before trees are built, so trees are cleared from under the stands */
 function planGallery(H, q){
   const r = rngF(H.seed + 4242), dens = [.4, .65, 1][q], fans = [], ropes = [], boxes = [];
@@ -809,16 +864,22 @@ function planGallery(H, q){
   H.gallery = {fans, ropes, stand, tower:tw, r};
 }
 function buildGallery(H){
-  for (const o of galleryObjs){ holeObjs.remove(o); o.traverse(m => { if (m.isMesh || m.isInstancedMesh){ if (m.geometry !== FAN_GEO) m.geometry.dispose(); } }); } galleryObjs = [];
+  for (const o of galleryObjs){ holeObjs.remove(o); o.traverse(m => { if (m.isMesh || m.isInstancedMesh){ m.geometry.dispose(); } }); } galleryObjs = [];
   const Gl = H.gallery, r = Gl.r, add = o => { holeObjs.add(o); galleryObjs.push(o); };
   /* spectators */
-  const F = Gl.fans, n = F.length, geo = FAN_GEO.clone(), cols = {iShirt:[], iPants:[], iSkin:[], iHat:[], iInfo:[]}, c = new THREE.Color();
-  const pick = a => a[Math.floor(r()*a.length)], push3 = (k, hex) => { c.set(hex); cols[k].push(c.r, c.g, c.b); };
-  const im = new THREE.InstancedMesh(geo, fanMat, n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  F.forEach((f, i) => { m.compose(V3(f.x, f.y, f.z), q.setFromEuler(e.set(0, f.yaw, 0)), V3(f.s, f.s*(.94 + r()*.12), f.s)); im.setMatrixAt(i, m);
-    push3('iShirt', pick(SHIRTS)); push3('iPants', pick(PANTS)); push3('iSkin', pick(SKINS)); push3('iHat', pick(HATS)); cols.iInfo.push(r()*6.28, f.seated, r(), r() < .55 ? 1 : 0); });
-  for (const k in cols) geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(cols[k]), k === 'iInfo' ? 4 : 3));
-  im.castShadow = false; im.receiveShadow = QL >= 2; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); add(im);
+  /* spectators, in clumps of about 40 m: the clump the camera is near gets the detailed figure, the rest a light one */
+  const F = Gl.fans, c = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const pick = a => a[Math.floor(r()*a.length)];
+  const cells = new Map(); for (const f of F){ const k = Math.floor(f.x/40) + ',' + Math.floor(f.z/40); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(f); }
+  fanClumps = [];
+  for (const L of cells.values()){ const n = L.length, cols = {iShirt:[], iPants:[], iSkin:[], iHat:[], iInfo:[]}, push3 = (k, hex) => { c.set(hex); cols[k].push(c.r, c.g, c.b); };
+    const gH = FAN_GEO.clone(), gL = FAN_LO.clone(), hi = new THREE.InstancedMesh(gH, fanMat, n), lo = new THREE.InstancedMesh(gL, fanMat, n); let cx = 0, cz = 0;
+    L.forEach((f, i) => { m.compose(V3(f.x, f.y, f.z), q.setFromEuler(e.set(0, f.yaw, 0)), V3(f.s, f.s*(.94 + r()*.12), f.s)); hi.setMatrixAt(i, m); lo.setMatrixAt(i, m); cx += f.x/n; cz += f.z/n;
+      push3('iShirt', pick(SHIRTS)); push3('iPants', pick(PANTS)); push3('iSkin', pick(SKINS)); push3('iHat', pick(HATS)); cols.iInfo.push(r()*6.28, f.seated, r(), r() < .55 ? 1 : 0); });
+    for (const k in cols){ const at = new THREE.InstancedBufferAttribute(new Float32Array(cols[k]), k === 'iInfo' ? 4 : 3); gH.setAttribute(k, at); gL.setAttribute(k, at); }
+    let rad = 0; for (const f of L) rad = Math.max(rad, Math.hypot(f.x - cx, f.z - cz));
+    for (const o of [hi, lo]){ o.castShadow = false; o.receiveShadow = QL >= 2; o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); add(o); }
+    hi.visible = false; fanClumps.push({hi, lo, x:cx, z:cz, rad}); }
   /* ropes and stakes */
   const R2 = Gl.ropes, stk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.02, .02, .95, 5).translate(0, .475, 0), stakeMat, R2.length*2), rp = new THREE.InstancedMesh(new THREE.CylinderGeometry(.011, .011, 1, 4).translate(0, .5, 0).rotateX(Math.PI/2), ropeMat, R2.length);
   R2.forEach((s, i) => { const ya = H.height(s[0], s[1]), yb = H.height(s[2], s[3]), a = V3(s[0], ya, s[1]), b = V3(s[2], yb, s[3]);
@@ -858,7 +919,8 @@ function crowdReact(kind, k = 1){ if (kind === 'clap'){ CROWD.tClap = Math.max(C
   else if (kind === 'groan') SND.groan(k); }
 function crowdTick(dt){ CROWD.tClap = Math.max(0, CROWD.tClap - dt); CROWD.tCheer = Math.max(0, CROWD.tCheer - dt);
   const tc = CROWD.tClap > 0 ? Math.min(1, CROWD.tClap)*(CROWD.clapK || 1) : 0, th = CROWD.tCheer > 0 ? Math.min(1, CROWD.tCheer) : 0;
-  CROWD.clap += (tc - CROWD.clap)*Math.min(1, dt*6); CROWD.cheer += (th - CROWD.cheer)*Math.min(1, dt*6); crowdU.uClap.value = CROWD.clap; crowdU.uCheer.value = CROWD.cheer; }
+  CROWD.clap += (tc - CROWD.clap)*Math.min(1, dt*6); CROWD.cheer += (th - CROWD.cheer)*Math.min(1, dt*6); crowdU.uClap.value = CROWD.clap; crowdU.uCheer.value = CROWD.cheer; crowdU.uLook.value.copy(ballM.position);
+  for (const k of fanClumps){ const near = Math.hypot(cam.position.x - k.x, cam.position.z - k.z) - k.rad < 45; k.hi.visible = near; k.lo.visible = !near; } }
 
 /* ======================= golfer animation ======================= */
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -1817,4 +1879,4 @@ applyGfx(); resize();
 showMenu();
 requestAnimationFrame(frame);
 window.__course = (key, hi) => { nHoles = 18; ROUND = useCourse({daily:false, seed:5, pars:roundPars(rngF(5), 18), scores:[], hole:0, windBase:6, windDir:1, good:0}, key); $('menu').classList.add('hide'); startHole(hi); };
-window.__g = {puttSolve, puttReadBest, puttSpeed, rollTo, puttDir, PSV, PACES, simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
+window.__g = {crowdReact, puttSolve, puttReadBest, puttSpeed, rollTo, puttDir, PSV, PACES, simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
