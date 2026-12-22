@@ -864,7 +864,7 @@ function topPose(p, putt){ if (putt) return {arm:-.42*p, hinge:0, hips:0, torso:
   const q = Math.min(p, 1.2); return {arm:-2.1*q, hinge:-1.55*Math.min(1, Math.pow(q*1.15, .7)), hips:-.78*Math.min(q, 1.05), torso:-.88*q, sway:-.035*q, fin:0}; }
 function impPose(putt){ return putt ? {arm:.02, hinge:0, hips:0, torso:.02, sway:0, fin:0} : {arm:.06, hinge:0, hips:.58, torso:-.12, sway:.09, fin:0}; }
 function finPose(p, putt, kind){ if (putt) return {arm:.45*Math.max(.3, p), hinge:0, hips:0, torso:.06, sway:0, fin:0};
-  const q = kind === 'knock' ? .55 : kind === 'chip' ? .3 : Math.min(1, .45 + p*.6); return {arm:.6 + 1.75*q, hinge:1.35*q, hips:.55 + .85*q, torso:-.12 + .9*q, sway:.09 + .06*q, fin:q}; }
+  const q = kind === 'knock' ? .55 : kind === 'chip' ? .3 : Math.min(1, .45 + p*.6); return {arm:.6 + 2.25*q, hinge:1.2*q, hips:.55 + .85*q, torso:-.12 + .9*q, sway:.09 + .06*q, fin:q}; }
 const mixP = (a, b, w) => { const o = {}; for (const k in a) o[k] = lerp(a[k], b[k], typeof w === 'number' ? w : w[k] ?? w.all); return o; };
 function swingAt(ph, x, p, putt, kind){
   const top = topPose(p, putt);
@@ -882,14 +882,14 @@ function golferPose(st){
   golfer.pose({x:GS.root[0], y:GS.root[1], z:GS.root[2], yaw, sway:st.sway,
     hips:[.08 - f*.1, st.hips, -f*.05], spine:[sp - f*.42, st.torso*.45, -f*.12], chest:[ch - f*.12, st.torso*.55, -f*.05],
     head:[(putt ? .55 : .42)*(1 - look) - .05*look, -sh*.9*(1 - look) + look*.85, 0],
-    legs:[{th:-.2 - f*.25 + st.hips*.05, kb:.32 + f*.55, ab:.09 - f*.06, out:st.hips*.9, ank:.05 - f*.75}, {th:-.2 + f*.18, kb:.32 - Math.max(0, st.sway)*2 - f*.12, ab:.09, out:-st.hips*.9, ank:.05 + f*.1}],
+    legs:[{th:-.2 - f*.3 + st.hips*.05, kb:.32 + f*.5, ab:.09 - f*.02, out:st.hips*.9*(1 - .8*f), ank:.05 - f*.75}, {th:-.2 + f*.18, kb:.32 - Math.max(0, st.sway)*2 - f*.12, ab:.09, out:-st.hips*.9*(1 - .3*f), ank:.05 + f*.1}],
     arms:null});
   /* arms swing in a tilted plane through the ball and the shoulders, set up in the body's address frame and carried round by the torso turn */
   const chest = golfer.B.chest, isA = !st.arm && !st.torso && !st.hips && !st.hinge && !st.sway && !st.fin;
   if (!GS.qRel || isA){ GS.qRel = golfer.root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(chest.getWorldQuaternion(new THREE.Quaternion())); GS.qInv = GS.qRel.clone().invert(); }
   const qi = GS.qInv, club = GS.club, pl = putt ? 1.42 : club.wood ? 1.25 : 1.32;
   const D = V3(0, -Math.sin(pl), Math.cos(pl)).applyQuaternion(qi).normalize(), X0 = V3(1, 0, 0).applyQuaternion(qi), X = X0.addScaledVector(D, -X0.dot(D)).normalize();
-  const rad = putt ? .46 : .5, theta = st.arm, hinge = st.hinge;
+  const rad = putt ? .46 : .5 - .13*st.fin, theta = st.arm, hinge = st.hinge;
   const c0 = V3(0, putt ? .1 : .12, putt ? .1 : .08);
   const dir = D.clone().multiplyScalar(Math.cos(theta)).add(X.clone().multiplyScalar(Math.sin(theta)));
   const grip = c0.clone().addScaledVector(dir, rad);
