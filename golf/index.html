@@ -70,7 +70,14 @@ body.simple #swings,body.simple #shapes{display:none}
 .sc{width:100%;border-collapse:collapse;font-weight:700;font-size:14px;margin:6px 0 14px}
 .sc td,.sc th{padding:5px 2px;text-align:center;border-bottom:1px solid #ffffff1c}
 .sc th{font-size:11px;opacity:.7}
-#replayTag{position:fixed;left:14px;top:calc(env(safe-area-inset-top) + 64px);z-index:9;background:#c8102e;color:#fff;font:700 20px/1 Teko,sans-serif;letter-spacing:.08em;padding:5px 10px 3px;border-radius:6px;box-shadow:0 4px 14px #0007;animation:rpb 1.2s infinite}@keyframes rpb{50%{opacity:.75}}
+#replayTag{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:9;background:#c8102e;color:#fff;font:700 20px/1 Teko,sans-serif;letter-spacing:.08em;padding:5px 10px 3px;border-radius:6px;box-shadow:0 4px 14px #0007;animation:rpb 1.2s infinite}@keyframes rpb{50%{opacity:.75}}
+#lb{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 60px);z-index:9;width:min(250px,64vw);background:#0b1a10e8;border:1px solid #ffffff22;border-left:3px solid var(--acc);border-radius:8px;padding:6px 8px 4px;font-size:12.5px;box-shadow:0 6px 18px #0008;animation:lbIn .35s ease-out}
+@keyframes lbIn{from{transform:translateX(-30px);opacity:0}}
+#lb table,#lbFull table{width:100%;border-collapse:collapse}#lb td,#lbFull td{padding:2px 3px;white-space:nowrap}#lb td:nth-child(2),#lbFull td:nth-child(2){overflow:hidden;text-overflow:ellipsis;max-width:120px;width:100%}
+#lb td:nth-child(3),#lbFull td:nth-child(3){text-align:right;font-weight:700}#lb td:nth-child(4),#lbFull td:nth-child(4){text-align:right;opacity:.65;font-size:11px;min-width:18px}
+#lb .me,#lbFull .me{background:#e8c54733;color:#ffe27a;font-weight:700}#lb .gap td,#lbFull .gap td{text-align:center;opacity:.5;padding:0}#lb .g,#lbFull .g{color:#8dff6a}#lb .b,#lbFull .b{color:#ff8a6a}
+.lbh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px}.lbh b{font:700 17px/1 Teko,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbh small{font-size:9.5px;letter-spacing:.12em;opacity:.7}
+#lbM{position:fixed;inset:0;z-index:40;background:#0d2114;overflow:auto;padding:calc(env(safe-area-inset-top) + 18px) 14px 24px}#lbM .in{max-width:520px;margin:0 auto}#lbFull{font-size:15px}#lbFull td{padding:6px 4px;border-bottom:1px solid #ffffff14}#lbFull .lbh b{font-size:30px}
 .sc .b{color:#ff8a6a}.sc .g{color:#8dff6a}.sc .e{color:var(--acc2)}
 .sc span{display:inline-block;min-width:20px;line-height:18px;padding:1px}.sc .c1{border:2px solid currentColor;border-radius:50%}.sc .c2{border:4px double currentColor;border-radius:50%}.sc .q1{border:2px solid currentColor}.sc .q2{border:4px double currentColor}
 .sc tr.mini td,.sc tr.mini th{font-size:11px;opacity:.65;padding-top:2px}
@@ -135,6 +142,8 @@ body.simple #swings,body.simple #shapes{display:none}
 <div id="holecard" class="hide"></div>
 <button id="skip" class="hide">Skip</button>
 <div id="replayTag" class="hide">▶ REPLAY</div>
+<div id="lb" class="hide"></div>
+<div id="lbM" class="hide"><div class="in"><div id="lbFull"></div><button class="big" id="lbClose">Back</button></div></div>
 
 <div id="card" class="card2 hide">
   <div class="info">
@@ -159,7 +168,7 @@ body.simple #swings,body.simple #shapes{display:none}
 </div>
 
 <div id="lm" class="hide"></div>
-<div id="pauseM" class="hide"><h2>Paused</h2><button id="pResume">Resume</button><button id="pSwing"></button><button id="pDiff"></button><button id="pRole"></button><button id="pTalk"></button><button id="pGfx"></button><button id="pCard">Scorecard</button><button id="pRestart">Restart this hole</button><button id="pQuit">Save &amp; quit to menu</button></div>
+<div id="pauseM" class="hide"><h2>Paused</h2><button id="pResume">Resume</button><button id="pSwing"></button><button id="pDiff"></button><button id="pRole"></button><button id="pTalk"></button><button id="pGfx"></button><button id="pCard">Scorecard</button><button id="pLb" class="hide">Leaderboard</button><button id="pRestart">Restart this hole</button><button id="pQuit">Save &amp; quit to menu</button></div>
 <div id="pad" class="hide"><div id="trk"><i id="mkFull" data-t="Full"></i><i id="mkTgt"></i><i id="mkZone" class="hide"></i><b id="knob"></b></div>
   <p id="padTxt">Pull down, then push up through the ball.</p>
   <div class="pb"><button id="padBack">Back to the bag</button><button id="padAuto">Press &amp; hold: auto swing</button></div></div>
@@ -246,8 +255,8 @@ body.simple #swings,body.simple #shapes{display:none}
 
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => { const send = () => reg.active && reg.active.postMessage({cache:[location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) || /fonts\.(googleapis|gstatic)\.com/.test(u))]}); send(); setTimeout(send, 15000); }).catch(() => {}));</script>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = '1244616c2c'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = '4ef94c80f1'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=1244616c2c"></script>
+<script type="module" src="./golf.js?v=4ef94c80f1"></script>
 </body>
 </html>
