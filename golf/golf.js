@@ -55,7 +55,7 @@ const PACES = [{k:'die', n:'Die it', e:.25}, {k:'firm', n:'Firm', e:.6}, {k:'cha
 /* lies: 0 rough 1 fairway 2 green 3 sand 4 water 5 tee 6 fringe 7 deep rough */
 const LIE = ['Rough', 'Fairway', 'Green', 'Bunker', 'Water', 'Tee', 'Fringe', 'Deep rough'];
 const SURF = { /* restitution, tangential keep, rolling decel m/s², stop slope accel */
-  0:{e:.2, k:.72, kn:.024, dec:3.2, st:1.4, hop:.35}, 1:{e:.36, k:.93, kn:.014, dec:1.9, st:.5, hop:.35}, 2:{e:.24, k:.88, kn:.035, dec:.62, st:.22, back:1}, 3:{e:.02, k:.05, kn:0, dec:9, st:3},
+  0:{e:.2, k:.72, kn:.024, dec:3.2, st:1.4, hop:.35}, 1:{e:.36, k:.93, kn:.014, dec:1.9, st:.5, hop:.35}, 2:{e:.24, k:.88, kn:.035, dec:.5, st:.16, back:1}, 3:{e:.02, k:.05, kn:0, dec:9, st:3},
   4:{e:0, k:0, kn:0, dec:20, st:9}, 5:{e:.36, k:.93, kn:.014, dec:1.9, st:.5, hop:.35}, 6:{e:.26, k:.9, kn:.03, dec:.85, st:.3, back:1}, 7:{e:.1, k:.5, kn:.03, dec:5, st:2}};
 
 /* ======================= course generation ======================= */
@@ -298,7 +298,7 @@ function simulate(H, start, v, o){
           if (S.back && landRpm > 6500 && landAng > 40){ const h = Math.hypot(vx, vz), d = Math.min(1, (landRpm - 6500)/4000)*2.6; if (h > 1e-4){ const n2 = Math.max(-1.6, h - d)/h; vx *= n2; vz *= n2; } } }
       }
     } else {
-      const lie = H.lie(x, z), S = SURF[lie], g = H.grad(x, z), sp = Math.hypot(vx, vz), gx = -9.81*g[0], gz = -9.81*g[1];
+      const lie = H.lie(x, z), S = SURF[lie], g = H.grad(x, z), sp = Math.hypot(vx, vz), gx = -7.007*g[0], gz = -7.007*g[1];
       if (lie === 4){ const pond = H.water.find(w2 => H.ell(w2, x, z) < 1.5); ev.push({t, type:'splash'}); res = {type:'water', x, z, y:pond ? pond.lvl : y, landed:landed || [x, z]}; break; }
       if (!H.inBounds(x, z)){ res = {type:'ob', x, z, y}; break; }
       if (sp < .04 && Math.hypot(gx, gz) < S.st){ res = {type:'stop', x, z, y:H.height(x, z) + BR}; break; }
@@ -966,16 +966,16 @@ function caddieCam(){ const T = shotDir(), rx = -T[1], rz = T[0], B = S.ball; /*
   const lx = B[0] + T[0]*la, lz = B[2] + T[1]*la; camT.l.set(lx, H.height(lx, lz) + (putt ? -.35 : .5), lz);
   const d = camT.l.clone().sub(camT.p); const yaw = Math.atan2(d.x, d.z) + look.yaw, pit = Math.atan2(d.y, Math.hypot(d.x, d.z)) + look.pitch, L = d.length();
   camT.l.set(camT.p.x + Math.sin(yaw)*Math.cos(pit)*L, camT.p.y + Math.sin(pit)*L, camT.p.z + Math.cos(yaw)*Math.cos(pit)*L);
-  bag.position.set(B[0] - T[0]*(back - .8) - rx*(side + .85), H.height(B[0] - T[0]*(back - .8) - rx*(side + .85), B[2] - T[1]*(back - .8) - rz*(side + .85)), B[2] - T[1]*(back - .8) - rz*(side + .85)); bag.rotation.y = Math.atan2(T[0], T[1]);
+  { const bb = back - 2.6, bs = side + 2.3, bx = B[0] - T[0]*bb - rx*bs, bz = B[2] - T[1]*bb - rz*bs; bag.position.set(bx, H.height(bx, bz), bz); } bag.rotation.y = Math.atan2(T[0], T[1]);
 }
 function flightCam(t){
   const sh = shot, p = ballAt(t), L = sh.sim.landed ? sh.sim.landed : [sh.sim.res.x, sh.sim.res.z], carry = Math.hypot(L[0] - sh.start[0], L[1] - sh.start[2]);
   if (sh.putt){ const T = sh.T, s0 = sh.start, rx = -T[1], rz = T[0];
     /* start where the address camera was (behind the ball, on the far side from the golfer); walk up the line only once the ball is well away */
-    const along = (p[0] - s0[0])*T[0] + (p[2] - s0[2])*T[1], fw = Math.max(0, along - 3.5), px = s0[0] - T[0]*4.4 - rx*.35 + T[0]*fw, pz = s0[2] - T[1]*4.4 - rz*.35 + T[1]*fw;
+    const along = (p[0] - s0[0])*T[0] + (p[2] - s0[2])*T[1], fw = Math.max(0, along - 4), sd = -.35 + 1.6*smooth(0, 2.5, fw), px = s0[0] - T[0]*4.4 + rx*sd + T[0]*fw, pz = s0[2] - T[1]*4.4 + rz*sd + T[1]*fw;
     camT.p.set(px, H.height(px, pz) + 1.55, pz); const w = .55; camT.l.set(lerp(p[0], H.pin[0], w), lerp(p[1], H.height(H.pin[0], H.pin[1]), w) - .2, lerp(p[2], H.pin[1], w)); return; }
   const tl = sh.sim.landed ? sh.sim.landed[3] : sh.sim.T, cut = carry > 55 ? tl*.62 : 1e9;
-  if (t < cut){ const u = smooth(.35, 2.2, t), gy = H.height(p[0], p[2]), ch = V3(p[0] - sh.T[0]*16, Math.max(gy + 3, lerp(gy + 3, p[1] + 2.5, .4)), p[2] - sh.T[1]*16);
+  if (t < cut){ const u = smooth(.05, 1.8, t), gy = H.height(p[0], p[2]), rxF = -sh.T[1], rzF = sh.T[0], ch = V3(p[0] - sh.T[0]*16 + rxF*2.5, Math.max(gy + 3, lerp(gy + 3, p[1] + 2.5, .4)), p[2] - sh.T[1]*16 + rzF*2.5);
     /* keep the landing area in frame: look between the ball and where it is coming down, so the shot reads against the fairway, not empty sky */
     const ly = H.height(L[0], L[1]), w = .45*smooth(.2, 1.5, t);
     camT.p.copy(sh.cam0).lerp(ch, u*.85); camT.l.set(lerp(p[0], L[0], w), lerp(p[1], ly, w), lerp(p[2], L[1], w)); return; }
@@ -1017,7 +1017,8 @@ function prepareShot(){
     if (best.c/YD*lf.c < dPin - 25 && H.par > 3 && S.tee) best = CLUBS[0];
     S.club = best;
     const carry = best.c*S.swing.p/YD*lf.c;
-    if (carry < dPin - 15){ const sd = H.sd(B[0], B[2]); const p = H.atS(Math.min(H.L - 25, sd[0] + carry), 0); S.aim = [p[0], p[1]]; }
+    if (carry < dPin - 15){ let p = null, bd = 1e9; for (let s=0; s<=H.L - 25; s+=1.5){ const q = H.atS(s, 0), dd = Math.abs(Math.hypot(q[0] - B[0], q[1] - B[2]) - carry), toPin = Math.hypot(q[0] - H.pin[0], q[1] - H.pin[1]); if (toPin < dPin && dd < bd){ bd = dd; p = q; } }
+      S.aim = p && bd < 25 ? [p[0], p[1]] : [B[0] + (H.pin[0] - B[0])*carry/dPin, B[2] + (H.pin[1] - B[2])*carry/dPin]; }
     else S.aim = [H.pin[0], H.pin[1]];
   }
   const T = shotDir(); placeGolfer(B, T, S.club, S.putt);
@@ -1042,7 +1043,9 @@ function puttSolve(){ const B = S.ball, d = Math.hypot(H.pin[0] - B[0], H.pin[1]
 /* the caddie's read: the aim (in half cups) whose roll at this pace comes closest to the middle of the hole */
 function puttReadBest(){ const B = S.ball, key = B.join() + '|' + S.pace.k; if (PSV.rkey === key) return PSV.read; PSV.rkey = key;
   const d = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]), D = d + S.pace.e; let best = 0, bd = 1e9;
-  for (let c=-14;c<=14;c+=.5){ const v = solvePutt(c, D), P = rollTo(puttDir(c), v, false).pts; let m = 1e9; for (const p of P){ const q = Math.hypot(p[0] - H.pin[0], p[2] - H.pin[1]); if (q < m) m = q; } if (m < bd - 1e-4 || (Math.abs(m - bd) < 1e-4 && Math.abs(c) < Math.abs(best))){ bd = m; best = c; } }
+  const miss = c => { const v = solvePutt(c, D), P = rollTo(puttDir(c), v, false).pts; let m = 1e9; for (const p of P){ const q = Math.hypot(p[0] - H.pin[0], p[2] - H.pin[1]); if (q < m) m = q; } return m; };
+  for (let c=-40;c<=40;c+=2){ const m = miss(c); if (m < bd){ bd = m; best = c; } }
+  const c0 = best; for (let c=c0 - 1.5;c<=c0 + 1.5;c+=.5){ if (c === c0) continue; const m = miss(c); if (m < bd - 1e-4 || (Math.abs(m - bd) < 1e-4 && Math.abs(c) < Math.abs(best))){ bd = m; best = c; } }
   PSV.read = best; return best; }
 const PUTT_MAX = d => puttSolve().M;
 function puttTargetP(){ const s = puttSolve(); return s.D/s.M; }
@@ -1223,7 +1226,7 @@ $('shapes').addEventListener('click', e => { const b = e.target.closest('button'
 $('paces').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.pace = PACES.find(s => s.k === b.dataset.k); showCard(); });
 $('aimRead').onclick = () => { const c = parseFloat($('aimRead').dataset.c); if (!isNaN(c)){ S.cups = c; updateCard(); } };
 $('paces').addEventListener('click', () => setTimeout(updateCard, 0));
-$('aL').onclick = () => { S.cups = Math.max(-20, S.cups - .5); updateCard(); }; $('aR').onclick = () => { S.cups = Math.min(20, S.cups + .5); updateCard(); };
+$('aL').onclick = () => { S.cups = Math.max(-40, S.cups - .5); updateCard(); }; $('aR').onclick = () => { S.cups = Math.min(40, S.cups + .5); updateCard(); };
 $('bGo').onclick = enterAddress;
 $('skip').onclick = () => { if (mode === 'intro') endIntro(); };
 let callT = null;
