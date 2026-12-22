@@ -539,7 +539,12 @@ const WN = waterNormals();
 let waters = [];
 function buildWater(H){
   for (const w of waters){ holeObjs.remove(w); w.geometry.dispose(); if (w.material.dispose) w.material.dispose(); } waters = [];
-  for (const p of H.water){ const sz = Math.max(p.a, p.b)*3.4, geo = new THREE.PlaneGeometry(sz, sz);
+  for (const p of H.water){ let geo;
+    if (p.ocean){ const sz = Math.max(p.a, p.b)*3.4; geo = new THREE.PlaneGeometry(sz, sz); }
+    else { /* the pond's own outline (where the ground was dug out), not a big square that floods any low fairway nearby */
+      geo = new THREE.CircleGeometry(1, 72); const P = geo.attributes.position, c = Math.cos(p.rot), s2 = Math.sin(p.rot);
+      for (let i=0;i<P.count;i++){ const u = P.getX(i)*p.a*1.5, v = P.getY(i)*p.b*1.5, X = u*s2 + v*c, Z = u*c - v*s2; P.setXYZ(i, X, -Z, 0); }
+      P.needsUpdate = true; geo.computeBoundingSphere(); }
     let wm;
     if (QL >= 1){ wm = new THREE.Water(geo, {textureWidth:QL >= 2 ? 512 : 256, textureHeight:QL >= 2 ? 512 : 256, waterNormals:WN, sunDirection:SUN.clone(), sunColor:0xfff0d8, waterColor:0x1d3a3a, distortionScale:1.2, fog:true}); wm.material.uniforms.size.value = 3.5; }
     else wm = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({color:'#20403f', roughness:.08, metalness:.1, transparent:true, opacity:.9}));
