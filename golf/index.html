@@ -27,6 +27,7 @@
 .chips button small{font-size:11px;opacity:.75;margin-top:2px}
 .chips button.dim{opacity:.35}
 .dimRow{opacity:.45}
+.readBtn{display:block;width:100%;margin:2px 0 6px;background:#ffe27a1f;border:1px solid #ffe27a66;border-radius:10px;color:#ffe27a;font-family:inherit;font-size:14px;font-weight:700;line-height:1.2;padding:8px 10px;min-height:40px;cursor:pointer;white-space:nowrap}.readBtn:empty{display:none}
 #lm{position:fixed;left:10px;right:64px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:6;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#000b;border-radius:14px;padding:8px;pointer-events:none;border-top:3px solid var(--acc)}
 #lm div{text-align:center}#lm small{display:block;font-size:10px;font-weight:700;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
 #lm b{display:block;font:600 24px/1 Teko,sans-serif;padding-top:3px;color:#fff}#lm i{font-style:normal;font-size:13px;opacity:.7;margin-left:2px}
@@ -136,6 +137,7 @@
   </div>
   <div id="puttUI" class="hide">
     <div class="aimrow"><button id="aL" aria-label="Aim left">◀</button><div><small>Aim</small><b id="aimTxt">Center cup</b></div><button id="aR" aria-label="Aim right">▶</button></div>
+    <button id="aimRead" class="readBtn" type="button"></button>
     <div class="chips" id="paces"></div>
   </div>
   <div class="ctl"><button class="sm" id="bBook">Yardage book</button><button class="go" id="bGo">Address the ball</button></div>
@@ -221,8 +223,8 @@
 </section>
 
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = '6731cac384'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = '5b2dc5afed'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=6731cac384"></script>
+<script type="module" src="./golf.js?v=5b2dc5afed"></script>
 </body>
 </html>
