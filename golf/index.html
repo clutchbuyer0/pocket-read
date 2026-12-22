@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Pocket Read: Caddie</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Caddie">
+<meta name="theme-color" content="#10261a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
@@ -162,6 +169,8 @@ body.simple #swings,body.simple #shapes{display:none}
   <div class="in">
     <h1>CADDIE</h1>
     <p class="sub">You're on the bag. Read the wind, the lie and the green, pick the club and the line, and keep your player under par.</p>
+    <p id="a2hs" class="hide" style="margin:-4px auto 8px;max-width:330px;font-size:13px;color:#ffe27a;text-align:center">Play it like an app: tap <b>Share</b> <span aria-hidden="true">⬆︎</span>, then <b>Add to Home Screen</b>.</p>
+    <script>{ const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), app = navigator.standalone || matchMedia('(display-mode: standalone)').matches; if (ios && !app) document.getElementById('a2hs').classList.remove('hide'); }</script>
     <div class="card"><h3 id="dTitle">Today's round</h3><p id="dDesc">Nine holes.</p></div>
     <div class="chips" id="cardPick" style="justify-content:center;margin-bottom:6px"><button data-k="simple">Simple card<small>club picked for you</small></button><button data-k="full">Full card<small>every shot type</small></button></div>
     <div class="chips" id="rolePick" style="justify-content:center;margin-bottom:6px"><button data-r="both" class="on">Caddie &amp; player<small>you swing</small></button><button data-r="caddie">Caddie only<small>he swings</small></button></div>
@@ -225,6 +234,7 @@ body.simple #swings,body.simple #shapes{display:none}
   </div>
 </section>
 
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => { const send = () => reg.active && reg.active.postMessage({cache:[location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) || /fonts\.(googleapis|gstatic)\.com/.test(u))]}); send(); setTimeout(send, 15000); }).catch(() => {}));</script>
 <script>/* if this page is an old cached copy, load the current one (once) */
 window.BUILD = '7744616c6d'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
