@@ -156,8 +156,16 @@ function makeHole(seed, par, num, lenMul = 1, sp = null, th = null){
     if (tl) c = 5;
     if (q < 1.25 + N(px/6, pz/6, 1)*.05) c = q < 1 ? 2 : 6;
     for (const b of H.bunk){ const e = ell(b, px, pz); if (e < 1.3){ const n = N(px/4 + b.x, pz/4, 1)*.08; if (e < 1 + n){ const u = Math.max(0, 1 - e*e); y -= (b.pot ? 1.35 : .8)*Math.pow(u, b.pot ? .35 : .55) + .08; c = 3; } else y += (b.pot ? .32 : b.gs ? .28 : .14)*(1 - smooth(1 + n, 1.3, e)); } }
-    for (const w of H.water){ const e = ell(w, px, pz); if (w.ocean){ if (e < 1.006) y -= 10*(1 - smooth(.996, 1.006, e)); continue; } if (w.island && q < 1.45) continue; if (!w.island && q < 1.7) continue; if (e < 1.5){ y -= 2.6*Math.pow(Math.max(0, 1 - e*e/2.25), .7); } }
+    for (const w of H.water){ const e = ell(w, px, pz); if (w.ocean){ if (e < 1.006) y -= 10*(1 - smooth(.996, 1.006, e)); continue; } if (w.island && q < 1.45) continue; const keep = w.island ? 1 : smooth(1.35, 2.3, q); if (e < 1.5){ y -= 2.6*keep*Math.pow(Math.max(0, 1 - e*e/2.25), .7); } }
     h[ix] = y; cls[ix] = c; }
+  /* soften sudden kinks in the ground (where shaping pieces meet) so a ball never runs into a hidden step; bunkers, pond edges and sea cliffs keep their shape */
+  { const keepIt = new Uint8Array(nx*nz);
+    for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const px = H.x0 + i, pz = H.z0 + j, ix = j*nx + i;
+      if (cls[ix] === 3 || cls[ix] === 5 || H.bunk.some(b => ell(b, px, pz) < 1.4) || H.water.some(w => ell(w, px, pz) < (w.ocean ? 1.06 : 1.05))) keepIt[ix] = 1; }
+    for (let it=0; it<4; it++){ const h2 = h.slice();
+      for (let j=1;j<nz-1;j++) for (let i=1;i<nx-1;i++){ const ix = j*nx + i; if (keepIt[ix]) continue;
+        const a = h2[ix - 1], b = h2[ix + 1], c = h2[ix - nx], d = h2[ix + nx], y0 = h2[ix], k = Math.max(Math.abs(a + b - 2*y0), Math.abs(c + d - 2*y0));
+        if (k > .22) h[ix] = y0 + ((a + b + c + d)/4 - y0)*Math.min(1, (k - .22)/.4 + .35); } } }
   /* water level per pond: rim height - .35 */
   for (const w of H.water){ let mn = 1e9; if (w.ocean){ for (let j=0;j<nz;j+=2) for (let i=0;i<nx;i+=2){ const e = ell(w, H.x0 + i, H.z0 + j); if (e > 1.006 && e < 1.03) mn = Math.min(mn, h[j*nx + i]); } w.lvl = (mn < 1e8 ? mn : 0) - 6.5;
       for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; const hx = H.x0 + i, hz = H.z0 + j, sz = Math.max(w.a, w.b)*1.7, inPlane = Math.abs(hx - w.x) < sz && Math.abs(hz - w.z) < sz;
