@@ -134,6 +134,7 @@ body.simple #swings,body.simple #shapes{display:none}
     <div class="chips" id="clubs"></div>
     <div class="chips" id="swings"></div>
     <div class="chips" id="shapes"></div>
+    <button id="moreShots" class="readBtn" type="button"></button>
     <p class="tip" id="aimTip">Tap the course or open the book to pick a target.</p>
   </div>
   <div id="puttUI" class="hide">
@@ -225,8 +226,8 @@ body.simple #swings,body.simple #shapes{display:none}
 </section>
 
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = '322ea5f7fd'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = '7ca3e42d05'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=322ea5f7fd"></script>
+<script type="module" src="./golf.js?v=7ca3e42d05"></script>
 </body>
 </html>
