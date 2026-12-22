@@ -768,12 +768,12 @@ const FAN_LO = (() => {
   g.computeBoundingSphere(); return g;
 })();
 const CROWD = {clap:0, cheer:0, tClap:0, tCheer:0};
-const crowdU = {uTime:TU.uTime, uClap:{value:0}, uCheer:{value:0}, uLook:{value:new THREE.Vector3()}};
+const crowdU = {uTime:TU.uTime, uClap:{value:0}, uCheer:{value:0}, uLook:{value:new THREE.Vector3()}, uBall:{value:new THREE.Vector3(1e5, 0, 1e5)}, uAim:{value:new THREE.Vector3(1e5, 0, 1e5)}};
 const fanMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.82, metalness:0});
 fanMat.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, crowdU);
   sh.vertexShader = `attribute float aPart; attribute float aArm; attribute vec3 iShirt; attribute vec3 iPants; attribute vec3 iSkin; attribute vec3 iHat; attribute vec4 iInfo;
-uniform float uTime; uniform float uClap; uniform float uCheer; uniform vec3 uLook; varying vec3 vPC; varying vec3 vOP; varying float vFl;
+uniform float uTime; uniform float uClap; uniform float uCheer; uniform vec3 uLook; uniform vec3 uBall; uniform vec3 uAim; varying vec3 vPC; varying vec3 vOP; varying float vFl;
 vec3 rotX(vec3 d, float a){ float c = cos(a), s = sin(a); return vec3(d.x, d.y*c + d.z*s, -d.y*s + d.z*c); }
 ` + sh.vertexShader.replace('#include <begin_vertex>', `
   vec3 transformed = position; float ph = iInfo.x; vOP = position;
@@ -808,7 +808,11 @@ vec3 rotX(vec3 d, float a){ float c = cos(a), s = sin(a); return vec3(d.x, d.y*c
   if (aPart > 2.5 && aPart < 3.5 && iInfo.w < .5) transformed = vec3(0., 1.7, 0.);
   transformed.x += sin(uTime*.8 + ph*6.)*.018*(position.y/1.7)*(1. - iInfo.y);
   transformed.y += cheer*max(0., sin(uTime*8.5 + ph*3.))*.07*(1. - iInfo.y*.6);
-  { vec4 iw = modelMatrix*instanceMatrix*vec4(0., 0., 0., 1.); if (distance(iw.xz, cameraPosition.xz) < 7.5) transformed = vec3(0.); }
+  { vec4 iw = modelMatrix*instanceMatrix*vec4(0., 0., 0., 1.); if (distance(iw.xz, cameraPosition.xz) < 7.5) transformed = vec3(0.);
+    /* marshals keep the gallery off the ball and out of the first part of the shot */
+    vec2 ab = uAim.xz - uBall.xz, ap = iw.xz - uBall.xz; float L = max(length(ab), .001), u = clamp(dot(ap, ab)/(L*L), 0., 1.), along = u*L;
+    float lane = distance(iw.xz, uBall.xz + ab*u);
+    if (distance(iw.xz, uBall.xz) < 6.5 || (lane < 3.2 && along < min(40., L - 4.))) transformed = vec3(0.); }
   float hs = fract(ph*5.3); vec3 hair = hs < .45 ? vec3(.05, .035, .025) : hs < .7 ? vec3(.2, .11, .05) : hs < .85 ? vec3(.55, .42, .24) : vec3(.55, .55, .55);
   vec3 shoe = fract(ph*3.7) < .6 ? vec3(.9) : fract(ph*3.7) < .85 ? vec3(.12) : vec3(.55, .42, .3);
   vPC = aPart < .5 ? iSkin : aPart < 1.5 ? iShirt : aPart < 2.5 ? iPants : aPart < 3.5 ? iHat : aPart < 4.5 ? shoe : hair;
@@ -934,6 +938,7 @@ function crowdReact(kind, k = 1){ if (kind === 'clap'){ CROWD.tClap = Math.max(C
 function crowdTick(dt){ CROWD.tClap = Math.max(0, CROWD.tClap - dt); CROWD.tCheer = Math.max(0, CROWD.tCheer - dt);
   const tc = CROWD.tClap > 0 ? Math.min(1, CROWD.tClap)*(CROWD.clapK || 1) : 0, th = CROWD.tCheer > 0 ? Math.min(1, CROWD.tCheer) : 0;
   CROWD.clap += (tc - CROWD.clap)*Math.min(1, dt*6); CROWD.cheer += (th - CROWD.cheer)*Math.min(1, dt*6); crowdU.uClap.value = CROWD.clap; crowdU.uCheer.value = CROWD.cheer; crowdU.uLook.value.copy(ballM.position);
+  if (typeof S !== 'undefined' && S && S.ball && H){ crowdU.uBall.value.set(S.ball[0], S.ball[1], S.ball[2]); const a = S.aim || H.pin; crowdU.uAim.value.set(a[0], 0, a[1]); }
   for (const k of fanClumps){ const near = Math.hypot(cam.position.x - k.x, cam.position.z - k.z) - k.rad < 45; k.hi.visible = near; k.lo.visible = !near; } }
 
 /* ======================= weather =======================
@@ -943,9 +948,9 @@ const WX0 = {sun:SUN.clone(), sunC:sun.color.clone(), sunI:sun.intensity, fog:FO
 const hemiL = scene.children.find(o => o.isHemisphereLight), WX0h = hemiL ? hemiL.intensity : 0;
 const WXS = {
   clear:{n:'Clear'},
-  overcast:{n:'Overcast', grey:.7, greyK:.9, sunI:1.1, hemi:.5, envI:.7, exp:.8, fog:'#9aa4aa', fogD:.0011, tu:10, ra:1.6, mc:.01, cc:.8, cd:.7},
+  overcast:{n:'Overcast', grey:.7, greyK:.9, sunI:1.1, hemi:.5, envI:.7, exp:.8, fog:'#9aa4aa', fogD:.0007, tu:10, ra:1.6, mc:.01, cc:.8, cd:.7},
   evening:{n:'Evening', sun:[.72, .14, -.68], sunC:'#ffb27a', sunI:3.6, hemi:.45, envI:.65, exp:1.08, fog:'#c7a993', fogD:.0006, tu:4.5, ra:2.6, mc:.004, cc:.35, cd:.45},
-  rain:{n:'Rain', grey:.85, greyK:.75, sunI:.45, hemi:.4, envI:.45, exp:.62, fog:'#7d868c', fogD:.0019, tu:14, ra:1.8, mc:.012, cc:.85, cd:.8, wet:1}};
+  rain:{n:'Rain', grey:.85, greyK:.75, sunI:.45, hemi:.4, envI:.45, exp:.62, fog:'#7d868c', fogD:.00105, tu:14, ra:1.8, mc:.012, cc:.85, cd:.8, wet:1}};
 TU.uWet = {value:0};
 /* grey the sky down on dull days (the sky model alone stays too blue and pink) */
 const skyGrey = {value:0}, skyGreyK = {value:1};
@@ -1328,7 +1333,7 @@ function greenFB(){ /* front and back of green along ball->pin line */ const B =
   for (let s = 0; s < l + 60; s += .5){ const x = B[0] + dx/l*s, z = B[2] + dz/l*s; if (H.gq(x, z) < 1){ if (f == null) f = s; b = s; } } return [f, b]; }
 function updateCard(){ if (!S) return; const B = S.ball, T = shotDir(), dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
   const ph = H.height(H.pin[0], H.pin[1]), el = ph - (B[1] - BR);
-  if (S.putt){ $('iDistL').textContent = 'Putt'; $('iDist').textContent = `${ft(dPin).toFixed(dPin < 3 ? 1 : 0)} ft`; $('iDist2').textContent = `${dPin.toFixed(1)} m`;
+  if (S.putt){ $('iDistL').textContent = 'Putt'; $('iDist').textContent = `${ft(dPin).toFixed(dPin < 3 ? 1 : 0)} ft`; $('iDist2').textContent = `${(dPin*1.0936).toFixed(1)} yds`;
     const g = H.grad((B[0] + H.pin[0])/2, (B[2] + H.pin[1])/2), along = g[0]*T[0] + g[1]*T[1], side = g[0]*(-T[1]) + g[1]*T[0];
     { const ei = Math.round(el*12*FT); $('iElev').textContent = `${ei > 0 ? '+' : ''}${ei} in`; } $('iElev2').textContent = Math.abs(along) < .004 ? 'Flat' : along > 0 ? `Uphill ${(along*100).toFixed(1)}%` : `Downhill ${(-along*100).toFixed(1)}%`;
     $('iWind').innerHTML = Math.abs(side) < .003 ? 'Straight' : `${(Math.abs(side)*100).toFixed(1)}%`; $('iWind2').textContent = Math.abs(side) < .003 ? 'Little break' : side > 0 ? 'Falls to the left' : 'Falls to the right';
@@ -1877,7 +1882,7 @@ function reactPose(k, t){
   freePose({root, yaw, arms, poles, club, head, spine, chest, hipY: hipY*w, legs}); }
 /* reading the putt: crouched behind the ball, off the line so the camera still sees it */
 function readPose(t){
-  const T = GS.T, B = S.ball, rx = -T[1], rz = T[0], x = B[0] - T[0]*1.25 + rx*.85, z = B[2] - T[1]*1.25 + rz*.85, yaw = Math.atan2(H.pin[0] - x, H.pin[1] - z);
+  const T = GS.T, B = S.ball, rx = -T[1], rz = T[0], x = B[0] - T[0]*.9 + rx*1.55, z = B[2] - T[1]*.9 + rz*1.55, yaw = Math.atan2(H.pin[0] - x, H.pin[1] - z);
   const bob = Math.sin(t*1.3)*.02;
   freePose({root:[x, H.height(x, z), z], yaw, hipY:-.47 + bob, hips:[.3, 0, 0], spine:[.32, 0, 0], chest:[.1, 0, 0], head:[-.12, .1*Math.sin(t*.6), 0],
     legs:[{th:-1.5, kb:2.15, ab:.2, out:0, ank:-.62}, {th:-1.45, kb:2.1, ab:.2, out:0, ank:-.6}],

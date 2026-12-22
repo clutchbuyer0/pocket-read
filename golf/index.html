@@ -71,6 +71,7 @@ body.simple #swings,body.simple #shapes{display:none}
 .sc td,.sc th{padding:5px 2px;text-align:center;border-bottom:1px solid #ffffff1c}
 .sc th{font-size:11px;opacity:.7}
 #replayTag{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:9;background:#c8102e;color:#fff;font:700 20px/1 Teko,sans-serif;letter-spacing:.08em;padding:5px 10px 3px;border-radius:6px;box-shadow:0 4px 14px #0007;animation:rpb 1.2s infinite}@keyframes rpb{50%{opacity:.75}}
+#turnUp{display:none}@media (orientation:landscape) and (max-height:520px) and (pointer:coarse){#turnUp{display:flex;position:fixed;inset:0;z-index:100;background:#0d2114;align-items:center;justify-content:center;text-align:center}#turnUp b{display:block;font:700 34px/1 Teko,sans-serif;color:#ffe27a}#turnUp small{opacity:.75}}
 #lb{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 60px);z-index:9;width:min(250px,64vw);background:#0b1a10e8;border:1px solid #ffffff22;border-left:3px solid var(--acc);border-radius:8px;padding:6px 8px 4px;font-size:12.5px;box-shadow:0 6px 18px #0008;animation:lbIn .35s ease-out}
 @keyframes lbIn{from{transform:translateX(-30px);opacity:0}}
 #lb table,#lbFull table{width:100%;border-collapse:collapse}#lb td,#lbFull td{padding:2px 3px;white-space:nowrap}#lb td:nth-child(2),#lbFull td:nth-child(2){overflow:hidden;text-overflow:ellipsis;max-width:120px;width:100%}
@@ -142,6 +143,7 @@ body.simple #swings,body.simple #shapes{display:none}
 <div id="holecard" class="hide"></div>
 <button id="skip" class="hide">Skip</button>
 <div id="replayTag" class="hide">▶ REPLAY</div>
+<div id="turnUp"><div><b>Turn your phone upright</b><small>Caddie plays in portrait.</small></div></div>
 <div id="lb" class="hide"></div>
 <div id="lbM" class="hide"><div class="in"><div id="lbFull"></div><button class="big" id="lbClose">Back</button></div></div>
 
@@ -255,8 +257,8 @@ body.simple #swings,body.simple #shapes{display:none}
 
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => { const send = () => reg.active && reg.active.postMessage({cache:[location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) || /fonts\.(googleapis|gstatic)\.com/.test(u))]}); send(); setTimeout(send, 15000); }).catch(() => {}));</script>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = '1a5852fc75'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = '9a603cf8ca'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=1a5852fc75"></script>
+<script type="module" src="./golf.js?v=9a603cf8ca"></script>
 </body>
 </html>
