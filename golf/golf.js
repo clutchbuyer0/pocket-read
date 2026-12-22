@@ -155,7 +155,7 @@ function makeHole(seed, par, num, lenMul = 1, sp = null, th = null){
     if (s < 40 && ad < 18 && par > 3 && !tl) c = c === 7 ? 0 : c;
     if (tl) c = 5;
     if (q < 1.25 + N(px/6, pz/6, 1)*.05) c = q < 1 ? 2 : 6;
-    for (const b of H.bunk){ const e = ell(b, px, pz); if (e < 1.3){ const n = N(px/4 + b.x, pz/4, 1)*.08; if (e < 1 + n){ y -= (b.pot ? 1.35 : .75)*Math.sqrt(Math.max(0, 1 - e*e)) + .05; c = 3; } else if (b.gs) y += .25*(1 - smooth(1, 1.3, e)); } }
+    for (const b of H.bunk){ const e = ell(b, px, pz); if (e < 1.3){ const n = N(px/4 + b.x, pz/4, 1)*.08; if (e < 1 + n){ const u = Math.max(0, 1 - e*e); y -= (b.pot ? 1.35 : .8)*Math.pow(u, b.pot ? .35 : .55) + .08; c = 3; } else y += (b.pot ? .32 : b.gs ? .28 : .14)*(1 - smooth(1 + n, 1.3, e)); } }
     for (const w of H.water){ const e = ell(w, px, pz); if (w.ocean){ if (e < 1.006) y -= 10*(1 - smooth(.996, 1.006, e)); continue; } if (w.island && q < 1.45) continue; if (!w.island && q < 1.7) continue; if (e < 1.5){ y -= 2.6*Math.pow(Math.max(0, 1 - e*e/2.25), .7); } }
     h[ix] = y; cls[ix] = c; }
   /* water level per pond: rim height - .35 */
@@ -368,10 +368,12 @@ terrMat.onBeforeCompile = sh => {
     vec3 fair = s2l(vec3(.33,.52,.18))*(.9 + .14*n1 + .08*n2)*mix(.9, 1.09, stripe);
     vec3 fringe = s2l(vec3(.31,.5,.18))*(.92 + .1*n2);
     vec3 grn = s2l(vec3(.31,.56,.2))*(.94 + .08*n1 + .04*n2)*mix(.95, 1.05, stripe);
-    vec3 sand = s2l(uSand)*(.86 + .18*n2 + .08*n3);
+    float nr2 = 1. - smoothstep(2., 16., dist), rk = sin(dot(vWp.xz, vec2(.83, .56))*24. + vn(vWp.xz*.35)*9.), gr = h2(floor(vWp.xz*190.));
+    vec3 sand = s2l(uSand)*(.8 + .12*n2 + .06*n3)*(1. + rk*.07*nr2 + (gr - .5)*.1*near);
+    float sEdge = smoothstep(.22, .4, K.b)*(1. - smoothstep(.48, .66, K.b));
     vec3 c = rough;
     float fw = smoothstep(.15, .9, K.r), fr = smoothstep(.45, .75, K.r)*(1. - smoothstep(.75, .95, K.r));
-    c = mix(c, fair, fw); c = mix(c, fringe, fr*(1. - K.g)); c = mix(c, grn, smoothstep(.3, .8, K.g)); c = mix(c, sand, smoothstep(.35, .7, K.b));
+    c = mix(c, fair, fw); c = mix(c, fringe, fr*(1. - K.g)); c = mix(c, grn, smoothstep(.3, .8, K.g)); c = mix(c, sand, smoothstep(.35, .7, K.b)); c = mix(c, s2l(vec3(.36, .3, .2))*.55, sEdge*.75);
     float grassy = 1. - smoothstep(.3, .7, K.b);
     c *= 1. + (blade - .5)*.28*near*grassy*(1. - .7*K.g) + (n3 - .5)*.08;
     diffuseColor.rgb = c;`)
@@ -379,7 +381,7 @@ terrMat.onBeforeCompile = sh => {
     roughnessFactor = mix(.92, .8, smoothstep(.3,.8,K.g)); roughnessFactor = mix(roughnessFactor, 1., smoothstep(.35,.7,K.b));`)
   .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
     { float b1 = h2(floor(vWp.xz*vec2(55., 61.))), b2 = h2(floor(vWp.xz*vec2(61., 53.)) + 3.);
-      vec3 pn = vec3((b1 - .5)*.35*near*grassy, 0., (b2 - .5)*.35*near*grassy) + vec3((vn(vWp.xz*1.7) - .5)*.25*(1. - grassy), 0., (vn(vWp.xz*1.7 + 9.) - .5)*.25*(1. - grassy));
+      vec3 pn = vec3((b1 - .5)*.35*near*grassy, 0., (b2 - .5)*.35*near*grassy) + vec3((vn(vWp.xz*1.7) - .5)*.25*(1. - grassy), 0., (vn(vWp.xz*1.7 + 9.) - .5)*.25*(1. - grassy)) + vec3(.83, 0., .56)*cos(dot(vWp.xz, vec2(.83, .56))*24. + vn(vWp.xz*.35)*9.)*.18*nr2*(1. - grassy);
       normal = normalize(normal + (viewMatrix*vec4(pn, 0.)).xyz); }`);
 };
 let terrain = null, holeObjs = new THREE.Group(); scene.add(holeObjs);
