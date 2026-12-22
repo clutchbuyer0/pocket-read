@@ -1073,7 +1073,7 @@ let introT = 0, introPath = null;
 function intro(){ mode = 'intro'; camMode = 'intro'; introT = 0; hideCard(); $('hud').classList.remove('hide');
   const hc = $('holecard'); hc.innerHTML = `${ROUND.course ? `<small>${COURSES[ROUND.course].n}</small>` : ''}<div>HOLE ${H.num}</div><small>Par ${H.par} · ${H.yards} yds · ${ROUND.wx && ROUND.wx !== 'clear' ? WXS[ROUND.wx].n + ' · ' : ''}${windTxt(H.wind).short}</small>`; hc.classList.remove('hide'); $('skip').classList.remove('hide');
   if (ROUND.career && ROUND.hole > 0) lbShow(5500);
-  ballM.visible = false; golfer.root.visible = false; for (const k in clubGs) clubGs[k].visible = false; bag.visible = false; tracer.visible = false; aimVis(false); setTimeout(() => { if (mode === 'intro' || mode === 'aim') TALK.hole(); }, 600); }
+  ballM.visible = false; golfer.root.visible = false; caddieA.root.visible = false; for (const k in clubGs) clubGs[k].visible = false; bag.visible = false; tracer.visible = false; aimVis(false); setTimeout(() => { if (mode === 'intro' || mode === 'aim') TALK.hole(); }, 600); }
 function endIntro(){ $('lb').classList.add('hide'); $('holecard').classList.add('hide'); $('skip').classList.add('hide'); prepareShot(); }
 function introCam(t){ const u = smooth(0, 1, t/5.5), s = u*H.L, p = H.atS(Math.min(s, H.L), 0), q = H.atS(Math.min(s + 60, H.L), 0);
   const back = (1 - u)*30; camT.p.set(p[0] - p[2]*back, H.height(p[0], p[1]) + 42 - u*12, p[1] - p[3]*back); camT.l.set(lerp(q[0], H.pin[0], u), H.height(H.pin[0], H.pin[1]), lerp(q[1], H.pin[1], u)); }
@@ -1085,7 +1085,7 @@ function caddieCam(){ const T = shotDir(), rx = -T[1], rz = T[0], B = S.ball; /*
   const lx = B[0] + T[0]*la, lz = B[2] + T[1]*la; camT.l.set(lx, H.height(lx, lz) + (putt ? -.35 : .5), lz);
   const d = camT.l.clone().sub(camT.p); const yaw = Math.atan2(d.x, d.z) + look.yaw, pit = Math.atan2(d.y, Math.hypot(d.x, d.z)) + look.pitch, L = d.length();
   camT.l.set(camT.p.x + Math.sin(yaw)*Math.cos(pit)*L, camT.p.y + Math.sin(pit)*L, camT.p.z + Math.cos(yaw)*Math.cos(pit)*L);
-  { const bb = back + .7, bs = side + 1.4, bx = B[0] - T[0]*bb - rx*bs, bz = B[2] - T[1]*bb - rz*bs; bag.position.set(bx, H.height(bx, bz), bz); } bag.rotation.y = Math.atan2(T[0], T[1]);
+  { const bb = back + .7, bs = side + 1.4, bx = B[0] - T[0]*bb - rx*bs, bz = B[2] - T[1]*bb - rz*bs; bag.position.set(bx, H.height(bx, bz), bz); } bag.rotation.set(0, Math.atan2(T[0], T[1]), .2, 'YXZ'); caddiePlace(B, T, performance.now()/1000);
 }
 function flightCam(t){
   const sh = shot, p = ballAt(t), L = sh.sim.landed ? sh.sim.landed : [sh.sim.res.x, sh.sim.res.z], carry = Math.hypot(L[0] - sh.start[0], L[1] - sh.start[2]);
@@ -1142,9 +1142,10 @@ function prepareShot(){ REACT = null;
     else S.aim = [H.pin[0], H.pin[1]];
   }
   const T = shotDir(); placeGolfer(B, T, S.club, S.putt);
-  golfer.root.visible = true; bag.visible = !S.putt; ballM.visible = true; ballM.position.set(B[0], B[1], B[2]); tracer.visible = false;
+  golfer.root.visible = true; bag.visible = !S.putt; caddieA.root.visible = !S.putt; ballM.visible = true; ballM.position.set(B[0], B[1], B[2]); tracer.visible = false;
   buildBlades(H, B[0], B[2]);
-  showCard(); hud(); aimVis(true); setTimeout(() => { if (mode === 'aim') TALK.setup(); }, 500);
+  hud(); const go = () => { showCard(); aimVis(true); setTimeout(() => { if (mode === 'aim') TALK.setup(); }, 500); };
+  if (walkWanted()) walkStart(go); else go();
 }
 function aimVis(on){ aimRing.visible = aimDot.visible = aimBeam.visible = carryRing.visible = on && !S?.putt; puttLine.visible = on && !!S?.putt; }
 function setAim(x, z){ if (!S || mode !== 'aim' || S.putt) return; const B = S.ball, d = Math.hypot(x - B[0], z - B[2]); if (d < 5) return; const k = Math.min(1, 320/d); S.aim = [B[0] + (x - B[0])*k, B[2] + (z - B[2])*k]; placeGolfer(S.ball, shotDir(), S.club, false); look.yaw = look.pitch = 0; updateCard(); }
@@ -1949,6 +1950,61 @@ function lbHTML(full){ const R = lbRows(); if (!R) return ''; const {L, thru, N}
 let lbTimer = 0;
 function lbShow(ms = 6000){ const el = $('lb'); const h = lbHTML(false); if (!h) return; el.innerHTML = h; el.classList.remove('hide'); clearTimeout(lbTimer); lbTimer = setTimeout(() => el.classList.add('hide'), ms); }
 function lbOpen(){ const h = lbHTML(true); if (!h) return; $('lbFull').innerHTML = h; $('lbM').classList.remove('hide'); }
+
+/* ======================= the caddie (you) and the walk-up =======================
+   Before each full shot the golfer walks the last few steps to his ball and the caddie sets the bag down beside him.
+   Tap to skip. The caddie stays with the bag while you line the shot up. */
+const caddieA = (() => { const [cv, cx] = mkC(256, 256); cx.clearRect(0, 0, 256, 256); cx.fillStyle = '#1f5a33'; cx.font = '700 150px Teko, Barlow, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('7', 128, 140);
+  cx.font = '700 40px Barlow, sans-serif'; cx.fillText('CADDIE', 128, 36); const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const a = new Athlete({style:'golf', build:1.03, muscle:.8, h:1.79, skin:'#9a6644', top:'#f4f4ee', bottom:'#c2b28a', shoe:'#3b3934', collar:'#f4f4ee', hair:{style:'short', color:'#17110c'}, res:.0135, numTex:tex});
+  a.root.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+  const capM = new THREE.MeshStandardMaterial({color:'#1f5a33', roughness:.8}), cap = new THREE.Mesh(new THREE.SphereGeometry(.104, 20, 10, 0, Math.PI*2, 0, Math.PI/2), capM);
+  cap.scale.set(1, .8, 1.1); cap.position.set(0, .112, .002); cap.castShadow = true; a.B.head.add(cap);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .008, 16, 1, false, -Math.PI/2, Math.PI), capM); brim.scale.set(1, 1, 1.1); brim.position.set(0, .116, .078); brim.rotation.x = .12; a.B.head.add(brim);
+  a.root.visible = false; scene.add(a.root); return a; })();
+let walkOn = store.get('walk', true), WALK = null;
+/* one walking stride: phase f in radians; returns legs, arm swing and hip bob for Athlete.pose */
+function gait(f, amp = 1){ const s = Math.sin(f), c = Math.cos(f), leg = (s, c) => ({th:-.4*s*amp, kb:.1 + .62*Math.max(0, c)*amp*Math.max(0, -s + .4), ab:.05, out:0, ank:.15*s*amp});
+  return {legs:[leg(s, c), leg(-s, -c)], arm:s*amp, bob:-.025*Math.abs(Math.cos(f))*amp}; }
+function caddieStand(x, z, yaw, t = 0){ const y = H.height(x, z);
+  caddieA.pose({x, y, z, yaw, hipY:-.01 + Math.sin(t*1.6)*.004, hips:[.02, 0, 0], spine:[.05, 0, 0], chest:[.03, 0, 0], head:[.08, .25*Math.sin(t*.35), 0],
+    legs:[{th:-.03, kb:.1, ab:.07}, {th:.03, kb:.06, ab:.06}], arms:[{t:[-.21, -.36, .05], pole:[-.6, -.3, -.7]}, {t:[.2, -.37, .05], pole:[.6, -.3, -.7]}]}); }
+function bagSpot(B, T){ const rx = -T[1], rz = T[0], bb = 6.1, bs = 1.9; return [B[0] - T[0]*bb - rx*bs, B[2] - T[1]*bb - rz*bs]; }
+function caddiePlace(B, T, t){ if (!caddieA.root.visible || WALK) return; const [bx, bz] = bagSpot(B, T), rx = -T[1], rz = T[0];
+  caddieStand(bx - rx*.55, bz - rz*.55, Math.atan2(T[0], T[1]) + .35, t); }
+function walkWanted(){ return walkOn && !S.putt && S.ball && H && mode !== 'holed'; }
+function walkStart(done){ const B = S.ball, T = shotDir(), rx = -T[1], rz = T[0], end = GS.root.slice();
+  const sG = [end[0] - T[0]*3.6 - rx*.7, end[2] - T[1]*3.6 - rz*.7], [bx, bz] = bagSpot(B, T), cEnd = [bx - rx*.55, bz - rz*.55], sC = [cEnd[0] - T[0]*2.4 - rx*.9, cEnd[1] - T[1]*2.4 - rz*.9];
+  WALK = {t:0, dur:2.9, sG, eG:[end[0], end[2]], sC, eC:cEnd, T, done, bag:[bx, bz]};
+  mode = 'walk'; hideCard(); aimVis(false); caddieA.root.visible = true; bag.visible = true;
+  /* camera: in front of the golfer, off to his left, looking back up the path so the ball sits in the foreground */
+  const cpx = B[0] + T[0]*4.2 - rx*3.4, cpz = B[2] + T[1]*4.2 - rz*3.4; camT.p.set(cpx, Math.max(H.height(cpx, cpz), B[1]) + 1.45, cpz);
+  const lx = end[0] - T[0]*1.6, lz = end[2] - T[1]*1.6; camT.l.set(lx, H.height(lx, lz) + 1.05, lz); camC.p.copy(camT.p); camC.l.copy(camT.l); camMode = 'walk';
+  $('skip').classList.remove('hide'); }
+function walkTick(dt, now){ const W = WALK; W.t += dt; const T = W.T, u = clamp(W.t/(W.dur - .4), 0, 1), e = u*u*(3 - 2*u)*.2 + u*.8;
+  const yawT = Math.atan2(T[0], T[1]), yawA = Math.atan2(-T[1], T[0]);
+  /* golfer: walks in carrying the club, then turns into address */
+  { const x = lerp(W.sG[0], W.eG[0], e), z = lerp(W.sG[1], W.eG[1], e), dist = Math.hypot(W.eG[0] - W.sG[0], W.eG[1] - W.sG[1])*e, gt = gait(dist/.74*Math.PI, 1 - smooth(.82, 1, u));
+    const yawW = Math.atan2(W.eG[0] - W.sG[0], W.eG[1] - W.sG[1]), turn = smooth(.78, 1, u), yaw = yawW + (((yawA - yawW + Math.PI*3) % (Math.PI*2)) - Math.PI)*turn;
+    if (u < 1) freePose({root:[x, H.height(x, z), z], yaw, hipY:gt.bob, hips:[.03, 0, 0], spine:[.06, 0, 0], chest:[.03, 0, 0], head:[.12, 0, 0], legs:gt.legs,
+      arms:[[-.2, -.38, .06 - .13*gt.arm], [.17, -.37, .12 + .1*gt.arm]], club:[Math.sin(yaw)*.55, -1, Math.cos(yaw)*.55]});
+    else golferPose(swingAt('addr')); }
+  /* caddie: bag on the shoulder, sets it down at the end */
+  { const cu = clamp(W.t/(W.dur - .7), 0, 1), ce = cu*.85 + cu*cu*(3 - 2*cu)*.15, x = lerp(W.sC[0], W.eC[0], ce), z = lerp(W.sC[1], W.eC[1], ce);
+    const dist = Math.hypot(W.eC[0] - W.sC[0], W.eC[1] - W.sC[1])*ce, gt = gait(dist/.7*Math.PI + 1, 1 - smooth(.85, 1, cu)), yaw = Math.atan2(W.eC[0] - W.sC[0], W.eC[1] - W.sC[1]);
+    const down = smooth(.0, .7, W.t - (W.dur - .75));
+    if (cu < 1 || down < 1){ caddieA.pose({x, y:H.height(x, z), z, yaw, hipY:gt.bob - .12*Math.sin(down*Math.PI), hips:[.04 + .3*Math.sin(down*Math.PI), 0, 0], spine:[.08, 0, 0], chest:[.04, 0, 0], head:[.1, 0, 0], legs:gt.legs,
+        arms:[{t:[-.13, -.06 - .3*down, .13 + .12*down], pole:[-.6, -.6, -.3]}, {t:[.19, -.37, .1 + .12*gt.arm], pole:[.6, -.3, -.7]}]});
+      /* the bag hangs off the right shoulder, then is planted at its spot */
+      const sh = caddieA.B.R_up.getWorldPosition(V3()), fw = V3(Math.sin(yaw), 0, Math.cos(yaw)), rgt = V3(-fw.z, 0, fw.x);
+      const carry = sh.clone().addScaledVector(rgt, -.1).addScaledVector(fw, -.16).add(V3(0, -.72, 0)), spot = V3(W.bag[0], H.height(W.bag[0], W.bag[1]), W.bag[1]);
+      bag.position.copy(carry.lerp(spot, down)); bag.rotation.set(0, yaw, lerp(.55, .2, down), 'YXZ'); }
+    else caddiePlace(S.ball, T, now/1000); }
+  if (W.t >= W.dur) walkEnd(); }
+function walkEnd(){ const W = WALK; if (!W) return; WALK = null; $('skip').classList.add('hide'); golferPose(swingAt('addr')); mode = 'aim'; camMode = 'caddie';
+  caddiePlace(S.ball, W.T, 0); W.done && W.done(); }
+$('skip').addEventListener('click', () => { if (WALK) walkEnd(); });
+canvas.addEventListener('pointerdown', () => { if (WALK && WALK.t > .3) walkEnd(); });
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
@@ -1962,6 +2018,7 @@ function frame(now){
   /* game time */
   if (mode === 'intro'){ introT += dt; introCam(introT); if (introT > 6) endIntro(); }
   if (mode === 'address' && S){ autoTick(now); altTick(now); golferPose(SWG.ph === 'back' ? swingAt('back', 1, SWG.p, S.putt) : SWG.ph === 'down' ? swingAt('down', SWG.x, SWG.p, S.putt) : swingAt('addr')); }
+  if (WALK) walkTick(dt, now);
   if (REPLAY && shot) replayTick(dt);
   else if (mode === 'flight' && shot){
     let rate = 1; if (shot.sim.landed && shot.t > shot.sim.landed[3] + 2.5) rate = 2.2; shot.t += dt*rate;
@@ -2011,10 +2068,10 @@ function showMenu(){ mode = 'menu'; camMode = 'menu'; $('menu').classList.remove
   const si = savedInfo(); $('bResume').classList.toggle('hide', !si); if (si) $('bResume').innerHTML = `Resume round<small>${si.txt}</small>`; }
 $('bResume').onclick = () => { ac(); startAmb(); $('menu').classList.add('hide'); $('over').classList.add('hide'); resumeRound(); };
 /* pause menu */
-const inRound = () => ['intro', 'aim', 'address', 'flight', 'holed'].includes(mode);
+const inRound = () => ['intro', 'walk', 'aim', 'address', 'flight', 'holed'].includes(mode);
 function pauseLbls(){ $('pSwing').innerHTML = `Swing: ${{swipe:'Swipe', meter:'Tap meter', hold:'Hold'}[swingMode]}`; $('pDiff').innerHTML = `Difficulty: ${{easy:'Easy', normal:'Normal', pro:'Pro'}[diff]}`;
-  $('pRole').innerHTML = role === 'caddie' ? 'Mode: Caddie only' : 'Mode: Caddie &amp; player'; $('pTalk').textContent = 'Commentary: ' + {voice:'Voice', captions:'Captions', off:'Off'}[talkMode]; $('pGfx').textContent = $('bGfx').textContent; }
-function pauseOpen(){ if (!inRound()) return; PAUSED = true; $('pLb').classList.toggle('hide', !ROUND.career); if (mode === 'address') leaveAddress(); talkStop(); pauseLbls(); $('pauseM').classList.remove('hide'); }
+  $('pRole').innerHTML = role === 'caddie' ? 'Mode: Caddie only' : 'Mode: Caddie &amp; player'; $('pTalk').textContent = 'Commentary: ' + {voice:'Voice', captions:'Captions', off:'Off'}[talkMode]; $('pGfx').textContent = $('bGfx').textContent; $('pWalk').textContent = 'Walk-up before shots: ' + (walkOn ? 'On' : 'Off'); }
+function pauseOpen(){ if (!inRound()) return; if (WALK) walkEnd(); PAUSED = true; $('pLb').classList.toggle('hide', !ROUND.career); if (mode === 'address') leaveAddress(); talkStop(); pauseLbls(); $('pauseM').classList.remove('hide'); }
 function pauseClose(){ PAUSED = false; last = performance.now(); $('pauseM').classList.add('hide'); if (mode === 'aim') showCard(); }
 $('pause').onclick = pauseOpen; $('pResume').onclick = pauseClose;
 $('pCard').onclick = () => cardOpen(); $('pLb').onclick = () => lbOpen(); $('lbClose').onclick = () => $('lbM').classList.add('hide'); $('scClose').onclick = () => $('scoreM').classList.add('hide');
@@ -2022,6 +2079,7 @@ $('bStats').onclick = () => { $('stBody').innerHTML = stLifeHTML(); $('statsM').
 $('pSwing').onclick = () => { const o = ['swipe', 'meter', 'hold']; swingMode = o[(o.indexOf(swingMode) + 1) % 3]; store.set('swing', swingMode); pauseLbls(); };
 $('pDiff').onclick = () => { const o = ['easy', 'normal', 'pro']; diff = o[(o.indexOf(diff) + 1) % 3]; store.set('diff', diff); PRV.key = ''; pauseLbls(); };
 $('pRole').onclick = () => { role = role === 'caddie' ? 'both' : 'caddie'; store.set('role', role); pauseLbls(); };
+$('pWalk').onclick = () => { walkOn = !walkOn; store.set('walk', walkOn); pauseLbls(); };
 $('pTalk').onclick = () => { $('bTalk').onclick(); talkStop(); pauseLbls(); };
 $('pGfx').onclick = () => { $('bGfx').onclick(); pauseLbls(); };
 $('pRestart').onclick = () => { if (!ROUND) return; PAUSED = false; $('pauseM').classList.add('hide'); voiceStop && voiceStop(); startHole(ROUND.hole); };
