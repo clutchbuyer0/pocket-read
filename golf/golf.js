@@ -1792,7 +1792,7 @@ $('pQuit').onclick = () => { saveRound(); PAUSED = false; $('pauseM').classList.
 function begin(daily){ ac(); startAmb(); $('menu').classList.add('hide'); $('over').classList.add('hide'); newRound(daily); }
 $('bCareer').onclick = () => { ac(); startAmb(); carHub(); }; $('bDaily').onclick = () => begin(true); $('bQuick').onclick = () => begin(false);
 $('swingPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; swingMode = b.dataset.s; store.set('swing', swingMode); role = 'both'; store.set('role', role); showMenu(); });
-let simple = store.get('simple', true); document.body.classList.toggle('simple', simple);
+let simple = store.get('simple', false); document.body.classList.toggle('simple', simple);
 function cardPickUI(){ document.querySelectorAll('#cardPick button').forEach(b => b.classList.toggle('on', (b.dataset.k === 'simple') === simple)); document.body.classList.toggle('simple', simple); $('moreShots').textContent = simple ? 'Shape the shot: draw, fade, stinger, flop ▸' : 'Back to the simple card ▴'; }
 $('moreShots').onclick = () => { simple = !simple; store.set('simple', simple); cardPickUI(); };
 $('cardPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; simple = b.dataset.k === 'simple'; store.set('simple', simple); cardPickUI(); });
