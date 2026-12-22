@@ -160,7 +160,9 @@ function makeHole(seed, par, num, lenMul = 1, sp = null, th = null){
     h[ix] = y; cls[ix] = c; }
   /* water level per pond: rim height - .35 */
   for (const w of H.water){ let mn = 1e9; if (w.ocean){ for (let j=0;j<nz;j+=2) for (let i=0;i<nx;i+=2){ const e = ell(w, H.x0 + i, H.z0 + j); if (e > 1.006 && e < 1.03) mn = Math.min(mn, h[j*nx + i]); } w.lvl = (mn < 1e8 ? mn : 0) - 6.5;
-      for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (h[ix] < w.lvl + .2 && ell(w, H.x0 + i, H.z0 + j) < 1.01) cls[ix] = 4; } continue; }
+      for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; const hx = H.x0 + i, hz = H.z0 + j, sz = Math.max(w.a, w.b)*1.7, inPlane = Math.abs(hx - w.x) < sz && Math.abs(hz - w.z) < sz;
+        /* the sea is drawn as a big flat plane: anything below its surface is in the sea, and the shore just above it stays dry */
+        if (inPlane && h[ix] < w.lvl + .05 && (cls[ix] === 2 || cls[ix] === 6)) h[ix] = w.lvl + .12; else if (inPlane && h[ix] < w.lvl + .05) cls[ix] = 4; else if (cls[ix] === 4 && h[ix] >= w.lvl + .05) cls[ix] = 0; } continue; }
     for (let k=0;k<64;k++){ const a = k/64*Math.PI*2, c = Math.cos(w.rot), s2 = Math.sin(w.rot), u = Math.cos(a)*w.a*1.5, v = Math.sin(a)*w.b*1.5, px = w.x + u*s2 + v*c, pz = w.z + u*c - v*s2; mn = Math.min(mn, sampleArr(H, h, px, pz)); } w.lvl = mn - .3;
     for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (h[ix] < w.lvl && ell(w, H.x0 + i, H.z0 + j) < 1.5 && cls[ix] !== 2 && cls[ix] !== 6) cls[ix] = 4; }
     /* dry ground (greens, fringes, banks) never sits under the water surface: lift it just above the pond's level */
