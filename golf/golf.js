@@ -331,7 +331,7 @@ const sky = new THREE.Sky(); sky.scale.setScalar(5000); sky.material.fragmentSha
 const su = sky.material.uniforms; su.turbidity.value = 2.8; su.rayleigh.value = 1.4; su.mieCoefficient.value = .0028; su.mieDirectionalG.value = .8; su.sunPosition.value.copy(SUN);
 su.cloudCoverage.value = .45; su.cloudDensity.value = .5; su.cloudElevation.value = .55;
 scene.add(sky);
-function buildEnv(){ const pm = new THREE.PMREMGenerator(R), es = new THREE.Scene(), sk = new THREE.Sky(); sk.scale.setScalar(5000); for (const k in su) sk.material.uniforms[k].value = su[k].value; sk.material.uniforms.showSunDisc.value = 0; es.add(sk);
+function buildEnv(){ const pm = new THREE.PMREMGenerator(R), es = new THREE.Scene(), sk = new THREE.Sky(); sk.scale.setScalar(5000); for (const k in su) if (sk.material.uniforms[k]) sk.material.uniforms[k].value = su[k].value; sk.material.uniforms.showSunDisc.value = 0; es.add(sk);
   const gnd = new THREE.Mesh(new THREE.CircleGeometry(4000, 32), new THREE.MeshBasicMaterial({color:'#2e4a22'})); gnd.rotation.x = -Math.PI/2; gnd.position.y = -2; es.add(gnd);
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(300, 300, 50, 48, 1, true), new THREE.MeshBasicMaterial({color:'#1d3318', side:THREE.BackSide})); ring.position.y = 22; es.add(ring);
   scene.environment = pm.fromScene(es, 0, .1, 8000).texture; scene.environmentIntensity = .55; pm.dispose(); }
@@ -356,7 +356,7 @@ terrMat.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, TU);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix*vec4(transformed,1.)).xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    varying vec3 vWp; uniform sampler2D uCls; uniform vec4 uBox; uniform float uTime; uniform vec3 uRough; uniform vec3 uDeep; uniform vec3 uSand;` + GLN)
+    varying vec3 vWp; uniform sampler2D uCls; uniform vec4 uBox; uniform float uTime; uniform vec3 uRough; uniform vec3 uDeep; uniform vec3 uSand; uniform float uWet;` + GLN)
   .replace('#include <map_fragment>', `
     vec2 cuv = (vWp.xz - uBox.xy + .5)/uBox.zw; vec4 K = texture2D(uCls, cuv);
     float dist = length(vWp - cameraPosition), near = 1. - smoothstep(3., 40., dist);
@@ -376,9 +376,9 @@ terrMat.onBeforeCompile = sh => {
     c = mix(c, fair, fw); c = mix(c, fringe, fr*(1. - K.g)); c = mix(c, grn, smoothstep(.3, .8, K.g)); c = mix(c, sand, smoothstep(.35, .7, K.b)); c = mix(c, s2l(vec3(.36, .3, .2))*.55, sEdge*.75);
     float grassy = 1. - smoothstep(.3, .7, K.b);
     c *= 1. + (blade - .5)*.28*near*grassy*(1. - .7*K.g) + (n3 - .5)*.08;
-    diffuseColor.rgb = c;`)
+    c *= 1. - .3*uWet; diffuseColor.rgb = c;`)
   .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-    roughnessFactor = mix(.92, .8, smoothstep(.3,.8,K.g)); roughnessFactor = mix(roughnessFactor, 1., smoothstep(.35,.7,K.b));`)
+    roughnessFactor = mix(.92, .8, smoothstep(.3,.8,K.g)); roughnessFactor = mix(roughnessFactor, 1., smoothstep(.35,.7,K.b)); roughnessFactor = mix(roughnessFactor, .66, uWet*.6);`)
   .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
     { float b1 = h2(floor(vWp.xz*vec2(55., 61.))), b2 = h2(floor(vWp.xz*vec2(61., 53.)) + 3.);
       vec3 pn = vec3((b1 - .5)*.35*near*grassy, 0., (b2 - .5)*.35*near*grassy) + vec3((vn(vWp.xz*1.7) - .5)*.25*(1. - grassy), 0., (vn(vWp.xz*1.7 + 9.) - .5)*.25*(1. - grassy)) + vec3(.83, 0., .56)*cos(dot(vWp.xz, vec2(.83, .56))*24. + vn(vWp.xz*.35)*9.)*.18*nr2*(1. - grassy);
@@ -924,6 +924,49 @@ function crowdTick(dt){ CROWD.tClap = Math.max(0, CROWD.tClap - dt); CROWD.tChee
   CROWD.clap += (tc - CROWD.clap)*Math.min(1, dt*6); CROWD.cheer += (th - CROWD.cheer)*Math.min(1, dt*6); crowdU.uClap.value = CROWD.clap; crowdU.uCheer.value = CROWD.cheer; crowdU.uLook.value.copy(ballM.position);
   for (const k of fanClumps){ const near = Math.hypot(cam.position.x - k.x, cam.position.z - k.z) - k.rad < 45; k.hi.visible = near; k.lo.visible = !near; } }
 
+/* ======================= weather =======================
+   Each round gets its own sky: clear, overcast, evening light, or rain. */
+const WX0 = {sun:SUN.clone(), sunC:sun.color.clone(), sunI:sun.intensity, fog:FOGC.clone(), fogD:scene.fog.density, exp:R.toneMappingExposure, envI:scene.environmentIntensity,
+  tu:su.turbidity.value, ra:su.rayleigh.value, mc:su.mieCoefficient.value, cc:su.cloudCoverage.value, cd:su.cloudDensity.value};
+const hemiL = scene.children.find(o => o.isHemisphereLight), WX0h = hemiL ? hemiL.intensity : 0;
+const WXS = {
+  clear:{n:'Clear'},
+  overcast:{n:'Overcast', grey:.7, greyK:.9, sunI:1.1, hemi:.5, envI:.7, exp:.8, fog:'#9aa4aa', fogD:.0011, tu:10, ra:1.6, mc:.01, cc:.8, cd:.7},
+  evening:{n:'Evening', sun:[.72, .14, -.68], sunC:'#ffb27a', sunI:3.6, hemi:.45, envI:.65, exp:1.08, fog:'#c7a993', fogD:.0006, tu:4.5, ra:2.6, mc:.004, cc:.35, cd:.45},
+  rain:{n:'Rain', grey:.85, greyK:.75, sunI:.45, hemi:.4, envI:.45, exp:.62, fog:'#7d868c', fogD:.0019, tu:14, ra:1.8, mc:.012, cc:.85, cd:.8, wet:1}};
+TU.uWet = {value:0};
+/* grey the sky down on dull days (the sky model alone stays too blue and pink) */
+const skyGrey = {value:0}, skyGreyK = {value:1};
+function greySky(m){ m.uniforms.uGrey = skyGrey; m.uniforms.uGreyK = skyGreyK; if (m.fragmentShader.includes('uGrey')) return;
+  m.fragmentShader = 'uniform float uGrey; uniform float uGreyK;\n' + m.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(dot(gl_FragColor.rgb, vec3(.3, .59, .11)))*uGreyK, uGrey);\n#include <tonemapping_fragment>'); m.needsUpdate = true; }
+greySky(sky.material);
+let WX = 'clear';
+function pickWx(seed){ const r = rngF((seed ^ 0x51ed27) >>> 0)(); return r < .56 ? 'clear' : r < .76 ? 'overcast' : r < .9 ? 'evening' : 'rain'; }
+function applyWx(k){ if (!WXS[k]) k = 'clear'; if (k === WX && WX !== 'init') return; WX = k; const w = WXS[k];
+  SUN.copy(w.sun ? new THREE.Vector3(...w.sun).normalize() : WX0.sun); su.sunPosition.value.copy(SUN);
+  sun.color.set(w.sunC || WX0.sunC); sun.intensity = w.sunI ?? WX0.sunI; if (hemiL) hemiL.intensity = w.hemi ?? WX0h;
+  FOGC.set(w.fog || WX0.fog); scene.fog.color.copy(FOGC); scene.fog.density = w.fogD ?? WX0.fogD; R.toneMappingExposure = w.exp ?? WX0.exp;
+  su.turbidity.value = w.tu ?? WX0.tu; su.rayleigh.value = w.ra ?? WX0.ra; su.mieCoefficient.value = w.mc ?? WX0.mc; su.cloudCoverage.value = w.cc ?? WX0.cc; su.cloudDensity.value = w.cd ?? WX0.cd;
+  skyGrey.value = w.grey || 0; skyGreyK.value = w.greyK || 1; buildEnv(); scene.environmentIntensity = w.envI ?? WX0.envI; TU.uWet.value = w.wet ? 1 : 0;
+  rainM.visible = !!w.wet; rainSnd(!!w.wet); }
+/* rain: streaks in a box that follows the camera; world-anchored so they don't swim when the camera turns */
+const rainM = (() => { const N = QL >= 2 ? 2600 : QL >= 1 ? 1600 : 900, pos = new Float32Array(N*6), e = new Float32Array(N*2);
+  for (let i=0;i<N;i++){ const x = Math.random()*40, y = Math.random()*26, z = Math.random()*40; pos.set([x, y, z, x, y, z], i*6); e[i*2] = 0; e[i*2 + 1] = 1; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aEnd', new THREE.BufferAttribute(e, 1));
+  const m = new THREE.ShaderMaterial({transparent:true, depthWrite:false, uniforms:{uTime:TU.uTime, uCam:{value:new THREE.Vector3()}, uWind:{value:new THREE.Vector2()}},
+    vertexShader:`attribute float aEnd; uniform float uTime; uniform vec3 uCam; uniform vec2 uWind; varying float vA;
+      void main(){ vec3 p = position; p.y = mod(p.y - uTime*11., 26.) - 6. + uCam.y; p.xz = mod(p.xz - uCam.xz + vec2(20.), 40.) - 20. + uCam.xz;
+        p.xz += uWind*(26. - mod(position.y - uTime*11., 26.))*.04; p += vec3(uWind.x*.05, .75, uWind.y*.05)*aEnd; vA = mix(.75, .12, aEnd)*(1. - smoothstep(10., 20., distance(p.xz, uCam.xz)));
+        gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.); }`,
+    fragmentShader:'varying float vA; void main(){ gl_FragColor = vec4(.78, .82, .86, vA); }'});
+  const L = new THREE.LineSegments(g, m); L.frustumCulled = false; L.visible = false; L.renderOrder = 5; scene.add(L); return L; })();
+function rainTick(){ if (!rainM.visible) return; rainM.material.uniforms.uCam.value.copy(cam.position); const w = H ? H.wind.v : [0, 0]; rainM.material.uniforms.uWind.value.set(w[0], w[1]); }
+let rainG = null;
+function rainSnd(on){ const a = typeof AC !== 'undefined' && AC; if (!a){ rainSnd.want = on; return; }
+  if (on && !rainG){ const n = a.sampleRate*3, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i=0;i<n;i++) d[i] = Math.random()*2 - 1;
+    const s = a.createBufferSource(); s.buffer = b; s.loop = true; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = .4; const g = a.createGain(); g.gain.value = muted ? 0 : .16; s.connect(f); f.connect(g); g.connect(a.destination); s.start(); rainG = {g, s}; }
+  else if (!on && rainG){ try { rainG.s.stop(); } catch(e){} rainG = null; } }
+
 /* ======================= golfer animation ======================= */
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const GS = {B:[0,0,0], T:[0,1], club:CLUBS[0], off:null, theta:0, hinge:0, putt:false, head:[0,0], visible:true};
@@ -990,7 +1033,7 @@ function tone(f, dur, vol, type = 'sine', f2){ const a = ac(); if (!a || muted) 
 const SND = {hit(c){ if (c.putter){ tone(1800, .05, .15, 'triangle'); noise(.03, 3000, 2, .3); } else { noise(.07, c.wood ? 1400 : 2600, 1.2, .9); tone(c.wood ? 520 : 900, .06, .2, 'triangle'); } },
   land(){ noise(.08, 500, .8, .25); }, cup(){ [0, 90, 170].forEach((d, i) => setTimeout(() => tone(2200 - i*300, .07, .2, 'triangle'), d)); }, splash(){ noise(.6, 900, .5, .6, 'lowpass'); }, tree(){ noise(.35, 2600, .6, .35); },
   clap(){ for (let i=0;i<40;i++) setTimeout(() => noise(.03, 1800 + Math.random()*1500, 1, .12), Math.random()*1400); }};
-function startAmb(){ const a = ac(); if (!a || amb) return; const n = a.sampleRate*4, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); let l = 0; for (let i=0;i<n;i++){ l = l*.995 + (Math.random()*2 - 1)*.02; d[i] = l; }
+function startAmb(){ const a = ac(); if (a && rainSnd.want){ rainSnd.want = false; rainSnd(true); } if (!a || amb) return; const n = a.sampleRate*4, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); let l = 0; for (let i=0;i<n;i++){ l = l*.995 + (Math.random()*2 - 1)*.02; d[i] = l; }
   const s = a.createBufferSource(); s.buffer = b; s.loop = true; const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600; const g = a.createGain(); g.gain.value = muted ? 0 : .5; s.connect(f); f.connect(g); g.connect(a.destination); s.start(); amb = g;
   setInterval(() => { if (!muted && Math.random() < .5){ const f0 = 2500 + Math.random()*2500; for (let i=0;i<2 + Math.floor(Math.random()*3);i++) setTimeout(() => tone(f0, .09, .025, 'sine', f0*1.3), i*130); } }, 3200); }
 
@@ -1014,6 +1057,7 @@ function loadHole(i){ const C = ROUND.course && COURSES[ROUND.course], hi = C ? 
   H = C ? makeHole(hashS(ROUND.course + '#' + hi), ROUND.pars[i], hi + 1, ROUND.lenMul || 1, C.holes[hi], C.th) : makeHole(ROUND.seed + i*7919, ROUND.pars[i], i + 1, ROUND.lenMul || 1); H.wind = holeWind(rngF(ROUND.seed + i*31)); buildTerrain(H); planGallery(H, QL); buildTrees(H); buildWater(H); buildGallery(H);
   pinG.position.set(H.pin[0], H.height(H.pin[0], H.pin[1]), H.pin[1]); }
 function startHole(i){
+  if (!ROUND.wx) ROUND.wx = pickWx(ROUND.seed); applyWx(ROUND.wx);
   ROUND.hole = i; loadHole(i);
   S = {ball:[H.tee[0], H.height(H.tee[0], H.tee[1]) + BR + .03, H.tee[1]], strokes:0, lie:5, prev:null, tee:true, aim:null, club:CLUBS[0], swing:SWINGS[0], cups:0, pace:PACES[1]}; stNew();
   hud(); intro();
@@ -1023,7 +1067,7 @@ function startHole(i){
 const camT = {p:V3(0, 50, -40), l:V3(0, 0, 100)}, camC = {p:V3(), l:V3()};
 let introT = 0, introPath = null;
 function intro(){ mode = 'intro'; camMode = 'intro'; introT = 0; hideCard(); $('hud').classList.remove('hide');
-  const hc = $('holecard'); hc.innerHTML = `${ROUND.course ? `<small>${COURSES[ROUND.course].n}</small>` : ''}<div>HOLE ${H.num}</div><small>Par ${H.par} · ${H.yards} yds · ${windTxt(H.wind).short}</small>`; hc.classList.remove('hide'); $('skip').classList.remove('hide');
+  const hc = $('holecard'); hc.innerHTML = `${ROUND.course ? `<small>${COURSES[ROUND.course].n}</small>` : ''}<div>HOLE ${H.num}</div><small>Par ${H.par} · ${H.yards} yds · ${ROUND.wx && ROUND.wx !== 'clear' ? WXS[ROUND.wx].n + ' · ' : ''}${windTxt(H.wind).short}</small>`; hc.classList.remove('hide'); $('skip').classList.remove('hide');
   if (ROUND.career && ROUND.hole > 0) lbShow(5500);
   ballM.visible = false; golfer.root.visible = false; for (const k in clubGs) clubGs[k].visible = false; bag.visible = false; tracer.visible = false; aimVis(false); setTimeout(() => { if (mode === 'intro' || mode === 'aim') TALK.hole(); }, 600); }
 function endIntro(){ $('lb').classList.add('hide'); $('holecard').classList.add('hide'); $('skip').classList.add('hide'); prepareShot(); }
@@ -1924,7 +1968,7 @@ function frame(now){
   } else if (mode === 'aim' && S){ if (S.putt) readPose(now/1000); else golferPose(ADDR); }
   if (!REPLAY && (mode === 'wait' || mode === 'holed') && REACT && REACT.k !== 'none' && S){ reactPose(REACT.k, (now - REACT.t0)/1000); }
   if (!REPLAY && mode === 'wait' && shot && !shot.putt) drawTracer(shot.sim.pts, 1e9);
-  crowdTick(dt);
+  crowdTick(dt); rainTick();
   if (window.__ph && S) golferPose(window.__ph);
   if (window.__rp && S) window.__rp(now);
   /* camera */
@@ -1995,7 +2039,7 @@ $('bTalk').onclick = () => { const o = ['voice', 'captions', 'off']; talkMode = 
 $('bGfx').onclick = () => { const order = ['auto', 'high', 'med', 'low']; gfxMode = order[(order.indexOf(gfxMode) + 1) % 4]; store.set('gfx', gfxMode); applyGfx(); if (H){ buildWater(H); if (S) buildBlades(H, S.ball[0], S.ball[2]); } };
 const fsToggle = () => { const d = document; if (!d.fullscreenElement) d.documentElement.requestFullscreen?.().catch(() => {}); else d.exitFullscreen?.(); };
 $('fs').onclick = fsToggle; $('bFs2').onclick = fsToggle;
-$('mute').onclick = () => { muted = !muted; store.set('mute', muted); if (muted) talkStop(); if (amb) amb.gain.value = muted ? 0 : .5; $('mute').style.opacity = muted ? .5 : 1; };
+$('mute').onclick = () => { muted = !muted; store.set('mute', muted); if (muted) talkStop(); if (amb) amb.gain.value = muted ? 0 : .5; if (rainG) rainG.g.gain.value = muted ? 0 : .16; $('mute').style.opacity = muted ? .5 : 1; };
 $('mute').style.opacity = muted ? .5 : 1;
 $('oMenu').onclick = showMenu;
 $('oShare').onclick = () => { const t = shareTxt(); (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => { $('oShare').textContent = 'Copied!'; setTimeout(() => $('oShare').textContent = 'Copy result', 1500); }).catch(() => prompt('Copy your result', t)); };
@@ -2006,4 +2050,4 @@ applyGfx(); resize();
 showMenu();
 requestAnimationFrame(frame);
 window.__course = (key, hi) => { nHoles = 18; ROUND = useCourse({daily:false, seed:5, pars:roundPars(rngF(5), 18), scores:[], hole:0, windBase:6, windDir:1, good:0}, key); $('menu').classList.add('hide'); startHole(hi); };
-window.__g = {lbShow, lbOpen, ballPos: () => ballM.position.toArray(), camPos: () => cam.position.toArray(), get camMode(){ return camMode; }, replayStart, get REPLAY(){ return REPLAY; }, cardOpen, endRound, get ROUND(){ return ROUND; }, reactPose, readPose, crowdReact, puttSolve, puttReadBest, puttSpeed, rollTo, puttDir, PSV, PACES, simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
+window.__g = {applyWx, lbShow, lbOpen, ballPos: () => ballM.position.toArray(), camPos: () => cam.position.toArray(), get camMode(){ return camMode; }, replayStart, get REPLAY(){ return REPLAY; }, cardOpen, endRound, get ROUND(){ return ROUND; }, reactPose, readPose, crowdReact, puttSolve, puttReadBest, puttSpeed, rollTo, puttDir, PSV, PACES, simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
