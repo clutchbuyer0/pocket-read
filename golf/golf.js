@@ -390,7 +390,7 @@ terrMat.onBeforeCompile = sh => {
     c *= 1. + (blade - .5)*.28*near*grassy*(1. - .7*K.g) + (n3 - .5)*.08;
     c *= 1. - .3*uWet; diffuseColor.rgb = c;`)
   .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-    roughnessFactor = mix(.92, .8, smoothstep(.3,.8,K.g)); roughnessFactor = mix(roughnessFactor, 1., smoothstep(.35,.7,K.b)); roughnessFactor = mix(roughnessFactor, .66, uWet*.6);`)
+    roughnessFactor = mix(.92, .8, smoothstep(.3,.8,K.g)); roughnessFactor = mix(roughnessFactor, 1., smoothstep(.35,.7,K.b)); roughnessFactor = mix(roughnessFactor, .9, uWet*.6);`)
   .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
     { float b1 = h2(floor(vWp.xz*vec2(55., 61.))), b2 = h2(floor(vWp.xz*vec2(61., 53.)) + 3.);
       vec3 pn = vec3((b1 - .5)*.35*near*grassy, 0., (b2 - .5)*.35*near*grassy) + vec3((vn(vWp.xz*1.7) - .5)*.25*(1. - grassy), 0., (vn(vWp.xz*1.7 + 9.) - .5)*.25*(1. - grassy)) + vec3(.83, 0., .56)*cos(dot(vWp.xz, vec2(.83, .56))*24. + vn(vWp.xz*.35)*9.)*.18*nr2*(1. - grassy);
