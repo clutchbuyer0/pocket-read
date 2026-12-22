@@ -307,7 +307,7 @@ function simulate(H, start, v, o){
       if (sp < .04 && Math.hypot(vx, vz) > sp + .02 && Math.hypot(gx, gz) < S.st){ vx = vz = 0; }
       x += vx*dt; z += vz*dt; y = H.height(x, z) + BR; t += dt;
       const pd = Math.hypot(x - H.pin[0], z - H.pin[1]);
-      if (pd < CUP){ const s2 = Math.hypot(vx, vz); if (s2 < 1.55){ x = H.pin[0]; z = H.pin[1]; y = H.height(x, z) - .06; push(); ev.push({t, type:'cup'}); res = {type:'holed', x, z, y}; break; }
+      if (pd < CUP && !o.noCup){ const s2 = Math.hypot(vx, vz); if (s2 < 1.55){ x = H.pin[0]; z = H.pin[1]; y = H.height(x, z) - .06; push(); ev.push({t, type:'cup'}); res = {type:'holed', x, z, y}; break; }
         else if (!o.lipped){ o.lipped = 1; ev.push({t, type:'lip'}); const a = (o.r() - .5)*.6, c = Math.cos(a), s3 = Math.sin(a); const nvx = (vx*c - vz*s3)*.8, nvz = (vx*s3 + vz*c)*.8; vx = nvx; vz = nvz; } }
     }
     if (t >= rec){ push(); rec += 1/60; }
@@ -970,7 +970,10 @@ function caddieCam(){ const T = shotDir(), rx = -T[1], rz = T[0], B = S.ball; /*
 }
 function flightCam(t){
   const sh = shot, p = ballAt(t), L = sh.sim.landed ? sh.sim.landed : [sh.sim.res.x, sh.sim.res.z], carry = Math.hypot(L[0] - sh.start[0], L[1] - sh.start[2]);
-  if (sh.putt){ const T = shotDir(); const back = 2.4 + clamp(t*.6, 0, 3); camT.p.set(p[0] - sh.T[0]*back + .2, H.height(p[0], p[2]) + .9 + t*.08, p[2] - sh.T[1]*back); camT.l.set(lerp(p[0], H.pin[0], .4), H.height(H.pin[0], H.pin[1]), lerp(p[2], H.pin[1], .4)); return; }
+  if (sh.putt){ const T = sh.T, s0 = sh.start, rx = -T[1], rz = T[0];
+    /* start where the address camera was (behind the ball, on the far side from the golfer); walk up the line only once the ball is well away */
+    const along = (p[0] - s0[0])*T[0] + (p[2] - s0[2])*T[1], fw = Math.max(0, along - 3.5), px = s0[0] - T[0]*4.4 - rx*.35 + T[0]*fw, pz = s0[2] - T[1]*4.4 - rz*.35 + T[1]*fw;
+    camT.p.set(px, H.height(px, pz) + 1.55, pz); const w = .55; camT.l.set(lerp(p[0], H.pin[0], w), lerp(p[1], H.height(H.pin[0], H.pin[1]), w) - .2, lerp(p[2], H.pin[1], w)); return; }
   const tl = sh.sim.landed ? sh.sim.landed[3] : sh.sim.T, cut = carry > 55 ? tl*.62 : 1e9;
   if (t < cut){ const u = smooth(.35, 2.2, t), gy = H.height(p[0], p[2]), ch = V3(p[0] - sh.T[0]*16, Math.max(gy + 3, lerp(gy + 3, p[1] + 2.5, .4)), p[2] - sh.T[1]*16);
     /* keep the landing area in frame: look between the ball and where it is coming down, so the shot reads against the fairway, not empty sky */
@@ -1027,8 +1030,23 @@ function setAim(x, z){ if (!S || mode !== 'aim' || S.putt) return; const B = S.b
 
 /* ======================= the swing ======================= */
 /* M = {p: power 0..1.2 (1 = full swing), tb: backswing s, td: downswing s, path: radians (+ = in-to-out, swiped right)} */
-const PUTT_MAX = d => Math.max(20, d*1.35);
-function puttTargetP(){ const B = S.ball, d = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]), dec = SURF[H.lie(B[0], B[2])].dec; return Math.sqrt(2*dec*(d + S.pace.e))/Math.sqrt(2*.62*PUTT_MAX(d)); }
+/* putting: the stroke meter is in DISTANCE, not ball speed, and its target already allows for uphill, downhill and break.
+   PSV.v = the speed that rolls the ball exactly (distance + pace) along the aimed line on this green */
+const PSV = {key:'', v:1, D:1, M:3, read:null, rkey:''};
+function puttDir(cups){ const B = S.ball, T = shotDir(), rgt = [-T[1], T[0]], off = cups*.108, tx = H.pin[0] + rgt[0]*off, tz = H.pin[1] + rgt[1]*off; let dx = tx - B[0], dz = tz - B[2]; const l = Math.hypot(dx, dz) || 1; return [dx/l, dz/l]; }
+function rollTo(dir, sp, cup){ const B = S.ball; return simulate(H, [B[0], B[1], B[2]], [dir[0]*sp, 0, dir[1]*sp], {roll:true, wind:[0, 0], cl:0, spin:0, r:() => .5, noCup:!cup}); }
+function solvePutt(cups, D){ const B = S.ball, u = puttDir(0); let lo = .05, hi = 9;
+  for (let i=0;i<26;i++){ const m = (lo + hi)/2, s = rollTo(puttDir(cups), m, false).res, a = (s.x - B[0])*u[0] + (s.z - B[2])*u[1]; if (s.type !== 'stop' || a > D) hi = m; else lo = m; } return (lo + hi)/2; }
+function puttSolve(){ const B = S.ball, d = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]), key = B.join() + '|' + S.cups + '|' + S.pace.k;
+  if (PSV.key !== key){ PSV.key = key; PSV.D = d + S.pace.e; PSV.M = Math.max(3, PSV.D*1.6); PSV.v = solvePutt(S.cups, PSV.D); } return PSV; }
+/* the caddie's read: the aim (in half cups) whose roll at this pace comes closest to the middle of the hole */
+function puttReadBest(){ const B = S.ball, key = B.join() + '|' + S.pace.k; if (PSV.rkey === key) return PSV.read; PSV.rkey = key;
+  const d = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]), D = d + S.pace.e; let best = 0, bd = 1e9;
+  for (let c=-14;c<=14;c+=.5){ const v = solvePutt(c, D), P = rollTo(puttDir(c), v, false).pts; let m = 1e9; for (const p of P){ const q = Math.hypot(p[0] - H.pin[0], p[2] - H.pin[1]); if (q < m) m = q; } if (m < bd - 1e-4 || (Math.abs(m - bd) < 1e-4 && Math.abs(c) < Math.abs(best))){ bd = m; best = c; } }
+  PSV.read = best; return best; }
+const PUTT_MAX = d => puttSolve().M;
+function puttTargetP(){ const s = puttSolve(); return s.D/s.M; }
+function puttSpeed(p){ const s = puttSolve(); return s.v*Math.sqrt(Math.max(0, p)*s.M/s.D); }
 function targetP(){ return S.putt ? puttTargetP() : S.swing.p; }
 function grade(M){ const ratio = M.tb/Math.max(.04, M.td), te = Math.log(ratio/3), slow = M.td > .42;
   const tempo = slow ? 'Slow' : te > .45 ? 'Quick' : te < -.45 ? 'Lazy' : Math.abs(te) < .2 ? 'Perfect' : 'Good';
@@ -1046,7 +1064,7 @@ function hit(M){
     const tx = H.pin[0] + rgt[0]*off, tz = H.pin[1] + rgt[1]*off;
     let dx = tx - B[0], dz = tz - B[2]; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
     const ang = gauss(r)*.0025*kS + clamp(M.path, -.3, .3)*.06 - Gd.te*.004, ca = Math.cos(ang), sa = Math.sin(ang), ddx = dx*ca - dz*sa, ddz = dx*sa + dz*ca;
-    const sp = Math.sqrt(2*.62*PUTT_MAX(dist))*clamp(M.p, 0, 1.1)*(1 + gauss(r)*.012*kS)*(Gd.slow ? .97 : 1);
+    const sp = puttSpeed(clamp(M.p, 0, 1.1))*(1 + gauss(r)*.01*kS)*(Gd.slow ? .985 : 1);
     v = [ddx*sp, 0, ddz*sp]; o = {roll:true, wind:[0, 0], cl:0, spin:0, r};
   } else {
     const sw = curSpec(), shp = S.shape || SHAPES[0], lf = lieFactor(S.lie, c, dPin), base = speedFor(c, sw)/Math.pow(sw.p, .82), mis = r() < .02*kS + Math.max(0, M.p - 1)*.25 + Math.abs(Gd.te)*.03;
@@ -1181,7 +1199,10 @@ function updateCard(){ if (!S) return; const B = S.ball, T = shotDir(), dPin = M
     $('iWind').innerHTML = Math.abs(side) < .003 ? 'Straight' : `${(Math.abs(side)*100).toFixed(1)}%`; $('iWind2').textContent = Math.abs(side) < .003 ? 'Little break' : side > 0 ? 'Falls to the left' : 'Falls to the right';
     $('iWind').previousElementSibling.textContent = 'Side slope';
     $('iLie').textContent = LIE[H.lie(B[0], B[2])]; $('iLie2').textContent = 'Stimp 11';
-    $('aimTxt').textContent = S.cups === 0 ? 'Center cup' : `${Math.abs(S.cups)} cup${Math.abs(S.cups) === 1 ? '' : 's'} ${S.cups > 0 ? 'right' : 'left'}`;
+    const cupTxt = c => c === 0 ? 'Center cup' : `${Math.abs(c)} cup${Math.abs(c) === 1 ? '' : 's'} ${c > 0 ? 'right' : 'left'}`;
+    $('aimTxt').textContent = cupTxt(S.cups);
+    /* the caddie's read, except on Pro */
+    const rd = diff === 'pro' ? null : puttReadBest(); $('aimRead').textContent = rd === null ? '' : rd === S.cups ? 'Aimed on the caddie read ✓' : `Caddie read: ${cupTxt(rd).toLowerCase()} · tap to aim`; $('aimRead').dataset.c = rd ?? '';
     return; }
   $('iWind').previousElementSibling.textContent = 'Wind';
   const fb = greenFB(); $('iDistL').textContent = 'To pin'; $('iDist').textContent = `${yd(dPin)} yds`;
@@ -1200,6 +1221,8 @@ $('clubs').addEventListener('click', e => { const b = e.target.closest('button')
 $('swings').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.swing = SWINGS.find(s => s.k === b.dataset.k); showCard(); });
 $('shapes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.h){ if (!b.classList.contains('dim')) S.height = HEIGHTS.find(h => h.k === b.dataset.h); } else S.shape = SHAPES.find(s => s.k === b.dataset.k); showCard(); });
 $('paces').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.pace = PACES.find(s => s.k === b.dataset.k); showCard(); });
+$('aimRead').onclick = () => { const c = parseFloat($('aimRead').dataset.c); if (!isNaN(c)){ S.cups = c; updateCard(); } };
+$('paces').addEventListener('click', () => setTimeout(updateCard, 0));
 $('aL').onclick = () => { S.cups = Math.max(-20, S.cups - .5); updateCard(); }; $('aR').onclick = () => { S.cups = Math.min(20, S.cups + .5); updateCard(); };
 $('bGo').onclick = enterAddress;
 $('skip').onclick = () => { if (mode === 'intro') endIntro(); };
@@ -1284,7 +1307,7 @@ function overlay(){ ov.setTransform(lastPR, 0, 0, lastPR, 0, 0); ov.clearRect(0,
   const tag = (p, txt, col = '#fff') => { if (!p) return; const w2 = ov.measureText(txt).width + 14; ov.fillStyle = '#000b'; ov.beginPath(); ov.roundRect ? ov.roundRect(p[0] - w2/2, p[1] - 30, w2, 22, 11) : ov.rect(p[0] - w2/2, p[1] - 30, w2, 22); ov.fill(); ov.fillStyle = col; ov.fillText(txt, p[0], p[1] - 14); };
   if (mode === 'aim' && !S.putt && S.aim){ const y = H.height(S.aim[0], S.aim[1]); tag(proj(S.aim[0], y + 1, S.aim[1]), `${yd(Math.hypot(S.aim[0] - S.ball[0], S.aim[1] - S.ball[2]))} yds`, '#ffe27a'); }
   if ((mode === 'aim' || mode === 'flight') && !S.putt){ const y = H.height(H.pin[0], H.pin[1]); const p = proj(H.pin[0], y + 2.6, H.pin[1]); if (p && camMode !== 'intro') tag(p, mode === 'flight' ? 'PIN' : `${yd(Math.hypot(H.pin[0] - S.ball[0], H.pin[1] - S.ball[2]))}`); }
-  if ((mode === 'aim' || mode === 'address') && S.putt){ const T = shotDir(), rgt = [-T[1], T[0]], off = S.cups*.108, ax = H.pin[0] + rgt[0]*off*-1, az = H.pin[1] + rgt[1]*off*-1; const p = proj(ax, H.height(ax, az) + .02, az);
+  if ((mode === 'aim' || mode === 'address') && S.putt){ const T = shotDir(), rgt = [-T[1], T[0]], off = S.cups*.108, ax = H.pin[0] + rgt[0]*off, az = H.pin[1] + rgt[1]*off; const p = proj(ax, H.height(ax, az) + .02, az);
     if (p){ ov.strokeStyle = '#ffe27a'; ov.lineWidth = 2.5; ov.beginPath(); ov.arc(p[0], p[1], 9, 0, 7); ov.stroke(); ov.beginPath(); ov.moveTo(p[0], p[1] - 22); ov.lineTo(p[0], p[1] - 10); ov.stroke(); } }
 }
 
@@ -1663,18 +1686,18 @@ function resumeRound(){ const si = savedInfo(); if (!si) return; const sv = si.s
 /* slope arrows on the green and the first part of the putt's roll */
 const PRV = {key:'', pts:null};
 function puttRead(){ const B = S.ball, P = H.pin, dx = P[0] - B[0], dz = P[1] - B[2], d = Math.hypot(dx, dz) || 1, ux = dx/d, uz = dz/d, rx = -uz, rz = ux;
-  const st = clamp(d/7, .55, 1.6), wd = Math.max(1.6, d*.32); ov.save(); ov.lineCap = 'round';
+  const st = clamp(d/5, .8, 2.2), wd = Math.max(1.2, d*.22); ov.save(); ov.lineCap = 'round';
   for (let a=-1; a<=d + 1.5; a+=st) for (let b=-wd; b<=wd + 1e-6; b+=st){ const x = B[0] + ux*a + rx*b, z = B[2] + uz*a + rz*b, lie = H.lie(x, z); if (lie !== 2 && lie !== 6) continue;
     const g = H.grad(x, z), m = Math.hypot(g[0], g[1]); if (m < .004) continue; const L = st*.42, ex = -g[0]/m*L, ez = -g[1]/m*L, y = H.height(x, z) + .02;
     const p0 = proj(x - ex*.5, y, z - ez*.5), p1 = proj(x + ex*.5, H.height(x + ex*.5, z + ez*.5) + .02, z + ez*.5); if (!p0 || !p1) continue;
-    const k = clamp((m - .004)/.03, 0, 1), col = `rgba(${255}, ${Math.round(255 - k*140)}, ${Math.round(255 - k*230)}, ${.35 + k*.5})`, hx = p1[0] - p0[0], hy = p1[1] - p0[1], hl = Math.hypot(hx, hy); if (hl < 3) continue;
+    const k = clamp((m - .004)/.03, 0, 1), col = `rgba(255, ${Math.round(255 - k*120)}, ${Math.round(255 - k*200)}, ${.28 + k*.42})`, hx = p1[0] - p0[0], hy = p1[1] - p0[1], hl = Math.hypot(hx, hy); if (hl < 3) continue;
     ov.strokeStyle = col; ov.lineWidth = 2; ov.beginPath(); ov.moveTo(p0[0], p0[1]); ov.lineTo(p1[0], p1[1]); const nx = hx/hl, ny = hy/hl, hs = Math.min(6, hl*.45);
     ov.moveTo(p1[0] - nx*hs - ny*hs*.6, p1[1] - ny*hs + nx*hs*.6); ov.lineTo(p1[0], p1[1]); ov.lineTo(p1[0] - nx*hs + ny*hs*.6, p1[1] - ny*hs - nx*hs*.6); ov.stroke(); }
   /* preview roll: none on Pro, half on Normal, all of it on Easy */
   const frac = diff === 'pro' ? 0 : diff === 'easy' ? 1 : .5;
   if (frac && mode === 'aim'){ const key = B.join() + '|' + S.cups + '|' + S.pace.k; if (PRV.key !== key){ PRV.key = key;
       const T = shotDir(), rgt = [-T[1], T[0]], off = S.cups*.108, tx = P[0] + rgt[0]*off, tz = P[1] + rgt[1]*off; let ex = tx - B[0], ez = tz - B[2]; const l = Math.hypot(ex, ez) || 1; ex /= l; ez /= l;
-      const sp = Math.sqrt(2*.62*PUTT_MAX(d))*puttTargetP(); PRV.pts = simulate(H, [B[0], B[1], B[2]], [ex*sp, 0, ez*sp], {roll:true, wind:[0, 0], cl:0, spin:0, r:() => .5}).pts; }
+      const sp = puttSolve().v; PRV.pts = simulate(H, [B[0], B[1], B[2]], [ex*sp, 0, ez*sp], {roll:true, wind:[0, 0], cl:0, spin:0, r:() => .5}).pts; }
     const pts = PRV.pts, n = Math.max(2, Math.floor(pts.length*frac)); ov.setLineDash([2, 7]); ov.lineWidth = 3; ov.strokeStyle = 'rgba(120,220,255,.95)'; ov.beginPath(); let on = false;
     for (let i=0;i<n;i+=2){ const q = proj(pts[i][0], pts[i][1] + .01, pts[i][2]); if (!q){ on = false; continue; } on ? ov.lineTo(q[0], q[1]) : ov.moveTo(q[0], q[1]); on = true; } ov.stroke(); ov.setLineDash([]); }
   ov.restore(); }
@@ -1779,4 +1802,4 @@ applyGfx(); resize();
 showMenu();
 requestAnimationFrame(frame);
 window.__course = (key, hi) => { nHoles = 18; ROUND = useCourse({daily:false, seed:5, pars:roundPars(rngF(5), 18), scores:[], hole:0, windBase:6, windDir:1, good:0}, key); $('menu').classList.add('hide'); startHole(hi); };
-window.__g = {simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
+window.__g = {puttSolve, puttReadBest, puttSpeed, rollTo, puttDir, PSV, PACES, simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
