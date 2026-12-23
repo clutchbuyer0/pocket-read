@@ -2044,13 +2044,14 @@ const FP = {eye:new THREE.Vector3(), look:new THREE.Vector3(), on:false, hid:nul
 const fpV = new THREE.Vector3(), fpV2 = new THREE.Vector3(), fpE = new THREE.Vector3();
 function fpActive(){ return VIEW !== 'tv' && S && H && !REPLAY && !WALK && (camMode === 'caddie' || camMode === 'flight') && ['aim', 'address', 'flight', 'roll', 'wait'].includes(mode); }
 function fpHide(who){ if (FP.hid === who) return; fpShowAll(); FP.hid = who; if (!who) return;
-  const A = who === 'golfer' ? golfer : caddieA; A.root.traverse(o => { if (o.isMesh && o.visible){ (FP.hidList || (FP.hidList = [])).push(o); o.visible = false; } });
+  const A = who === 'caddie' ? caddieA : golfer; A.root.traverse(o => { if (o.isMesh && o.visible){ (FP.hidList || (FP.hidList = [])).push(o); o.visible = false; } });
+  if (who === 'golferF') return; /* full swings: his own legs and arms would fill the view, so you see just the club (a separate model) and the ball */
   if (who === 'golfer'){ /* keep his arms, hands and the club: you see them below you, like real life */ golfer.mesh.visible = true; FP.hidList = FP.hidList.filter(o => o !== golfer.mesh); for (const o of FP.hidList) if (!golfer.B.head.getObjectById(o.id)) o.visible = true; FP.hidList = FP.hidList.filter(o => golfer.B.head.getObjectById(o.id)); } }
 function fpShowAll(){ if (FP.hidList) for (const o of FP.hidList) o.visible = true; FP.hidList = null; FP.hid = null; }
 /* eye point: just in front of the face, from the head bone */
 function eyeOf(A, fwd){ return A.B.head.localToWorld(fpE.set(0, .055, fwd)); }
 function fpCam(dt){ const B = S.ball, T = shotDir(), a = S.aim || H.pin, flying = mode === 'flight' || mode === 'roll' || mode === 'wait';
-  const golferV = VIEW === 'golfer'; fpHide(golferV ? 'golfer' : 'caddie');
+  const golferV = VIEW === 'golfer'; fpHide(golferV ? (S.putt ? 'golfer' : 'golferF') : 'caddie');
   if (!golferV){ caddieA.root.visible = true; bag.visible = true; caddiePlace(B, T, performance.now()/1000); }
   golfer.root.updateMatrixWorld(true); caddieA.root.updateMatrixWorld(true);
   const e = eyeOf(golferV ? golfer : caddieA, golferV ? .13 : .12);
