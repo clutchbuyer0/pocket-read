@@ -138,15 +138,20 @@ function makeHole(seed, par, num, lenMul = 1, sp = null, th = null){
     return gH0 + H.gslope[0]*dx + H.gslope[1]*dz + t.a*Math.exp(-((x-tx)**2 + (z-tz)**2)/(t.s*t.s)); };
   H.greenH = greenH;
   const h = new Float32Array(nx*nz), cls = new Uint8Array(nx*nz);
+  const baseY = (ix, px, pz) => { const s = S[ix], ad = Math.abs(D[ix]), trend = H.elev*smooth(Ltot*.15, Ltot*.95, s);
+    const inFw = s > H.fwStart && s < H.fwEnd ? 1 - smooth(H.fw/2 - 3, H.fw/2 + 6, ad) : 0, amp = lerp(1.25, .4, inFw)*(1 + smooth(H.fw/2 + 20, H.fw/2 + 60, ad)*1.4);
+    return trend + N(px/90, pz/90, 3)*3.2*amp*(th.hills || 1) + N(px/22, pz/22, 2)*.5*amp*(th.bumps || 1) + N(px/7, pz/7, 1)*.08; };
+  /* the tee box sits on the ground around it, a little raised: never sunk below the land in front (it was a fixed
+     height, which on hilly holes left the tee in a pit and the drive hit its wall) */
+  const teeY = (() => { let mx = -1e9, sum = 0, n = 0; for (let dz = -12; dz <= 30; dz += 3) for (let dx = -6; dx <= 6; dx += 3){ const i = Math.round(H.tee[0] + dx - H.x0), j = Math.round(H.tee[1] + dz - H.z0); if (i < 0 || j < 0 || i >= nx || j >= nz) continue;
+      const y = baseY(j*nx + i, H.x0 + i, H.z0 + j); sum += y; n++; if (dz > 4) mx = Math.max(mx, y); } const avg = n ? sum/n : .5; return Math.max(avg, mx - .6) + .35; })();
   for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i, px = H.x0 + i, pz = H.z0 + j, s = S[ix], d = D[ix], ad = Math.abs(d);
-    const trend = H.elev*smooth(Ltot*.15, Ltot*.95, s);
     const inFw = s > H.fwStart && s < H.fwEnd ? 1 - smooth(H.fw/2 - 3, H.fw/2 + 6, ad) : 0;
-    const amp = lerp(1.25, .4, inFw)*(1 + smooth(H.fw/2 + 20, H.fw/2 + 60, ad)*1.4);
-    let y = trend + N(px/90, pz/90, 3)*3.2*amp*(th.hills || 1) + N(px/22, pz/22, 2)*.5*amp*(th.bumps || 1) + N(px/7, pz/7, 1)*.08;
+    let y = baseY(ix, px, pz);
     /* tee box */
     const tl = Math.abs(px - H.tee[0]) < 7 && pz > H.tee[1] - 14 && pz < H.tee[1] + 6;
     const tw = 1 - smooth(0, 6, Math.max(Math.abs(px - H.tee[0]) - 6, -(pz - H.tee[1] + 13), pz - H.tee[1] - 5));
-    y = lerp(y, .5 + N(0, 0)*0, tw);
+    y = lerp(y, teeY, tw);
     /* green */
     const q = gq(px, pz), gw = 1 - smooth(1.0, 1.55, q);
     y = lerp(y, greenH(px, pz) - smooth(1.0, 1.5, q)*.35, gw);
@@ -589,19 +594,39 @@ bladeMat.onBeforeCompile = sh => { sh.uniforms.uTime = TU.uTime;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
     { vec3 ip = instanceMatrix[3].xyz; float w = sin(uTime*2.1 + ip.x*1.7 + ip.z*1.3)*.5 + .5; transformed.x += position.y*position.y*(.25 + .2*w); }`); };
 let blades = null;
+/* Rebuilt each time the ball comes to rest, so it has to be quick: one mesh is kept and refilled in place, and
+   the matrices and colours are written straight into its buffers (this used to take a noticeable pause on phones). */
+const sRGBtoLin = v => v <= .04045 ? v/12.92 : Math.pow((v + .055)/1.055, 2.4);
+/* each blade's random shape (spot in the disc, lean, turn, height, shade) is worked out once; a rebuild only looks up the ground under it */
+let BLP = null;
+function bladePattern(N){ if (BLP && BLP.N === N) return BLP; const M = Math.ceil(N*1.6), r = rngF(911), P = {N, M, ox:new Float32Array(M), oz:new Float32Array(M), rr:new Float32Array(M), hr:new Float32Array(M), rot:new Float32Array(M*9), v:new Float32Array(M)};
+  for (let i=0;i<M;i++){ const a = r()*Math.PI*2, rr = Math.sqrt(r())*11; P.ox[i] = Math.cos(a)*rr; P.oz[i] = Math.sin(a)*rr; P.rr[i] = rr; P.hr[i] = r();
+    const ax = (r() - .5)*.6, ay = r()*6.28, az = (r() - .5)*.6, ca = Math.cos(ax), sa = Math.sin(ax), cb = Math.cos(ay), sb = Math.sin(ay), cc = Math.cos(az), sc = Math.sin(az), o = i*9;
+    P.rot.set([cb*cc, ca*sc + sa*sb*cc, sa*sc - ca*sb*cc, -cb*sc, ca*cc - sa*sb*sc, sa*cc + ca*sb*sc, sb, -sa*cb, ca*cb], o);
+    const v = .8 + r()*.4; P.v[i] = v*v*Math.sqrt(v)*.97 + .03*v; }
+  return BLP = P; }
 function buildBlades(H, cx, cz){
-  if (blades){ holeObjs.remove(blades); blades.dispose(); blades = null; }
-  const N = QL >= 2 ? 90000 : QL === 1 ? 30000 : 0; if (!N) return;
-  const im = new THREE.InstancedMesh(bladeGeo, bladeMat, N), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), r = rngF(Math.floor(cx*13 + cz*7) >>> 0);
-  let n = 0;
-  for (let i=0;i<N*1.6 && n < N;i++){ const a = r()*Math.PI*2, rr = Math.sqrt(r())*11, x = cx + Math.cos(a)*rr, z = cz + Math.sin(a)*rr, lie = H.lie(x, z);
+  const N = QL >= 2 ? 70000 : QL === 1 ? 30000 : 0;
+  if (blades && (blades.userData.N !== N || !N)){ holeObjs.remove(blades); blades.dispose(); blades = null; }
+  if (!N) return;
+  if (!blades){ blades = new THREE.InstancedMesh(bladeGeo, bladeMat, N); blades.userData.N = N; blades.setColorAt(0, new THREE.Color()); blades.receiveShadow = true; blades.frustumCulled = true; }
+  if (blades.parent !== holeObjs) holeObjs.add(blades);
+  const im = blades, A = im.instanceMatrix.array, CA = im.instanceColor.array, P = bladePattern(N), th = H.theme || {};
+  const lin = c => c.map(sRGBtoLin), BF = lin([.3, .5, .17]), BD = lin(th.deep || [.33, .36, .15]), BR2 = lin(th.rough || [.27, .4, .14]);
+  const start = (Math.floor(cx*13 + cz*7) >>> 0) % P.M; let n = 0, ymin = 1e9, ymax = -1e9;
+  for (let t=0;t<P.M && n < N;t++){ const i = (start + t) % P.M, x = cx + P.ox[i], z = cz + P.oz[i], lie = H.lie(x, z);
     if (lie === 2 || lie === 3 || lie === 4) continue;
-    const fade = 1 - (rr/11)**3, hgt = fade*(lie === 0 ? .06 + r()*.07 : lie === 7 ? .1 + r()*.12 : lie === 6 ? .025 + r()*.015 : .022 + r()*.018);
-    e.set((r() - .5)*.6, r()*6.28, (r() - .5)*.6); m.compose(new THREE.Vector3(x, H.height(x, z) - .005, z), q.setFromEuler(e), new THREE.Vector3(1, hgt, 1)); im.setMatrixAt(n, m);
-    const th = H.theme || {}, base = lie === 1 || lie === 5 || lie === 6 ? [.3, .5, .17] : lie === 7 ? (th.deep || [.33, .36, .15]) : (th.rough || [.27, .4, .14]), v = .8 + r()*.4;
-    c.setRGB(base[0]*v, base[1]*v, base[2]*v, THREE.SRGBColorSpace); im.setColorAt(n++, c); }
-  im.count = n; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.receiveShadow = true; holeObjs.add(im); blades = im;
+    const rr = P.rr[i]/11, fade = 1 - rr*rr*rr, q = P.hr[i], h = fade*(lie === 0 ? .06 + q*.07 : lie === 7 ? .1 + q*.12 : lie === 6 ? .025 + q*.015 : .022 + q*.018);
+    const y = H.height(x, z) - .005, o = n*16, R9 = P.rot, p = i*9;
+    A[o] = R9[p]; A[o+1] = R9[p+1]; A[o+2] = R9[p+2]; A[o+3] = 0; A[o+4] = R9[p+3]*h; A[o+5] = R9[p+4]*h; A[o+6] = R9[p+5]*h; A[o+7] = 0;
+    A[o+8] = R9[p+6]; A[o+9] = R9[p+7]; A[o+10] = R9[p+8]; A[o+11] = 0; A[o+12] = x; A[o+13] = y; A[o+14] = z; A[o+15] = 1; if (y < ymin) ymin = y; if (y > ymax) ymax = y;
+    const base = lie === 1 || lie === 5 || lie === 6 ? BF : lie === 7 ? BD : BR2, vl = P.v[i], k = n*3; CA[k] = base[0]*vl; CA[k+1] = base[1]*vl; CA[k+2] = base[2]*vl; n++; }
+  im.count = n; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+  if (!im.boundingSphere) im.boundingSphere = new THREE.Sphere(); im.boundingSphere.center.set(cx, (ymin + ymax)/2 || 0, cz); im.boundingSphere.radius = 11.5 + Math.max(0, (ymax - ymin)/2);
 }
+
+/* Compile every shader the game can use before play starts, so the first swing, tracer or replay doesn't pause to build one. */
+function warmShaders(){ const hid = []; scene.traverse(o => { if (!o.visible){ hid.push(o); o.visible = true; } }); try { R.compile(scene, cam); } catch(e){} for (const o of hid) o.visible = false; }
 
 /* ---------- pin, flag, cup ---------- */
 const flagU = {uTime:TU.uTime, uWind:{value:new THREE.Vector2(1, 0)}};
@@ -784,7 +809,8 @@ function setupPost(){ const rt = new THREE.WebGLRenderTarget(1, 1, {type:THREE.H
 let sharpP = null;
 setupPost();
 let W = 1, Hh = 1, lastPR = 0;
-function resize(){ W = innerWidth; Hh = innerHeight; const dpr = Math.min(devicePixelRatio || 1, QL >= 2 ? 3 : QL === 1 ? 1.5 : 1), budget = QL >= 2 ? 9e6 : QL === 1 ? 2.2e6 : 1.1e6, pr = Math.min(dpr, Math.sqrt(budget/(W*Hh)));
+const COARSE = matchMedia && matchMedia('(pointer: coarse)').matches;
+function resize(){ W = innerWidth; Hh = innerHeight; const dpr = Math.min(devicePixelRatio || 1, QL >= 2 ? (COARSE ? 2 : 3) : QL === 1 ? 1.5 : 1), budget = QL >= 2 ? (COARSE ? 4.2e6 : 9e6) : QL === 1 ? 2.2e6 : 1.1e6, pr = Math.min(dpr, Math.sqrt(budget/(W*Hh)));
   R.setPixelRatio(pr); R.setSize(W, Hh, false); composer.setPixelRatio(pr); composer.setSize(W, Hh); if (sharpP){ sharpP.uniforms.uPx.value.set(1/(W*pr), 1/(Hh*pr)); sharpP.enabled = QL >= 1; } cam.aspect = W/Hh; cam.fov = W < Hh ? 62 : 46; cam.updateProjectionMatrix();
   const cv = $('cv'); cv.width = W*pr; cv.height = Hh*pr; lastPR = pr; }
 addEventListener('resize', resize);
@@ -1166,7 +1192,7 @@ function loadHole(i){ const C = ROUND.course && COURSES[ROUND.course], hi = C ? 
   pinG.position.set(H.pin[0], H.height(H.pin[0], H.pin[1]), H.pin[1]); flagTex.draw(ROUND && ROUND.hole != null ? ROUND.hole + 1 : 1); }
 function startHole(i){
   if (!ROUND.wx) ROUND.wx = pickWx(ROUND.seed); applyWx(ROUND.wx);
-  ROUND.hole = i; loadHole(i);
+  ROUND.hole = i; loadHole(i); if (!window.__shw){ window.__shw = 1; warmShaders(); }
   S = {ball:[H.tee[0], H.height(H.tee[0], H.tee[1]) + BR + .03, H.tee[1]], strokes:0, lie:5, prev:null, tee:true, aim:null, club:CLUBS[0], swing:SWINGS[0], cups:0, pace:PACES[1]}; stNew();
   hud(); intro();
 }
