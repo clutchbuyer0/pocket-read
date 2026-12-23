@@ -1274,7 +1274,7 @@ function prepareShot(){ REACT = null;
   const T = shotDir(); placeGolfer(B, T, S.club, S.putt);
   teeM.visible = S.lie === 5 && !S.putt && S.swing && S.swing.k !== 'chip'; teeM.position.set(B[0], H.height(B[0], B[2]), B[2]); teeM.rotation.set((Math.random() - .5)*.06, 0, (Math.random() - .5)*.06); golfer.root.visible = true; bag.visible = !S.putt; caddieA.root.visible = !S.putt; ballM.visible = true; ballM.position.set(B[0], B[1], B[2]); tracer.visible = false;
   buildBlades(H, B[0], B[2]);
-  hud(); const go = () => { showCard(); aimVis(true); setTimeout(() => { if (mode === 'aim') TALK.setup(); }, 500); };
+  hud(); const go = () => { if (diff === 'easy' && !S.putt && S.swing.k === 'full') cadApply(); showCard(); aimVis(true); setTimeout(() => { if (mode === 'aim') TALK.setup(); }, 500); };
   if (walkWanted()) walkStart(go); else go();
 }
 function aimVis(on){ aimRing.visible = aimDot.visible = aimBeam.visible = carryRing.visible = on && !S?.putt; puttLine.visible = on && !!S?.putt; }
@@ -1468,15 +1468,15 @@ function updateCard(){ if (!S) return; const B = S.ball, T = shotDir(), dPin = M
   const w = windTxt(H.wind, T); $('iWind').innerHTML = (w.ang != null ? arrowSvg(w.ang) : '') + w.short; $('iWind2').textContent = w.rel || '';
   const ah = a ? H.height(a[0], a[1]) : ph, el2 = ah - (B[1] - BR); $('iElev').textContent = `${el2 >= 0 ? '+' : ''}${Math.round(el2*FT)} ft`; $('iElev2').textContent = Math.abs(el2) < 1 ? 'Level' : el2 > 0 ? 'Uphill to target' : 'Downhill to target';
   $('iLie').textContent = LIE[S.lie]; const lf = lieFactor(S.lie, S.club, dPin); $('iLie2').textContent = S.lie === 3 && dPin < 35 ? 'Splash it out' : lf.c < .99 ? `Comes out ${Math.round((1 - lf.c)*100)}% short` : 'Clean';
-  $('aimTip').textContent = `Target ${yd(ad)} yds. ${S.club.n}${S.swing.k === 'full' ? '' : ', ' + S.swing.n.toLowerCase()}${S.height && S.height.k !== 'mid' && !FIXH.includes(S.swing.k) ? ', ' + S.height.n.toLowerCase() : ''}${S.shape && S.shape.t ? ', ' + S.shape.n.toLowerCase() : ''}: carries ${Math.round(stockCarry(S.club, S.swing))} with no wind.`;
+  $('aimTip').textContent = `Target ${yd(ad)} yds. ${S.club.n}${S.swing.k === 'full' ? '' : ', ' + S.swing.n.toLowerCase()}${S.height && S.height.k !== 'mid' && !FIXH.includes(S.swing.k) ? ', ' + S.height.n.toLowerCase() : ''}${S.shape && S.shape.t ? ', ' + S.shape.n.toLowerCase() : ''}: carries ${Math.round(stockCarry(S.club, S.swing))} with no wind.`; cadShow();
   /* markers */
   if (a){ const y = H.height(a[0], a[1]); aimRing.position.set(a[0], y + .05, a[1]); aimDot.position.set(a[0], y + .06, a[1]); const sc = clamp(ad/40, .6, 4); aimRing.scale.setScalar(sc); aimDot.scale.setScalar(sc);
     aimBeam.position.set(a[0], y + 15, a[1]); aimBeam.scale.set(sc, 30, sc);
     const cr = stockCarry(S.club, S.swing)/YD, cx = B[0] + T[0]*cr, cz = B[2] + T[1]*cr; carryRing.position.set(cx, H.height(cx, cz) + .05, cz); carryRing.scale.setScalar(clamp(cr/40, .6, 4)); }
 }
 $('clubs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.club = CLUBS.find(c => c.k === b.dataset.k); if (S.club.putter){ S.putt = true; S.aim = null; } placeGolfer(S.ball, shotDir(), S.club, S.putt); showCard(); });
-$('swings').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.swing = SWINGS.find(s => s.k === b.dataset.k); showCard(); });
-$('shapes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.h){ if (!b.classList.contains('dim')) S.height = HEIGHTS.find(h => h.k === b.dataset.h); } else S.shape = SHAPES.find(s => s.k === b.dataset.k); showCard(); });
+$('swings').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.swing = SWINGS.find(s => s.k === b.dataset.k); if (diff === 'easy') cadApply(); showCard(); });
+$('shapes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.h){ if (!b.classList.contains('dim')) S.height = HEIGHTS.find(h => h.k === b.dataset.h); } else S.shape = SHAPES.find(s => s.k === b.dataset.k); if (diff === 'easy') cadApply(); showCard(); });
 $('paces').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.pace = PACES.find(s => s.k === b.dataset.k); showCard(); });
 $('aimRead').onclick = () => { const c = parseFloat($('aimRead').dataset.c); if (!isNaN(c)){ S.cups = c; updateCard(); } };
 $('paces').addEventListener('click', () => setTimeout(updateCard, 0));
@@ -2179,6 +2179,45 @@ function fpCam(dt){ const B = S.ball, T = shotDir(), a = S.aim || H.pin, flying 
 function fpOff(){ if (!FP.on) return; FP.on = false; fpShowAll(); if (S && caddieA.root.visible) bag.visible = true; const f0 = innerWidth < innerHeight ? 62 : 46; cam.fov = f0; FP.fov = 0; cam.updateProjectionMatrix(); }
 function viewSet(v){ VIEW = v; store.set('view', v); const b = $('view'); if (b) b.dataset.v = v; if (v === 'tv') fpOff(); if (typeof pauseLbls === 'function' && $('pView')) $('pView').textContent = 'Camera: ' + VIEWS[v]; }
 function viewNext(){ const ks = Object.keys(VIEWS); viewSet(ks[(ks.indexOf(VIEW) + 1) % ks.length]); look.yaw = look.pitch = 0; callout(VIEWS[VIEW], '', 'gold'); }
+
+/* ======================= caddie club advice =======================
+   Picks the club for the shot you've chosen (shape, height, swing) by flying it with the hole's wind and the
+   change in height to the target. Says how much to aim off for the wind and whether trees block the line.
+   Easy: the club is switched for you. Normal: tap the tip to take it. Pro: no tip. */
+function cadFly(c, spec, shp, tgtEl){
+  const lf = lieFactor(S.lie, c, 1e9), v = speedFor(c, spec)*Math.pow(lf.c, .78), la = (c.la + (spec.la || 0) + lf.la)*Math.PI/180, rpm = shotRpm(c, spec)*lf.sp;
+  const yaw = shp.t ? shapeAim(v, la, rpm, shp.t)[0] : 0, T = shotDir(), L = [-T[1], T[0]], Wv = H.wind.v || [0, 0], wA = Wv[0]*T[0] + Wv[1]*T[1], wL = Wv[0]*L[0] + Wv[1]*L[1];
+  let x = 0, y = 0, z = 0, vx = v*Math.cos(la)*Math.cos(yaw), vy = v*Math.sin(la), vz = v*Math.cos(la)*Math.sin(yaw), w = RPS(rpm), t = 0; const dt = 1/120, pts = [];
+  while (t < 15){ const f = clamp(.45 + y/35, .45, 1.15), a = aeroAcc(vx - wA*f, vy, vz - wL*f, w, shp.t || 0);
+    vx += a[0]*dt; vy += a[1]*dt; vz += a[2]*dt; x += vx*dt; y += vy*dt; z += vz*dt; t += dt; w *= Math.exp(-dt/AERO.tau);
+    if (((t*120) | 0) % 6 === 0) pts.push([x, y, z]); if (vy < 0 && y < tgtEl) break; }
+  return {carry:x, side:z, pts}; }
+function cadBlocked(fl){ if (!H.treeGrid) return false; const B = S.ball, T = shotDir(), L = [-T[1], T[0]];
+  for (const [x, y, z] of fl.pts){ if (x < 4) continue; const wx = B[0] + T[0]*x + L[0]*z, wz = B[2] + T[1]*x + L[1]*z, wy = B[1] + y, tk = H.treeGrid.get(Math.floor(wx/10) + ',' + Math.floor(wz/10)); if (!tk) continue;
+    for (const tr of tk){ const top = tr.y + (tr.kind ? 14 : 11)*tr.s, base = tr.y + (tr.kind ? 2.5 : 3.2)*tr.s; if (wy > top || wy < tr.y) continue; const rad = wy < base ? .45*tr.s : (tr.kind ? 3 : 4.2)*tr.s*.8; if (Math.hypot(wx - tr.x, wz - tr.z) < rad) return true; } }
+  return false; }
+function cadAdvice(){ if (!S || S.putt || !H || diff === 'pro' || S.lie === 3 && S.swing.k === 'splash') return null;
+  const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]], tgt = Math.hypot(a[0] - B[0], a[1] - B[2]), el = H.height(a[0], a[1]) - (B[1] - BR), spec = curSpec(), shp = S.shape || SHAPES[0];
+  const ok = c => !c.putter && !(c.k === 'Dr' && S.lie !== 5); let best = null, bf = null;
+  for (const c of CLUBS){ if (!ok(c)) continue; const f = cadFly(c, spec, shp, el); if (!best || Math.abs(f.carry - tgt) < Math.abs(bf.carry - tgt)){ best = c; bf = f; } }
+  if (!best) return null;
+  const cur = best === S.club ? bf : cadFly(S.club, spec, shp, el), aimOff = -cur.side, blocked = cadBlocked(cur);
+  let alt = null; if (blocked){ for (const s of SHAPES){ if (s === shp) continue; const f = cadFly(S.club, spec, s, el); if (!cadBlocked(f)){ alt = s; break; } }
+    if (!alt && !FIXH.includes(S.swing.k)){ const lo = shotSpec(S.swing, HEIGHTS[0]); if (!cadBlocked(cadFly(S.club, lo, shp, el))) alt = HEIGHTS[0]; } }
+  return {club:best, plays:bf.carry, tgt, aimOff, blocked, alt, curCarry:cur.carry}; }
+const clubWord = c => c.n.replace(/^(\d)\s*iron$/i, '$1-iron');
+function cadShow(){ const el = $('cadTip'); if (!el) return; const A = cadAdvice(); if (!A){ el.classList.add('hide'); return; } el.classList.remove('hide');
+  const shp = S.shape || SHAPES[0], ht = S.height || HEIGHTS[1], what = [ht.k !== 'mid' && !FIXH.includes(S.swing.k) ? ht.n.toLowerCase() : '', shp.t ? shp.n.toLowerCase() : '', S.swing.k !== 'full' ? S.swing.n.toLowerCase() : ''].filter(Boolean).join(' ') || 'stock shot';
+  const parts = []; if (A.club === S.club) parts.push(`✓ ${clubWord(A.club)} for this ${what}, carries ${Math.round(A.curCarry*YD)}`); else parts.push(`Caddie: ${clubWord(A.club)} for this ${what}, carries ${Math.round(A.plays*YD)}${diff === 'easy' ? '' : ' · tap'}`);
+  const off = Math.round(A.aimOff*YD); if (Math.abs(off) >= 3) parts.push(`aim ${Math.abs(off)} yds ${off > 0 ? 'right' : 'left'} for the wind`);
+  if (A.blocked) parts.push(A.alt ? `trees in the way: try a ${A.alt.n.toLowerCase()}${A.alt.la != null && !A.alt.t ? ' shot' : ''}` : 'trees in the way: punch out');
+  el.textContent = parts.join(' · '); $('aimTip').textContent = $('aimTip').textContent.replace(/: carries \d+ with no wind\./, '.'); el.dataset.k = A.club.k; el.dataset.off = Math.abs(off) >= 3 ? A.aimOff : 0; el.dataset.alt = A.alt ? (A.alt.t != null ? 's:' + A.alt.k : 'h:' + A.alt.k) : ''; }
+function cadApply(auto){ const A = cadAdvice(); if (!A) return false; if (A.club !== S.club){ S.club = A.club; placeGolfer(S.ball, shotDir(), S.club, S.putt); return true; } return false; }
+$('cadTip').onclick = () => { const el = $('cadTip'); let ch = false; const c = CLUBS.find(c => c.k === el.dataset.k); if (c && c !== S.club){ S.club = c; placeGolfer(S.ball, shotDir(), S.club, S.putt); ch = true; }
+  const off = parseFloat(el.dataset.off); if (off && S.aim){ const T = shotDir(), L = [-T[1], T[0]]; setAim(S.aim[0] + L[0]*off, S.aim[1] + L[1]*off); ch = true; }
+  const alt = el.dataset.alt; if (!ch && alt){ const [t, k] = alt.split(':'); if (t === 's') S.shape = SHAPES.find(s => s.k === k); else S.height = HEIGHTS.find(h => h.k === k); if (diff === 'easy') cadApply(); }
+  showCard(); };
+window.__cad = {cadFly, SHAPES, curSpec, lieFactor, speedFor, shotRpm, shapeAim, shotDir, simulate, BR};
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
