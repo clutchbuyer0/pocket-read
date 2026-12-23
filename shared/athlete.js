@@ -79,8 +79,10 @@ function bodyPrims(o){
     C(El, W, .043*mu, .027, 'skin', up+1, .03);
     E([lerp(El[0],W[0],.3), lerp(El[1],W[1],.3), .005], [.042*mu,.08,.038*mu], 'skin', up+1, .03, s*ARM_A);
     const hc = [W[0]+d[0]*.075, W[1]+d[1]*.075, W[2]+.004];
-    E(hc, [.023,.085,.046], o.gloves ? 'glove' : 'skin', up+2, .02, s*ARM_A);
-    C([W[0]+d[0]*.02, W[1]+d[1]*.02, W[2]+.03], [W[0]+d[0]*.075, W[1]+d[1]*.075, W[2]+.058], .014, .011, o.gloves ? 'glove' : 'skin', up+2, .015);
+    const gl = o.gloves || (o.leadGlove && s > 0) ? 'glove' : 'skin';
+    E(hc, [.023,.085,.046], gl, up+2, .02, s*ARM_A);
+    C([W[0]+d[0]*.02, W[1]+d[1]*.02, W[2]+.03], [W[0]+d[0]*.075, W[1]+d[1]*.075, W[2]+.058], .014, .011, gl, up+2, .015);
+    if (o.leadGlove && s > 0) E([W[0]+d[0]*.01, W[1]+d[1]*.01, W[2]+.004], [.03,.018,.036], 'glove', up+2, .015, s*ARM_A);
   }
   /* legs */
   for (const s of [-1,1]){ const k = s < 0 ? 'R' : 'L', H = J[k+'_thigh'], Kn = J[k+'_shin'], A = J[k+'_foot'], th = s < 0 ? 14 : 11;
@@ -89,7 +91,10 @@ function bodyPrims(o){
     E([s*.1*b,.75,-.03], [.06*b,.15,.06], 'skin', th, .04);
     C(Kn, A, .052, .031, 'skin', th+1, .03);
     E([s*.11*b,.35,-.028], [.05*mu,.1,.052*mu], 'skin', th+1, .03);
-    B([s*.112*b,.048,.048], [.048,.048,.118], .035, 'shoe', th+2, .025);
+    /* shoe: rounded heel, a toe box that narrows and drops toward the front, and a flat sole */
+    E([s*.11*b,.052,-.035], [.045,.047,.06], 'shoe', th+2, .02);
+    C([s*.111*b,.048,.0], [s*.116*b,.034,.15], .046, .03, 'shoe', th+2, .03);
+    B([s*.113*b,.016,.05], [.045,.014,.125], .012, 'shoe', th+2, .015);
   }
   return {P, J};
 }
@@ -121,9 +126,15 @@ function outfitPrims(o, P, J){
     E([0,1.33,.006], [.183*b,.168,.12*b], 'top', 2, .03);
     E([0,1.29,-.035], [.195*b,.165,.102*b], 'top', 2, .04);
     E([0,1.13,.014], [.148*b,.16,.106*b], 'top', 1, .05);
-    for (const s of [-1,1]){ const k = s < 0 ? 'R' : 'L', S = J[k+'_up'], d = dA(s), up = s < 0 ? 8 : 5; C([S[0], S[1]+.005, 0], [S[0]+d[0]*.15, S[1]+d[1]*.15, .008], .072*b, .058*b, 'top', up, .03); }
-    C([-.07,1.525,-.035], [.07,1.525,-.035], .055, .055, 'collar', 3, .02);
+    for (const s of [-1,1]){ const k = s < 0 ? 'R' : 'L', S = J[k+'_up'], d = dA(s), up = s < 0 ? 8 : 5;
+      C([S[0], S[1]+.004, 0], [S[0]+d[0]*.16, S[1]+d[1]*.16, .008], .064*b, .051*b, 'sleeve', up, .025);
+      C([S[0]+d[0]*.15, S[1]+d[1]*.15, .008], [S[0]+d[0]*.168, S[1]+d[1]*.168, .008], .053*b, .053*b, 'sleeve', up, .006); }
+    /* polo collar: a thin band round the back of the neck, folded points at the front, a short placket */
+    C([-.05,1.512,-.03], [.05,1.512,-.03], .04, .04, 'collar', 3, .012);
+    for (const s of [-1,1]){ C([s*.055,1.505,-.012], [s*.036,1.49,.052], .022, .014, 'collar', 3, .012); E([s*.026,1.478,.075], [.026,.018,.008], 'collar', 2, .008, s*.5); }
+    E([0,1.43,.104], [.012,.05,.006], 'collar', 2, .006);
     E([0,.975,-.004], [.166*b,.11,.116*b], 'bottom', 0, .04);
+    E([0,1.0,-.004], [.171*b,.02,.121*b], 'belt', 0, .006); E([0,1.0,.118*b], [.022,.017,.006], 'buckle', 0, .004);
     for (const s of [-1,1]){ const k = s < 0 ? 'R' : 'L', H = J[k+'_thigh'], Kn = J[k+'_shin'], A = J[k+'_foot'], th = s < 0 ? 14 : 11;
       C(H, Kn, .1*b, .066, 'bottom', th, .04); C(Kn, [A[0], A[1]+.05, A[2]], .066, .055, 'bottom', th+1, .02); }
   }
@@ -146,7 +157,7 @@ function region(style, p, prim, J){
     if (bone === 12 || bone === 15) return y > knee - .07 ? 'bottom' : 'sock';
   } else if (style === 'golf'){
     if (bone <= 2){ if (y < 1.02) return 'bottom'; if (y > 1.5) return 'skin'; return 'top'; }
-    if ((bone === 5 || bone === 8) && armT(side) < .5) return 'top';
+    if ((bone === 5 || bone === 8) && armT(side) < .5) return 'sleeve';
     if (bone === 11 || bone === 14 || ((bone === 12 || bone === 15) && y > .1)) return 'bottom';
   }
   return 'skin';
@@ -195,7 +206,11 @@ function weights(pos, tagOf, S){
   const n = pos.length/3, si = new Uint16Array(n*4), sw = new Float32Array(n*4);
   for (let v=0; v<n; v++){ const p = [pos[v*3], pos[v*3+1], pos[v*3+2]], prim = tagOf[v], cand = [...ADJ[prim.bone]];
     let ds = cand.map(bi => segDist(p, S[bi][0], S[bi][1])); const dm = Math.min(...ds);
-    let w = cand.map((bi, i) => Math.exp(-(((ds[i] - dm)/.035)**2)) * (bi === prim.bone ? 1.6 : 1));
+    /* round the shoulder the chest and upper arm share the skin over a wider band, so a raised arm bends the
+       shoulder smoothly instead of pinching it (the "warped" look at the top of the swing) */
+    const dSh = Math.min(Math.hypot(p[0]-S[5][0][0], p[1]-S[5][0][1], p[2]-S[5][0][2]), Math.hypot(p[0]-S[8][0][0], p[1]-S[8][0][1], p[2]-S[8][0][2]));
+    const shB = (prim.bone === 2 || prim.bone === 5 || prim.bone === 8) ? Math.max(0, 1 - dSh/.13) : 0, sg = .035 + .05*shB, bias = 1.6 - .5*shB;
+    let w = cand.map((bi, i) => Math.exp(-(((ds[i] - dm)/sg)**2)) * (bi === prim.bone ? bias : 1));
     const order = w.map((x, i) => i).sort((a, b) => w[b] - w[a]).slice(0, 4), tot = order.reduce((s, i) => s + w[i], 0);
     order.forEach((oi, k) => { si[v*4+k] = cand[oi]; sw[v*4+k] = w[oi]/tot; }); }
   return {si, sw};
@@ -223,7 +238,7 @@ export function glossMat(color, o = {}){ return new THREE.MeshPhysicalMaterial({
 /* ---------- build a body template (geometry + bind data), cached per style/build/res ---------- */
 const CACHE = new Map();
 export function bodyTemplate(o){
-  const key = JSON.stringify([o.style, o.build, o.muscle, o.gloves, o.res]);
+  const key = JSON.stringify([o.style, o.build, o.muscle, o.gloves, o.leadGlove, o.res]);
   if (CACHE.has(key)) return CACHE.get(key);
   const {P, J} = bodyPrims(o); outfitPrims(o, P, J);
   const h = o.res || .016, m = mesh(P, h, [-.5, -.01, -.24], [.5, 1.86, .28]);
@@ -231,7 +246,7 @@ export function bodyTemplate(o){
   for (let v=0; v<n; v++) tagOf[v] = m.tagAt(m.pos[v*3], m.pos[v*3+1], m.pos[v*3+2]);
   const {si, sw} = weights(m.pos, tagOf, S);
   /* per-vertex region (skin / top / bottom / ...) stored as an index; colours are filled per athlete */
-  const KEYS = ['skin','top','bottom','sock','shoe','glove','lip','collar'], reg = new Uint8Array(n);
+  const KEYS = ['skin','top','bottom','sock','shoe','glove','lip','collar','sleeve','belt','buckle'], reg = new Uint8Array(n);
   for (let v=0; v<n; v++){ const r = region(o.style, [m.pos[v*3], m.pos[v*3+1], m.pos[v*3+2]], tagOf[v], J); reg[v] = Math.max(0, KEYS.indexOf(r)); }
   /* soften region seams: per-vertex region weights, smoothed twice over mesh neighbours */
   const NK = KEYS.length; let rw = new Float32Array(n*NK); for (let v=0; v<n; v++) rw[v*NK + reg[v]] = 1;
@@ -264,11 +279,15 @@ export class Athlete {
     this.root = new THREE.Group(); this.root.scale.setScalar((o.h || 1.9)/1.9);
     this.bones = makeBones(T.J); this.B = Object.fromEntries(BONES.map((n, i) => [n, this.bones[i]]));
     /* one physical material; colour, roughness, sheen and fabric weave come per vertex */
-    const KC = {skin:o.skin, top:o.top || '#ffffff', bottom:o.bottom || '#222222', sock:o.sock || '#ffffff', shoe:o.shoe || '#111111', glove:o.glove || '#222222', lip:'#' + new THREE.Color(o.skin).multiplyScalar(.72).lerp(new THREE.Color('#8a3b32'), .35).getHexString(), collar:o.collar || o.top || '#ffffff'};
-    const KR = {skin:.48, top:.74, bottom:o.style === 'golf' ? .7 : .6, sock:.86, shoe:.32, glove:.55, lip:.4, collar:.74}, KF = {skin:0, top:1, bottom:1, sock:1, shoe:0, glove:.6, lip:0, collar:1};
+    const KC = {skin:o.skin, top:o.top || '#ffffff', bottom:o.bottom || '#222222', sock:o.sock || '#ffffff', shoe:o.shoe || '#111111', glove:o.glove || '#222222', lip:'#' + new THREE.Color(o.skin).multiplyScalar(.72).lerp(new THREE.Color('#8a3b32'), .35).getHexString(), collar:o.collar || o.top || '#ffffff', sleeve:o.sleeve || o.top || '#ffffff', belt:o.belt || '#1c1c1f', buckle:'#c9ccd1'};
+    const KR = {skin:.48, top:.74, bottom:o.style === 'golf' ? .7 : .6, sock:.86, shoe:.32, glove:.55, lip:.4, collar:.74, sleeve:.74, belt:.38, buckle:.22}, KF = {skin:0, top:1, bottom:1, sock:1, shoe:0, glove:.6, lip:0, collar:1, sleeve:1, belt:.15, buckle:0};
     const n = T.reg.length, col = new Float32Array(n*3), sp = new Float32Array(n*2), c = new THREE.Color();
     const NK = T.keys.length, KCl = T.keys.map(k => new THREE.Color(KC[k]));
     for (let v=0; v<n; v++){ let r = 0, gg = 0, bb = 0, ro = 0, fa = 0; for (let k=0;k<NK;k++){ const w = T.rw[v*NK+k]; if (!w) continue; const kk = T.keys[k]; r += KCl[k].r*w; gg += KCl[k].g*w; bb += KCl[k].b*w; ro += KR[kk]*w; fa += KF[kk]*w; }
+      const ws = T.rw[v*NK], P0 = T.geo.attributes.position.array, px = P0[v*3], py = P0[v*3+1], pz = P0[v*3+2];
+      if (ws > .5 && py > 1.55){ const ch = Math.exp(-(((Math.abs(px) - .052)/.026)**2 + ((py - 1.672)/.022)**2)) * (pz > .03 ? 1 : 0), no = Math.exp(-((px/.014)**2 + ((py - 1.68)/.02)**2)) * (pz > .085 ? 1 : 0), ea = Math.abs(px) > .072 ? .6 : 0;
+        const flush = (ch*.5 + no*.4 + ea*.3)*ws; r *= 1 + flush*.09; gg *= 1 - flush*.05; bb *= 1 - flush*.06;
+        if (o.stubble && py < 1.648 && pz > -.02){ const st = o.stubble*ws*(py > 1.6 ? 1 : .5); r *= 1 - st*.16; gg *= 1 - st*.15; bb *= 1 - st*.12; } }
       col[v*3] = r; col[v*3+1] = gg; col[v*3+2] = bb; sp[v*2] = ro; sp[v*2+1] = fa; }
     const geo = new THREE.BufferGeometry(); for (const k of ['position','normal','uv','skinIndex','skinWeight']) geo.setAttribute(k, T.geo.getAttribute(k));
     geo.setIndex(T.geo.index); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('surf', new THREE.BufferAttribute(sp, 2)); geo.boundingSphere = T.geo.boundingSphere;
@@ -311,12 +330,22 @@ export class Athlete {
     const a = .29*sc, c = .265*sc; let dv = T.clone().sub(S), d = dv.length(); const dir = dv.normalize(); d = clamp(d, .05, (a + c)*.999);
     const ca = clamp((a*a + d*d - c*c)/(2*a*d), -1, 1), sa = Math.sqrt(1 - ca*ca), pp = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize();
     const El = S.clone().addScaledVector(dir, a*ca).addScaledVector(pp, a*sa), W = S.clone().addScaledVector(dir, d);
-    this.aimBone(up, fo.position, El.clone().sub(S));
+    /* aim each arm bone AND keep its twist: the elbow's bend direction is carried to where the pole asks for it.
+       (Aiming by the shortest rotation alone let the upper arm spin about its own length, which wrung the shoulder.) */
+    this.aimTwist(up, fo.position, El.clone().sub(S), pp);
     up.updateMatrixWorld(true);
-    this.aimBone(fo, hd.position, W.clone().sub(El));
+    this.aimTwist(fo, hd.position, W.clone().sub(El), pp);
     fo.updateMatrixWorld(true);
     hd.rotation.set(A.wrist || 0, A.roll || 0, A.dev || 0); hd.updateMatrixWorld(true);
   }
+  aimTwist(bone, restChild, worldDir, worldPole){
+    const pq = bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const w = worldDir.clone().normalize().applyQuaternion(pq), r = restChild.clone().normalize();
+    const pw = worldPole.clone().applyQuaternion(pq); pw.addScaledVector(w, -pw.dot(w)); const r0 = new THREE.Vector3(0, 0, -1); r0.addScaledVector(r, -r0.dot(r));
+    if (pw.lengthSq() < 1e-8 || r0.lengthSq() < 1e-8){ bone.quaternion.setFromUnitVectors(r, w); return; }
+    pw.normalize(); r0.normalize();
+    const mR = new THREE.Matrix4().makeBasis(r, r0, new THREE.Vector3().crossVectors(r, r0)), mW = new THREE.Matrix4().makeBasis(w, pw, new THREE.Vector3().crossVectors(w, pw));
+    bone.quaternion.setFromRotationMatrix(mW.multiply(mR.transpose())); }
   aimBone(bone, restChild, worldDir){
     const pq = bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
     const want = worldDir.clone().normalize().applyQuaternion(pq), rest = restChild.clone().normalize();
