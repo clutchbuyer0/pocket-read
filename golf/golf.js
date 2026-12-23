@@ -607,7 +607,7 @@ function bladePattern(N){ if (BLP && BLP.N === N) return BLP; const M = Math.cei
     const v = .8 + r()*.4; P.v[i] = v*v*Math.sqrt(v)*.97 + .03*v; }
   return BLP = P; }
 function buildBlades(H, cx, cz){
-  const N = QL >= 2 ? 70000 : QL === 1 ? 30000 : 0;
+  const N = QL >= 2 ? (COARSE ? 50000 : 70000) : QL === 1 ? 30000 : 0;
   if (blades && (blades.userData.N !== N || !N)){ holeObjs.remove(blades); blades.dispose(); blades = null; }
   if (!N) return;
   if (!blades){ blades = new THREE.InstancedMesh(bladeGeo, bladeMat, N); blades.userData.N = N; blades.setColorAt(0, new THREE.Color()); blades.receiveShadow = true; blades.frustumCulled = true; }
@@ -622,12 +622,15 @@ function buildBlades(H, cx, cz){
     A[o] = R9[p]; A[o+1] = R9[p+1]; A[o+2] = R9[p+2]; A[o+3] = 0; A[o+4] = R9[p+3]*h; A[o+5] = R9[p+4]*h; A[o+6] = R9[p+5]*h; A[o+7] = 0;
     A[o+8] = R9[p+6]; A[o+9] = R9[p+7]; A[o+10] = R9[p+8]; A[o+11] = 0; A[o+12] = x; A[o+13] = y; A[o+14] = z; A[o+15] = 1; if (y < ymin) ymin = y; if (y > ymax) ymax = y;
     const base = lie === 1 || lie === 5 || lie === 6 ? BF : lie === 7 ? BD : BR2, vl = P.v[i], k = n*3; CA[k] = base[0]*vl; CA[k+1] = base[1]*vl; CA[k+2] = base[2]*vl; n++; }
-  im.count = n; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+  im.count = n; for (const [at, w] of [[im.instanceMatrix, 16], [im.instanceColor, 3]]){ if (at.clearUpdateRanges){ at.clearUpdateRanges(); at.addUpdateRange(0, n*w); } at.needsUpdate = true; }
   if (!im.boundingSphere) im.boundingSphere = new THREE.Sphere(); im.boundingSphere.center.set(cx, (ymin + ymax)/2 || 0, cz); im.boundingSphere.radius = 11.5 + Math.max(0, (ymax - ymin)/2);
 }
 
 /* Compile every shader the game can use before play starts, so the first swing, tracer or replay doesn't pause to build one. */
-function warmShaders(){ const hid = []; scene.traverse(o => { if (!o.visible){ hid.push(o); o.visible = true; } }); try { R.compile(scene, cam); } catch(e){} for (const o of hid) o.visible = false; }
+function warmShaders(){ const hid = [], cul = []; scene.traverse(o => { if (!o.visible){ hid.push(o); o.visible = true; } if (o.frustumCulled){ cul.push(o); o.frustumCulled = false; } if (o.isInstancedMesh && o.count === 0){ o.count = 1; o.userData.warm0 = 1; } if (o.isMesh && !o.castShadow){ o.castShadow = true; o.userData.warmCS = 1; } });
+  /* a real draw (shadow pass included) into a tiny target builds every program, shadow ones too; R.compile alone skips those */
+  const rt = new THREE.WebGLRenderTarget(4, 4), prev = R.getRenderTarget(); try { R.compile(scene, cam); R.setRenderTarget(rt); R.shadowMap.needsUpdate = true; R.render(scene, cam); } catch(e){ window.__warmErr = String(e && e.stack || e); }
+  R.setRenderTarget(prev); rt.dispose(); for (const o of hid) o.visible = false; for (const o of cul) o.frustumCulled = true; scene.traverse(o => { if (o.userData.warm0){ o.count = 0; delete o.userData.warm0; } if (o.userData.warmCS){ o.castShadow = false; delete o.userData.warmCS; } }); }
 
 /* ---------- pin, flag, cup ---------- */
 const flagU = {uTime:TU.uTime, uWind:{value:new THREE.Vector2(1, 0)}};
@@ -1192,7 +1195,7 @@ function loadHole(i){ const C = ROUND.course && COURSES[ROUND.course], hi = C ? 
   pinG.position.set(H.pin[0], H.height(H.pin[0], H.pin[1]), H.pin[1]); flagTex.draw(ROUND && ROUND.hole != null ? ROUND.hole + 1 : 1); }
 function startHole(i){
   if (!ROUND.wx) ROUND.wx = pickWx(ROUND.seed); applyWx(ROUND.wx);
-  ROUND.hole = i; loadHole(i); if (!window.__shw){ window.__shw = 1; warmShaders(); }
+  ROUND.hole = i; loadHole(i); warmShaders();
   S = {ball:[H.tee[0], H.height(H.tee[0], H.tee[1]) + BR + .03, H.tee[1]], strokes:0, lie:5, prev:null, tee:true, aim:null, club:CLUBS[0], swing:SWINGS[0], cups:0, pace:PACES[1]}; stNew();
   hud(); intro();
 }
@@ -1261,7 +1264,7 @@ function prepareShot(){ REACT = null;
   else {
     const lf = lieFactor(S.lie, CLUBS[6], dPin);
     let best = null; for (const c of CLUBS) if (!c.putter && (S.lie !== 5 || true)){ if (S.lie !== 5 && c.k === 'Dr') continue; const cr = c.c/YD*lf.c; if (!best || Math.abs(cr - dPin) < Math.abs(best.c/YD*lf.c - dPin)) best = c; }
-    S.swing = SWINGS[0]; S.shape = SHAPES[0]; S.height = HEIGHTS[1];
+    S.swing = SWINGS[0]; S.shape = SHAPES[0]; S.height = HEIGHTS[1]; S.windAim = diff === 'easy'; { const rr = Math.random, gs = () => (rr() + rr() + rr() - 1.5)*1.15, k = diff === 'easy' ? 1 : 1.8; S.cadErr = {w:1 + gs()*.12*k, d:gs()*.012*k}; }
     if (dPin*YD < 60){ best = CLUBS.find(c => c.k === 'LW'); S.swing = dPin*YD < 25 ? SWINGS.find(s => s.k === 'chip') : SWINGS.find(s => s.k === 'half'); }
     if (S.lie === 3 && dPin*YD < 45){ best = CLUBS.find(c => c.k === 'SW'); S.swing = SWINGS.find(s => s.k === 'splash'); }
     if (best.c/YD*lf.c < dPin - 25 && H.par > 3 && S.tee) best = CLUBS[0];
@@ -1325,7 +1328,7 @@ function hit(M){
     const pw = M.p <= sw.p ? Math.pow(Math.max(.05, M.p), .82) : Math.pow(sw.p, .82)*(1 + (M.p/sw.p - 1)*.32), over = 1 + Math.max(0, M.p - 1)*5;
     const sp = base*pw*Math.pow(lf.c, .78)*(1 + gauss(r)*c.sd*.2*lf.sd*over*kS)*(mis ? .86 : 1)*(Gd.slow ? .95 : 1);
     const la = (c.la + (sw.la || 0) + lf.la + gauss(r)*.8*kS + (mis ? -3 : 0) + (1 - Math.min(1, M.p))*3)*Math.PI/180;
-    const rpm0 = shotRpm(c, sw)*lf.sp, shA = shp.t ? shapeAim(base*Math.pow(sw.p, .82)*Math.pow(lf.c, .78), (c.la + (sw.la || 0) + lf.la)*Math.PI/180, rpm0, shp.t) : [0], yawOff = shA[0] + M.path*.42 - Gd.te*.025 + gauss(r)*c.sd*.15*lf.sd*over*kS + (mis ? (r() < .5 ? -1 : 1)*.04 : 0), cy = Math.cos(yawOff), sy = Math.sin(yawOff), dx = T[0]*cy - T[1]*sy, dz = T[0]*sy + T[1]*cy;
+    const rpm0 = shotRpm(c, sw)*lf.sp, shA = shp.t ? shapeAim(base*Math.pow(sw.p, .82)*Math.pow(lf.c, .78), (c.la + (sw.la || 0) + lf.la)*Math.PI/180, rpm0, shp.t) : [0], yawOff = shA[0] + windYaw() + M.path*.42 - Gd.te*.025 + gauss(r)*c.sd*.15*lf.sd*over*kS + (mis ? (r() < .5 ? -1 : 1)*.04 : 0), cy = Math.cos(yawOff), sy = Math.sin(yawOff), dx = T[0]*cy - T[1]*sy, dz = T[0]*sy + T[1]*cy;
     v = [dx*Math.cos(la)*sp, Math.sin(la)*sp, dz*Math.cos(la)*sp];
     const tilt = shp.t - M.path*2.1 - Gd.te*.2 + gauss(r)*c.sd*1.6*lf.sd*over*kS + (mis ? (r() < .5 ? -.3 : .3) : 0);
     o = {wind, rpm:rpm0*(1 + gauss(r)*.06*kS)*(mis ? .7 : 1)*(1 - Math.max(0, M.p - 1)*1.5), tilt:clamp(tilt, -1.1, 1.1), r}; shot0 = {mph:Math.hypot(...v)*2.237, la:Math.atan2(v[1], Math.hypot(v[0], v[2]))*180/Math.PI, rpm:o.rpm};
@@ -2186,7 +2189,7 @@ function viewNext(){ const ks = Object.keys(VIEWS); viewSet(ks[(ks.indexOf(VIEW)
    Easy: the club is switched for you. Normal: tap the tip to take it. Pro: no tip. */
 function cadFly(c, spec, shp, tgtEl){
   const lf = lieFactor(S.lie, c, 1e9), v = speedFor(c, spec)*Math.pow(lf.c, .78), la = (c.la + (spec.la || 0) + lf.la)*Math.PI/180, rpm = shotRpm(c, spec)*lf.sp;
-  const yaw = shp.t ? shapeAim(v, la, rpm, shp.t)[0] : 0, T = shotDir(), L = [-T[1], T[0]], Wv = H.wind.v || [0, 0], wA = Wv[0]*T[0] + Wv[1]*T[1], wL = Wv[0]*L[0] + Wv[1]*L[1];
+  const yaw = shp.t ? shapeAim(v, la, rpm, shp.t)[0] : 0, T = shotDir(), L = [-T[1], T[0]], Wv = (H.wind.v || [0, 0]).map(x => x*((S.cadErr && S.cadErr.w) || 1)), wA = Wv[0]*T[0] + Wv[1]*T[1], wL = Wv[0]*L[0] + Wv[1]*L[1];
   let x = 0, y = 0, z = 0, vx = v*Math.cos(la)*Math.cos(yaw), vy = v*Math.sin(la), vz = v*Math.cos(la)*Math.sin(yaw), w = RPS(rpm), t = 0; const dt = 1/120, pts = [];
   while (t < 15){ const f = clamp(.45 + y/35, .45, 1.15), a = aeroAcc(vx - wA*f, vy, vz - wL*f, w, shp.t || 0);
     vx += a[0]*dt; vy += a[1]*dt; vz += a[2]*dt; x += vx*dt; y += vy*dt; z += vz*dt; t += dt; w *= Math.exp(-dt/AERO.tau);
@@ -2197,8 +2200,9 @@ function cadBlocked(fl){ if (!H.treeGrid) return false; const B = S.ball, T = sh
     for (const tr of tk){ const top = tr.y + (tr.kind ? 14 : 11)*tr.s, base = tr.y + (tr.kind ? 2.5 : 3.2)*tr.s; if (wy > top || wy < tr.y) continue; const rad = wy < base ? .45*tr.s : (tr.kind ? 3 : 4.2)*tr.s*.8; if (Math.hypot(wx - tr.x, wz - tr.z) < rad) return true; } }
   return false; }
 function cadAdvice(){ if (!S || S.putt || !H || diff === 'pro' || S.lie === 3 && S.swing.k === 'splash') return null;
-  const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]], tgt = Math.hypot(a[0] - B[0], a[1] - B[2]), el = H.height(a[0], a[1]) - (B[1] - BR), spec = curSpec(), shp = S.shape || SHAPES[0];
-  const ok = c => !c.putter && !(c.k === 'Dr' && S.lie !== 5); let best = null, bf = null;
+  const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]], tgt = Math.hypot(a[0] - B[0], a[1] - B[2])*(1 + ((S.cadErr && S.cadErr.d) || 0)), el = H.height(a[0], a[1]) - (B[1] - BR), spec = curSpec(), shp = S.shape || SHAPES[0];
+  const SHORT = ['half', 'chip', 'bump', 'flop', 'splash', 'punch'].includes(S.swing.k);
+  const ok = c => !c.putter && !(c.k === 'Dr' && S.lie !== 5) && (!SHORT || c === S.club); let best = null, bf = null;
   for (const c of CLUBS){ if (!ok(c)) continue; const f = cadFly(c, spec, shp, el); if (!best || Math.abs(f.carry - tgt) < Math.abs(bf.carry - tgt)){ best = c; bf = f; } }
   if (!best) return null;
   const cur = best === S.club ? bf : cadFly(S.club, spec, shp, el), aimOff = -cur.side, blocked = cadBlocked(cur);
@@ -2209,15 +2213,19 @@ const clubWord = c => c.n.replace(/^(\d)\s*iron$/i, '$1-iron');
 function cadShow(){ const el = $('cadTip'); if (!el) return; const A = cadAdvice(); if (!A){ el.classList.add('hide'); return; } el.classList.remove('hide');
   const shp = S.shape || SHAPES[0], ht = S.height || HEIGHTS[1], what = [ht.k !== 'mid' && !FIXH.includes(S.swing.k) ? ht.n.toLowerCase() : '', shp.t ? shp.n.toLowerCase() : '', S.swing.k !== 'full' ? S.swing.n.toLowerCase() : ''].filter(Boolean).join(' ') || 'stock shot';
   const parts = []; if (A.club === S.club) parts.push(`✓ ${clubWord(A.club)} for this ${what}, carries ${Math.round(A.curCarry*YD)}`); else parts.push(`Caddie: ${clubWord(A.club)} for this ${what}, carries ${Math.round(A.plays*YD)}${diff === 'easy' ? '' : ' · tap'}`);
-  const off = Math.round(A.aimOff*YD); if (Math.abs(off) >= 3) parts.push(`aim ${Math.abs(off)} yds ${off > 0 ? 'right' : 'left'} for the wind`);
+  const off = Math.round(A.aimOff*YD); if (Math.abs(off) >= 3) parts.push(S.windAim ? `aiming ${Math.abs(off)} yds ${off > 0 ? 'right' : 'left'} for the wind ✓` : `aim ${Math.abs(off)} yds ${off > 0 ? 'right' : 'left'} for the wind${diff === 'easy' ? '' : ' · tap'}`);
   if (A.blocked) parts.push(A.alt ? `trees in the way: try a ${A.alt.n.toLowerCase()}${A.alt.la != null && !A.alt.t ? ' shot' : ''}` : 'trees in the way: punch out');
   el.textContent = parts.join(' · '); $('aimTip').textContent = $('aimTip').textContent.replace(/: carries \d+ with no wind\./, '.'); el.dataset.k = A.club.k; el.dataset.off = Math.abs(off) >= 3 ? A.aimOff : 0; el.dataset.alt = A.alt ? (A.alt.t != null ? 's:' + A.alt.k : 'h:' + A.alt.k) : ''; }
 function cadApply(auto){ const A = cadAdvice(); if (!A) return false; if (A.club !== S.club){ S.club = A.club; placeGolfer(S.ball, shotDir(), S.club, S.putt); return true; } return false; }
 $('cadTip').onclick = () => { const el = $('cadTip'); let ch = false; const c = CLUBS.find(c => c.k === el.dataset.k); if (c && c !== S.club){ S.club = c; placeGolfer(S.ball, shotDir(), S.club, S.putt); ch = true; }
-  const off = parseFloat(el.dataset.off); if (off && S.aim){ const T = shotDir(), L = [-T[1], T[0]]; setAim(S.aim[0] + L[0]*off, S.aim[1] + L[1]*off); ch = true; }
+  const off = parseFloat(el.dataset.off); if (off && !S.windAim){ S.windAim = true; ch = true; }
   const alt = el.dataset.alt; if (!ch && alt){ const [t, k] = alt.split(':'); if (t === 's') S.shape = SHAPES.find(s => s.k === k); else S.height = HEIGHTS.find(h => h.k === k); if (diff === 'easy') cadApply(); }
   showCard(); };
 window.__cad = {cadFly, SHAPES, curSpec, lieFactor, speedFor, shotRpm, shapeAim, shotDir, simulate, BR};
+
+function windYaw(){ if (!S || S.putt || !S.windAim) return 0; const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]], el = H.height(a[0], a[1]) - (B[1] - BR); const f = cadFly(S.club, curSpec(), S.shape || SHAPES[0], el); return f.carry > 5 ? clamp(Math.atan2(-f.side, f.carry), -.25, .25) : 0; }
+window.__sc = () => showCard(); window.cadShow = cadShow; window.cadAdvice = cadAdvice;
+window.windYaw = windYaw;
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
