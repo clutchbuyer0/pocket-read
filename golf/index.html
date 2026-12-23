@@ -40,6 +40,7 @@ body.simple #swings,body.simple #shapes{display:none}
 #lm div{text-align:center}#lm small{display:block;font-size:10px;font-weight:700;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
 #lm b{display:block;font:600 24px/1 Teko,sans-serif;padding-top:3px;color:#fff}#lm i{font-style:normal;font-size:13px;opacity:.7;margin-left:2px}
 #bResume small{font:600 14px Barlow,sans-serif;margin-top:3px;opacity:.8}
+#view{position:fixed;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + var(--hud) + 168px);width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--bg) 82%,transparent);z-index:6;display:grid;place-items:center;color:#fff}#view svg{width:22px;height:22px}#view[data-v=golfer],#view[data-v=caddie]{color:#ffe27a}
 #pause{position:fixed;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + var(--hud) + 116px);width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--bg) 82%,transparent);z-index:6;display:grid;place-items:center}
 #pause svg{width:20px;height:20px}#pause.hide{display:none}
 #pauseM{position:fixed;inset:0;z-index:20;background:#0b1a10f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px}
@@ -137,6 +138,7 @@ body.simple #swings,body.simple #shapes{display:none}
 </div>
 <button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button>
 <button id="pause" aria-label="Pause" class="hide"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+<button id="view" aria-label="Camera view" class="hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/></svg></button>
 <button id="fs" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 <div id="callout"></div>
 <div id="booth"></div>
@@ -170,7 +172,7 @@ body.simple #swings,body.simple #shapes{display:none}
 </div>
 
 <div id="lm" class="hide"></div>
-<div id="pauseM" class="hide"><h2>Paused</h2><button id="pResume">Resume</button><button id="pSwing"></button><button id="pDiff"></button><button id="pRole"></button><button id="pTalk"></button><button id="pGfx"></button><button id="pWalk"></button><button id="pCard">Scorecard</button><button id="pLb" class="hide">Leaderboard</button><button id="pRestart">Restart this hole</button><button id="pQuit">Save &amp; quit to menu</button></div>
+<div id="pauseM" class="hide"><h2>Paused</h2><button id="pResume">Resume</button><button id="pSwing"></button><button id="pDiff"></button><button id="pRole"></button><button id="pTalk"></button><button id="pGfx"></button><button id="pWalk"></button><button id="pView"></button><button id="pCard">Scorecard</button><button id="pLb" class="hide">Leaderboard</button><button id="pRestart">Restart this hole</button><button id="pQuit">Save &amp; quit to menu</button></div>
 <div id="pad" class="hide"><div id="trk"><i id="mkFull" data-t="Full"></i><i id="mkTgt"></i><i id="mkZone" class="hide"></i><b id="knob"></b></div>
   <p id="padTxt">Pull down, then push up through the ball.</p>
   <div class="pb"><button id="padBack">Back to the bag</button><button id="padAuto">Press &amp; hold: auto swing</button></div></div>
@@ -257,8 +259,8 @@ body.simple #swings,body.simple #shapes{display:none}
 
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => { const send = () => reg.active && reg.active.postMessage({cache:[location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) || /fonts\.(googleapis|gstatic)\.com/.test(u))]}); send(); setTimeout(send, 15000); }).catch(() => {}));</script>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = 'c509bc22bb'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = 'ec370bfcd3'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=c509bc22bb"></script>
+<script type="module" src="./golf.js?v=ec370bfcd3"></script>
 </body>
 </html>
