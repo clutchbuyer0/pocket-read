@@ -333,6 +333,7 @@ function simulate(H, start, v, o){
   if (pts[pts.length-1][3] < t) pts.push([res.x, res.y, res.z, t]);
   return {pts, ev, res, landed, T:pts[pts.length-1][3]};
 }
+const COARSE = matchMedia && matchMedia('(pointer: coarse)').matches;
 
 /* ======================= renderer ======================= */
 const canvas = $('gl');
@@ -792,7 +793,7 @@ const bag = new THREE.Group();
 
 /* ---------- post ---------- */
 let QL = 2, composer, bloomP;
-function setupPost(){ const rt = new THREE.WebGLRenderTarget(1, 1, {type:THREE.HalfFloatType, samples:4}); composer = new THREE.EffectComposer(R, rt); composer.addPass(new THREE.RenderPass(scene, cam));
+function setupPost(){ const rt = new THREE.WebGLRenderTarget(1, 1, {type:THREE.HalfFloatType, samples:COARSE ? 2 : 4}); composer = new THREE.EffectComposer(R, rt); composer.addPass(new THREE.RenderPass(scene, cam));
   bloomP = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), .12, .4, 2.2); composer.addPass(bloomP);
   composer.addPass(new THREE.ShaderPass({uniforms:{tDiffuse:{value:null}}, vertexShader:'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader:'uniform sampler2D tDiffuse; varying vec2 vU; void main(){ vec2 d = vU - .5; vec3 c = texture2D(tDiffuse, vU).rgb; float l = dot(c, vec3(.2126,.7152,.0722)); c = max(mix(vec3(l), c, 1.18), 0.); c = c*c/(c + .018)*1.018; c *= 1. - dot(d,d)*.5; gl_FragColor = vec4(c, 1.); }'}));
@@ -809,12 +810,11 @@ function setupPost(){ const rt = new THREE.WebGLRenderTarget(1, 1, {type:THREE.H
 let sharpP = null;
 setupPost();
 let W = 1, Hh = 1, lastPR = 0;
-const COARSE = matchMedia && matchMedia('(pointer: coarse)').matches;
 function resize(){ W = innerWidth; Hh = innerHeight; const dpr = Math.min(devicePixelRatio || 1, QL >= 2 ? (COARSE ? 2 : 3) : QL === 1 ? 1.5 : 1), budget = QL >= 2 ? (COARSE ? 4.2e6 : 9e6) : QL === 1 ? 2.2e6 : 1.1e6, pr = Math.min(dpr, Math.sqrt(budget/(W*Hh)));
   R.setPixelRatio(pr); R.setSize(W, Hh, false); composer.setPixelRatio(pr); composer.setSize(W, Hh); if (sharpP){ sharpP.uniforms.uPx.value.set(1/(W*pr), 1/(Hh*pr)); sharpP.enabled = QL >= 1; } cam.aspect = W/Hh; cam.fov = W < Hh ? 62 : 46; cam.updateProjectionMatrix();
   const cv = $('cv'); cv.width = W*pr; cv.height = Hh*pr; lastPR = pr; }
 addEventListener('resize', resize);
-function setQuality(q){ QL = clamp(q, 0, 2); const e = QL >= 2 ? 40 : 55; shc.left = shc.bottom = -e; shc.right = shc.top = e; shc.updateProjectionMatrix(); sun.shadow.mapSize.set(QL >= 2 ? 4096 : QL === 1 ? 2048 : 1024, QL >= 2 ? 4096 : QL === 1 ? 2048 : 1024); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } resize(); }
+function setQuality(q){ QL = clamp(q, 0, 2); const e = QL >= 2 ? 40 : 55; shc.left = shc.bottom = -e; shc.right = shc.top = e; shc.updateProjectionMatrix(); { const ms = QL >= 2 ? (COARSE ? 2048 : 4096) : QL === 1 ? (COARSE ? 1536 : 2048) : 1024; sun.shadow.mapSize.set(ms, ms); } if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } resize(); }
 
 /* ======================= gallery: spectators, ropes, grandstand, TV tower ======================= */
 /* one merged low-poly spectator, origin at the feet, facing +z. aPart picks the colour (0 skin, 1 shirt, 2 pants, 3 hat, 4 shoes), aArm marks the arms (+1 left, -1 right) */
@@ -1495,13 +1495,13 @@ function drawBook(){ const cv = $('bk'), dpr = Math.min(2, devicePixelRatio || 1
   const X = bookXf(), sc = Math.min(h/X.span, w/170); BK.sc = sc; BK.w = w; BK.h = h; BK.X = X;
   const toM = (x, z) => { const dx = x - X.c[0], dz = z - X.c[1]; return [w/2 + (dx*X.rt[0] + dz*X.rt[1])*sc, h/2 - (dx*X.up[0] + dz*X.up[1])*sc]; };
   BK.toM = toM;
-  if (BK.hole !== H){ BK.hole = H; const iw = Math.floor(w), ih = Math.floor(h), [c2, g2] = mkC(iw, ih), id = g2.createImageData(iw, ih);
+  if (BK.hole !== H){ BK.hole = H; const RS = 1.5, iw = Math.ceil(w/RS), ih = Math.ceil(h/RS), [c2, g2] = mkC(iw, ih), id = g2.createImageData(iw, ih);
     const COL = {0:[62,104,46], 1:[98,152,62], 2:[112,172,78], 3:[226,206,160], 4:[56,110,150], 5:[98,152,62], 6:[104,160,70], 7:[54,86,40]};
-    for (let py=0;py<ih;py++) for (let px=0;px<iw;px++){ const mx = (px - w/2)/sc, my = -(py - h/2)/sc, x = X.c[0] + X.rt[0]*mx + X.up[0]*my, z = X.c[1] + X.rt[1]*mx + X.up[1]*my;
+    for (let py=0;py<ih;py++) for (let px=0;px<iw;px++){ const mx = (px*RS - w/2)/sc, my = -(py*RS - h/2)/sc, x = X.c[0] + X.rt[0]*mx + X.up[0]*my, z = X.c[1] + X.rt[1]*mx + X.up[1]*my;
       const o = (py*iw + px)*4; if (!H.inBounds(x, z)){ id.data[o] = 30; id.data[o+1] = 52; id.data[o+2] = 28; id.data[o+3] = 255; continue; }
       const lie = H.lie(x, z), cc = COL[lie], gr = H.grad(x, z), shade = clamp(1 + (gr[0]*.6 - gr[1]*.6)*4, .7, 1.25);
       id.data[o] = cc[0]*shade; id.data[o+1] = cc[1]*shade; id.data[o+2] = cc[2]*shade; id.data[o+3] = 255; }
-    g2.putImageData(id, 0, 0); for (const pass of [0, 1, 2]) for (const t of H.trees){ const p = toM(t.x, t.z), rr = Math.max(2.2, (t.kind ? 2.6 : 3.6)*t.s*sc); g2.fillStyle = pass === 0 ? 'rgba(0,0,0,.28)' : pass === 1 ? '#24451f' : 'rgba(120,170,80,.35)'; g2.beginPath(); pass === 0 ? g2.arc(p[0] + rr*.35, p[1] + rr*.35, rr, 0, 7) : pass === 1 ? g2.arc(p[0], p[1], rr, 0, 7) : g2.arc(p[0] - rr*.3, p[1] - rr*.3, rr*.45, 0, 7); g2.fill(); }
+    g2.putImageData(id, 0, 0); g2.scale(1/RS, 1/RS); for (const pass of [0, 1, 2]) for (const t of H.trees){ const p = toM(t.x, t.z), rr = Math.max(2.2, (t.kind ? 2.6 : 3.6)*t.s*sc); g2.fillStyle = pass === 0 ? 'rgba(0,0,0,.28)' : pass === 1 ? '#24451f' : 'rgba(120,170,80,.35)'; g2.beginPath(); pass === 0 ? g2.arc(p[0] + rr*.35, p[1] + rr*.35, rr, 0, 7) : pass === 1 ? g2.arc(p[0], p[1], rr, 0, 7) : g2.arc(p[0] - rr*.3, p[1] - rr*.3, rr*.45, 0, 7); g2.fill(); }
     BK.img = c2; }
   g.drawImage(BK.img, 0, 0, w, h);
   const B = S.ball, b = toM(B[0], B[2]), p = toM(H.pin[0], H.pin[1]);
@@ -2187,7 +2187,7 @@ let gfxMode = store.get('gfx', 'auto');
 function applyGfx(){ setQuality(gfxMode === 'auto' ? store.get('gfxAuto', 2) : {high:2, med:1, low:0}[gfxMode]); $('bGfx').textContent = 'Graphics: ' + {auto:'Auto', high:'High', med:'Medium', low:'Low'}[gfxMode]; }
 function frame(now){
   const dt = PAUSED ? 0 : clamp((now - last)/1000, 0, .05); last = now; TU.uTime.value = now/1000; su.time.value = now/1000;
-  if (gfxMode === 'auto' && !document.hidden){ perf.t += dt; perf.n++; if (perf.t > 2.5){ const fps = perf.n/perf.t; perf.t = 0; perf.n = 0; perf.w++; if (perf.w > 1 && fps < 40 && QL > 0){ store.set('gfxAuto', QL - 1); setQuality(QL - 1); if (H && S) buildBlades(H, S.ball[0], S.ball[2]); perf.w = 0; } } }
+  if (gfxMode === 'auto' && !document.hidden){ const rdt = Math.min(.25, (now - (frame.lt || now))/1000); frame.lt = now; if (!PAUSED){ perf.t += rdt; perf.n++; } if (perf.t > 2.5){ const fps = perf.n/perf.t; perf.t = 0; perf.n = 0; perf.w++; if (perf.w > 1 && fps < 48 && QL > 0){ store.set('gfxAuto', QL - 1); setQuality(QL - 1); if (H && S) buildBlades(H, S.ball[0], S.ball[2]); perf.w = 0; } } }
   { const pr = inRound() && !PAUSED; if (pr !== frame.pv){ frame.pv = pr; $('pause').classList.toggle('hide', !pr); $('view').classList.toggle('hide', !pr); } }
   /* game time */
   if (mode === 'intro'){ introT += dt; introCam(introT); if (introT > 6) endIntro(); }
@@ -2218,6 +2218,9 @@ function frame(now){
   if (!fpNow){ camC.p.lerp(camT.p, k);
   if (camMode !== 'replay') camC.l.lerp(camT.l, camMode === 'flight' ? 1 - Math.exp(-dt*10) : k); }
   { const gy = H ? H.height(camC.p.x, camC.p.z) + .4 : 0; if (camC.p.y < gy) camC.p.y = gy; }
+  if (H && H.treeGrid && !fpNow){ const P = camC.p; for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++){ const tk = H.treeGrid.get((Math.floor(P.x/10) + gx) + ',' + (Math.floor(P.z/10) + gz)); if (!tk) continue;
+      for (const tr of tk){ const top = tr.y + (tr.kind ? 14 : 11)*tr.s; if (P.y > top + .5) continue; const rad = ((tr.kind ? 3 : 4.2) + 1.2)*tr.s, dx = P.x - tr.x, dz = P.z - tr.z, d = Math.hypot(dx, dz);
+        if (d < rad){ const ux = d > .01 ? dx/d : 1, uz = d > .01 ? dz/d : 0; P.x = tr.x + ux*rad; P.z = tr.z + uz*rad; } } } }
   cam.position.copy(camC.p); cam.lookAt(camC.l);
   /* the ball rolls: turn it by the distance it travelled, around the axis across its path */
   { const L = ballM.userData.last || (ballM.userData.last = ballM.position.clone()), d = ballM.position.clone().sub(L); const m = d.length();
