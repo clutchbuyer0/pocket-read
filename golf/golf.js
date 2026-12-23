@@ -686,11 +686,35 @@ function clubMesh(c){ const g = new THREE.Group(), L = c.len, wood = c.wood && c
 function setClubLie(g, L, ph){ const {head, hw, loft} = g.userData; head.rotation.set(loft, 0, Math.PI/2 - ph); head.position.set(Math.sin(ph)*hw, L + .012 + Math.cos(ph)*hw, 0); }
 const clubGs = {}; for (const c of CLUBS){ const m = clubMesh(c); m.visible = false; scene.add(m); clubGs[c.k] = m; }
 const bag = new THREE.Group();
-{ const b = new THREE.Mesh(new THREE.CylinderGeometry(.15, .13, .9, 20), new THREE.MeshPhysicalMaterial({color:'#1f3d66', roughness:.45, clearcoat:.6})); b.position.y = .45; bag.add(b);
-  const top = new THREE.Mesh(new THREE.TorusGeometry(.15, .02, 8, 24), new THREE.MeshStandardMaterial({color:'#d8d8d8', roughness:.4})); top.rotation.x = Math.PI/2; top.position.y = .9; bag.add(top);
-  for (let i=0;i<9;i++){ const a = i/9*Math.PI*2, h2v = .32 + (i%3)*.05, cv = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), new THREE.MeshStandardMaterial({color:['#e8c547','#1b1d22','#9e2b25'][i%3], roughness:.6})); cv.position.set(Math.cos(a)*.08, .9 + h2v, Math.sin(a)*.08); bag.add(cv);
-    const sh2 = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, h2v, 6), steel); sh2.position.set(Math.cos(a)*.08, .9 + h2v/2, Math.sin(a)*.08); bag.add(sh2); }
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(.2, .018, 6, 20, Math.PI), new THREE.MeshStandardMaterial({color:'#111', roughness:.7})); strap.position.set(0, .55, -.12); strap.rotation.z = Math.PI/2; bag.add(strap);
+/* a tour-style stand bag: clubs go in grip-first, so you see the heads: knit covers on the woods, chrome irons and wedges, a covered putter */
+{ const navy = new THREE.MeshPhysicalMaterial({color:'#1f3d66', roughness:.42, clearcoat:.7, clearcoatRoughness:.3}), white = new THREE.MeshStandardMaterial({color:'#eeeeea', roughness:.5}),
+    blk = new THREE.MeshStandardMaterial({color:'#15171b', roughness:.65}), gold = new THREE.MeshStandardMaterial({color:'#e8c547', roughness:.5}),
+    chrome = new THREE.MeshStandardMaterial({color:'#e4e7ea', metalness:.7, roughness:.3}), faceM = new THREE.MeshStandardMaterial({color:'#b9bdc2', metalness:.6, roughness:.45}), knitM = (c) => new THREE.MeshStandardMaterial({color:c, roughness:.95});
+  const add = (g, m, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); bag.add(o); return o; };
+  /* body, base, stripe, pocket, collar and divider top */
+  add(new THREE.CylinderGeometry(.15, .135, .82, 24), navy, 0, .45, 0);
+  add(new THREE.CylinderGeometry(.14, .145, .06, 24), blk, 0, .03, 0);
+  add(new THREE.CylinderGeometry(.152, .152, .05, 24, 1, true), white, 0, .66, 0);
+  add(new THREE.CylinderGeometry(.153, .153, .015, 24, 1, true), gold, 0, .69, 0);
+  add(new THREE.BoxGeometry(.16, .3, .05), navy, 0, .36, .145); add(new THREE.BoxGeometry(.17, .012, .055), white, 0, .51, .147);
+  add(new THREE.CylinderGeometry(.16, .155, .07, 24), blk, 0, .89, 0);
+  add(new THREE.TorusGeometry(.158, .012, 6, 28), white, 0, .925, 0, Math.PI/2);
+  add(new THREE.BoxGeometry(.3, .01, .012), white, 0, .925, -.03); add(new THREE.BoxGeometry(.3, .01, .012), white, 0, .925, .04);
+  /* stand legs and strap */
+  for (const sd of [-1, 1]) add(new THREE.CylinderGeometry(.007, .007, .82, 6), blk, sd*.09, .43, -.17, -.12, 0, sd*.06);
+  add(new THREE.TorusGeometry(.22, .016, 6, 18, Math.PI), blk, 0, .55, -.13, 0, 0, Math.PI/2);
+  /* the 14 clubs, by row: woods at the back, irons in the middle, wedges and putter at the front */
+  const shaft = new THREE.CylinderGeometry(.0055, .0055, 1, 6), coverG = new THREE.SphereGeometry(1, 14, 10), pom = new THREE.SphereGeometry(.028, 8, 6), bandG = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true);
+  const ironG = (() => { const sh = new THREE.Shape(); sh.moveTo(-.035, 0); sh.lineTo(.04, 0); sh.quadraticCurveTo(.05, .01, .045, .05); sh.lineTo(-.028, .036); sh.quadraticCurveTo(-.04, .02, -.035, 0);
+    const g = new THREE.ExtrudeGeometry(sh, {depth:.012, bevelEnabled:true, bevelSize:.003, bevelThickness:.003, bevelSegments:1}); g.translate(0, 0, -.006); return g; })();
+  const covers = [['#1f3d66', '#e8c547', .065, .13], ['#9e2b25', '#eeeeea', .058, .115], ['#1f3d66', '#9e2b25', .054, .105], ['#eeeeea', '#1f3d66', .048, .09]];
+  covers.forEach(([c, c2, r, h], k) => { const x = -.09 + k*.06, z = -.07 + (k % 2)*.015, top = .97 + .16 + k*-.012;
+    add(shaft, steel, x, top - .1, z, 0, 0, 0, 1, .2, 1);
+    add(coverG, knitM(c), x, top, z, .12, k*.6, 0, r, h, r*.95); add(bandG, knitM(c2), x, top - h*.35, z, .12, 0, 0, r*1.02, .025, r*1.0);
+    add(pom, knitM(c2), x, top + h*.95, z - .01); });
+  for (let k = 0; k < 6; k++){ const x = -.1 + k*.04, z = .0 + (k % 2)*.014, y = 1.0 + k*.012; add(shaft, steel, x, y - .08, z, 0, 0, 0, 1, .16, 1); add(ironG, chrome, x, y, z, 0, 1.25 + k*.06, -.25, 1.15, 1.15, 1); }
+  for (let k = 0; k < 3; k++){ const x = -.06 + k*.045, z = .075, y = 1.07 + k*.012; add(shaft, steel, x, y - .1, z, 0, 0, 0, 1, .2, 1); add(ironG, faceM, x, y, z, .35, 1.3 + k*.05, -.25, 1.15, 1.3, 1); }
+  { const x = .085, z = .08, y = 1.05; add(shaft, steel, x, y - .08, z, 0, 0, 0, 1, .16, 1); add(new THREE.BoxGeometry(.1, .045, .045), white, x, y + .015, z, 0, .25, 0); add(new THREE.BoxGeometry(.102, .008, .047), gold, x, y + .032, z, 0, .25, 0); }
   bag.rotation.z = .2; bag.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } }); scene.add(bag); }
 
 /* ---------- post ---------- */
