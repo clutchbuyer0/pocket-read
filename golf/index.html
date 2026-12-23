@@ -65,6 +65,8 @@ body.simple #swings,body.simple #shapes{display:none}
 #book h2{margin:0;font:700 34px/.9 Teko,sans-serif}
 #book .bh button{height:44px;padding:0 18px;border-radius:12px;background:var(--acc);color:#1a1a12;font-weight:700}
 #book p{margin:8px 0 0;font-size:13px;opacity:.85;text-align:center}
+#bkNudge{display:flex;gap:6px;width:100%;max-width:620px;margin-top:8px}
+#bkNudge button{flex:1;height:42px;border-radius:10px;background:#ffffff14;border:1px solid #ffffff2a;color:#fff;font:700 16px Barlow,sans-serif}
 #holecard{position:fixed;left:50%;top:33%;transform:translateX(-50%);z-index:6;text-align:center;pointer-events:none}
 #holecard div{font:700 clamp(50px,14vw,92px)/.85 Teko,sans-serif;color:#fff;text-shadow:0 4px 0 #0007,0 0 30px #0008}
 #holecard small{display:inline-block;margin-top:8px;font:700 17px Barlow,sans-serif;padding:5px 14px;border-radius:999px;background:#000b}
@@ -185,7 +187,8 @@ body.simple #swings,body.simple #shapes{display:none}
 <section id="book" class="hide">
   <div class="bh"><h2 id="bkT">Hole 1</h2><button id="bkClose">Done</button></div>
   <canvas id="bk"></canvas>
-  <p>Tap to set the target. The white arc shows where the selected club carries with no wind.</p>
+  <div id="bkNudge"><button data-s="-3">◀</button><button data-a="-10">−10</button><button data-a="-5">−5</button><button data-a="5">+5</button><button data-a="10">+10</button><button data-s="3">▶</button></div>
+  <p>Drag the yellow target. The caddie picks the club as you move it (Easy and Normal). Numbers on the line show where bunkers, water and the green start and end.</p>
 </section>
 
 <section id="menu" class="screen">
@@ -261,8 +264,8 @@ body.simple #swings,body.simple #shapes{display:none}
 
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => { const send = () => reg.active && reg.active.postMessage({cache:[location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) || /fonts\.(googleapis|gstatic)\.com/.test(u))]}); send(); setTimeout(send, 15000); }).catch(() => {}));</script>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = 'cdc41a02d6'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = '0d66b01d78'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=cdc41a02d6"></script>
+<script type="module" src="./golf.js?v=0d66b01d78"></script>
 </body>
 </html>
