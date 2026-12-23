@@ -1,6 +1,6 @@
 /* Pocket Read: Caddie. You carry the bag; the golfer hits what you hand him. Three.js, procedural course. */
 import * as THREE from '../vendor/three.bundle.js';
-import {Athlete} from '../shared/athlete.js?v=686f6b7c';
+import {Athlete} from '../shared/athlete.js?v=783b8878';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a)*t;
@@ -396,9 +396,15 @@ terrMat.onBeforeCompile = sh => {
       vec3 pn = vec3((b1 - .5)*.35*near*grassy, 0., (b2 - .5)*.35*near*grassy) + vec3((vn(vWp.xz*1.7) - .5)*.25*(1. - grassy), 0., (vn(vWp.xz*1.7 + 9.) - .5)*.25*(1. - grassy)) + vec3(.83, 0., .56)*cos(dot(vWp.xz, vec2(.83, .56))*24. + vn(vWp.xz*.35)*9.)*.18*nr2*(1. - grassy);
       normal = normalize(normal + (viewMatrix*vec4(pn, 0.)).xyz); }`);
 };
-let terrain = null, holeObjs = new THREE.Group(); scene.add(holeObjs);
+let terrLo = null, terrain = null, holeObjs = new THREE.Group(); scene.add(holeObjs);
 function buildTerrain(H){
-  if (terrain){ terrain.geometry.dispose(); holeObjs.remove(terrain); }
+  if (terrain){ terrain.geometry.dispose(); holeObjs.remove(terrain); } if (terrLo){ terrLo.geometry.dispose(); holeObjs.remove(terrLo); }
+  /* a coarse copy of the ground, used only inside pond reflections */
+  { const st = 4, nx = Math.floor((H.nx - 1)/st) + 1, nz = Math.floor((H.nz - 1)/st) + 1, pos = new Float32Array(nx*nz*3), idx = [];
+    for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const k = (j*nx + i)*3; pos[k] = H.x0 + i*st; pos[k+1] = H.h[(j*st)*H.nx + i*st]; pos[k+2] = H.z0 + j*st; }
+    for (let j=0;j<nz-1;j++) for (let i=0;i<nx-1;i++){ const a = j*nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    terrLo = new THREE.Mesh(g, terrMat); terrLo.visible = false; holeObjs.add(terrLo); }
   const st = QL >= 2 ? 1 : 2, nx = Math.floor((H.nx - 1)/st) + 1, nz = Math.floor((H.nz - 1)/st) + 1, pos = new Float32Array(nx*nz*3), idx = [];
   for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const k = (j*nx + i)*3, x = H.x0 + i*st, z = H.z0 + j*st; pos[k] = x; pos[k+1] = H.h[(j*st)*H.nx + i*st]; pos[k+2] = z; }
   for (let j=0;j<nz-1;j++) for (let i=0;i<nx-1;i++){ const a = j*nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
@@ -560,10 +566,21 @@ function buildWater(H){
       for (let i=0;i<P.count;i++){ const u = P.getX(i)*p.a*1.5, v = P.getY(i)*p.b*1.5, X = u*s2 + v*c, Z = u*c - v*s2; P.setXYZ(i, X, -Z, 0); }
       P.needsUpdate = true; geo.computeBoundingSphere(); }
     let wm;
-    if (QL >= 1){ wm = new THREE.Water(geo, {textureWidth:QL >= 2 ? 512 : 256, textureHeight:QL >= 2 ? 512 : 256, waterNormals:WN, sunDirection:SUN.clone(), sunColor:0xfff0d8, waterColor:0x1d3a3a, distortionScale:1.2, fog:true}); wm.material.uniforms.size.value = 3.5; }
+    if (QL >= 1){ wm = new THREE.Water(geo, {textureWidth:QL >= 2 ? 320 : 192, textureHeight:QL >= 2 ? 320 : 192, waterNormals:WN, sunDirection:SUN.clone(), sunColor:0xfff0d8, waterColor:0x1d3a3a, distortionScale:1.2, fog:true}); wm.material.uniforms.size.value = 3.5; }
     else wm = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({color:'#20403f', roughness:.08, metalness:.1, transparent:true, opacity:.9}));
-    wm.rotation.x = -Math.PI/2; wm.position.set(p.x, p.lvl, p.z); holeObjs.add(wm); waters.push(wm); }
+    wm.rotation.x = -Math.PI/2; wm.position.set(p.x, p.lvl, p.z); holeObjs.add(wm); waters.push(wm);
+    if (wm.isWater){ const ob = wm.onBeforeRender; wm.userData.k = waters.length; wm.onBeforeRender = function(r, s, c){ if (RF.in || !wm.userData.allow) return; RF.in = true; reflHide(true); ob.call(this, r, s, c); reflHide(false); RF.in = false; }; } }
 }
+/* Each pond's reflection means drawing the course a second time, which was the big cost on tee shots and drives.
+   So: only the nearest pond on screen refreshes every frame (others take turns), a pond's reflection never
+   draws other ponds' reflections, and small or busy things (grass blades, the crowd, the players) are left out
+   of the reflection, where you could never pick them out anyway. */
+const RF = {f:0, in:false}, rfFr = new THREE.Frustum(), rfM = new THREE.Matrix4();
+function reflHide(h){ const v = !h; if (terrain && terrLo){ terrain.visible = v; terrLo.visible = h; } const TL = treeLOD; if (TL){ TL.blobs.visible = v; TL.pines.visible = v; } const L = [blades, golfer.root, caddieA.root, bag, ballM, teeM, tracer]; if (h) RF.keep = L.map(o => o && o.visible);
+  L.forEach((o, i) => { if (o) o.visible = h ? false : RF.keep[i]; }); for (const g of galleryObjs) g.visible = v; for (const k in clubGs){ if (h){ clubGs[k].userData.v = clubGs[k].visible; clubGs[k].visible = false; } else clubGs[k].visible = clubGs[k].userData.v; } }
+function reflTick(){ RF.f++; if (!waters.length || !waters[0].isWater) return; cam.updateMatrixWorld(); rfFr.setFromProjectionMatrix(rfM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  let best = null, bd = 1e9; for (const w of waters){ const vis = w.visible && rfFr.intersectsObject(w); w.userData.vis = vis; if (vis){ const d = cam.position.distanceTo(w.position); if (d < bd){ bd = d; best = w; } } }
+  for (const w of waters) w.userData.allow = w.userData.vis && (w === best || (RF.f + w.userData.k) % 4 === 0); }
 
 /* ---------- grass blades around the ball ---------- */
 const bladeGeo = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.006,0,0, .006,0,0, 0,1,0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0,1,0, 0,1,0, 0,1,0], 3)); return g; })();
@@ -651,11 +668,11 @@ const aimBeam = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 1, 8, 1, tru
 const puttLine = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color:'#ffffff', transparent:true, opacity:.5, depthWrite:false})); puttLine.visible = false; scene.add(puttLine);
 
 /* ---------- the golfer, his clubs, the bag ---------- */
-const golfer = new Athlete({style:'golf', build:1, muscle:.9, h:1.84, skin:'#d9a066', top:'#1f3d66', bottom:'#ded7c4', shoe:'#f4f4f2', collar:'#1f3d66', hair:{style:'short', color:'#3a2616'}, res:.0115});
+const golfer = new Athlete({style:'golf', build:1, muscle:.9, h:1.84, skin:'#d9a066', top:'#1f3d66', bottom:'#ded7c4', shoe:'#f4f4f2', collar:'#1f3d66', leadGlove:true, glove:'#f6f5ef', belt:'#202024', stubble:.35, hair:{style:'short', color:'#3a2616'}, res:.0115});
 golfer.root.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } }); scene.add(golfer.root);
-{ const capM = new THREE.MeshStandardMaterial({color:'#1f3d66', roughness:.75}), cap = new THREE.Mesh(new THREE.SphereGeometry(.104, 24, 12, 0, Math.PI*2, 0, Math.PI/2), capM);
-  cap.scale.set(1, .8, 1.1); cap.position.set(0, .112, .002); cap.castShadow = true; golfer.B.head.add(cap);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .008, 20, 1, false, -Math.PI/2, Math.PI), capM); brim.scale.set(1, 1, 1.1); brim.position.set(0, .116, .078); brim.rotation.x = .12; golfer.B.head.add(brim);
+{ const capM = new THREE.MeshStandardMaterial({color:'#1f3d66', roughness:.75}), cap = new THREE.Mesh(new THREE.SphereGeometry(.094, 24, 12, 0, Math.PI*2, 0, Math.PI/2), capM);
+  cap.scale.set(1, .74, 1.08); cap.position.set(0, .118, .0); cap.castShadow = true; golfer.B.head.add(cap);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .008, 20, 1, false, -Math.PI/2, Math.PI), capM); brim.scale.set(.92, 1, 1.05); brim.position.set(0, .12, .07); brim.rotation.x = .16; golfer.B.head.add(brim);
   const logo = new THREE.Mesh(new THREE.CircleGeometry(.018, 16), new THREE.MeshStandardMaterial({color:'#f4f4f0'})); logo.position.set(0, .16, .1); logo.rotation.x = -.6; golfer.B.head.add(logo); }
 const steel = new THREE.MeshStandardMaterial({color:'#c9cdd2', roughness:.22, metalness:1}), graph = new THREE.MeshStandardMaterial({color:'#1b1d22', roughness:.35, metalness:.3}), gripM = new THREE.MeshStandardMaterial({color:'#121212', roughness:.8});
 /* club heads are modelled in a "design" frame (x toward the toe, y up, z toward the target) and flipped into the
@@ -1061,8 +1078,10 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const GS = {B:[0,0,0], T:[0,1], club:CLUBS[0], off:null, theta:0, hinge:0, putt:false, head:[0,0], visible:true};
 /* swing state -> body. hips lead the downswing, then the torso, then the arms; the wrists hold their hinge until late. */
 const ADDR = {arm:0, hinge:0, hips:0, torso:0, sway:0, fin:0};
+const GPOLE = {L:[.6, -.4, -.6], R:[-.2, -1, -.3]};
+const TOPK = {arm:1.6, hinge:2.35, hips:.72, torso:1.02, sway:.035};
 function topPose(p, putt){ if (putt) return {arm:-.42*p, hinge:0, hips:0, torso:-.05*p, sway:0, fin:0};
-  const q = Math.min(p, 1.2); return {arm:-2.1*q, hinge:-1.55*Math.min(1, Math.pow(q*1.15, .7)), hips:-.78*Math.min(q, 1.05), torso:-.88*q, sway:-.035*q, fin:0}; }
+  const q = Math.min(p, 1.2), K = TOPK; return {arm:-K.arm*q, hinge:-K.hinge*Math.min(1, Math.pow(q*1.15, .7)), hips:-K.hips*Math.min(q, 1.05), torso:-K.torso*q, sway:-K.sway*q, fin:0}; }
 function impPose(putt){ return putt ? {arm:.02, hinge:0, hips:0, torso:.02, sway:0, fin:0} : {arm:.06, hinge:0, hips:.58, torso:-.12, sway:.09, fin:0}; }
 function finPose(p, putt, kind){ if (putt) return {arm:.45*Math.max(.3, p), hinge:0, hips:0, torso:.06, sway:0, fin:0};
   const q = kind === 'knock' ? .55 : kind === 'chip' ? .3 : Math.min(1, .45 + p*.6); return {arm:.6 + 2.25*q, hinge:1.2*q, hips:.55 + .85*q, torso:-.12 + .9*q, sway:.09 + .06*q, fin:q}; }
@@ -1099,8 +1118,8 @@ function golferPose(st){
   const Dc = GS.DcL;
   const ps = theta + hinge, sdir = Dc.clone().multiplyScalar(Math.cos(ps)).add(X.clone().multiplyScalar(Math.sin(ps))).normalize();
   const g2 = grip.clone().addScaledVector(sdir, .085);
-  golfer.ik('L', {t:[grip.x + .01, grip.y, grip.z], pole:[.3, -.2, -.8]});
-  golfer.ik('R', {t:[g2.x - .01, g2.y, g2.z], pole:[-.6, -.6, -.4]});
+  golfer.ik('L', {t:[grip.x + .01, grip.y, grip.z], pole:GPOLE.L});
+  golfer.ik('R', {t:[g2.x - .01, g2.y, g2.z], pole:GPOLE.R});
   const q = chest.getWorldQuaternion(new THREE.Quaternion()), gw = chest.localToWorld(grip.clone()), dw = sdir.clone().applyQuaternion(q).normalize();
   const tw = V3(T[0], 0, T[1]); const zAx = tw.clone().addScaledVector(dw, -tw.dot(dw)).normalize(), xAx = new THREE.Vector3().crossVectors(dw, zAx).normalize();
   const m = new THREE.Matrix4().makeBasis(xAx, dw, zAx);
@@ -2041,11 +2060,11 @@ function lbOpen(){ const h = lbHTML(true); if (!h) return; $('lbFull').innerHTML
    Tap to skip. The caddie stays with the bag while you line the shot up. */
 const caddieA = (() => { const [cv, cx] = mkC(256, 256); cx.clearRect(0, 0, 256, 256); cx.fillStyle = '#1f5a33'; cx.font = '700 150px Teko, Barlow, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('7', 128, 140);
   cx.font = '700 40px Barlow, sans-serif'; cx.fillText('CADDIE', 128, 36); const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const a = new Athlete({style:'golf', build:1.03, muscle:.8, h:1.79, skin:'#9a6644', top:'#f4f4ee', bottom:'#c2b28a', shoe:'#3b3934', collar:'#f4f4ee', hair:{style:'short', color:'#17110c'}, res:.0135, numTex:tex});
+  const a = new Athlete({style:'golf', build:1.03, muscle:.8, h:1.79, skin:'#9a6644', top:'#f4f4ee', sleeve:'#1f5a33', bottom:'#c2b28a', shoe:'#3b3934', collar:'#1f5a33', belt:'#4a3424', stubble:.5, hair:{style:'short', color:'#17110c'}, res:.0135, numTex:tex});
   a.root.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
-  const capM = new THREE.MeshStandardMaterial({color:'#1f5a33', roughness:.8}), cap = new THREE.Mesh(new THREE.SphereGeometry(.104, 20, 10, 0, Math.PI*2, 0, Math.PI/2), capM);
-  cap.scale.set(1, .8, 1.1); cap.position.set(0, .112, .002); cap.castShadow = true; a.B.head.add(cap);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .008, 16, 1, false, -Math.PI/2, Math.PI), capM); brim.scale.set(1, 1, 1.1); brim.position.set(0, .116, .078); brim.rotation.x = .12; a.B.head.add(brim);
+  const capM = new THREE.MeshStandardMaterial({color:'#1f5a33', roughness:.8}), cap = new THREE.Mesh(new THREE.SphereGeometry(.094, 20, 10, 0, Math.PI*2, 0, Math.PI/2), capM);
+  cap.scale.set(1, .74, 1.08); cap.position.set(0, .118, .0); cap.castShadow = true; a.B.head.add(cap);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .008, 16, 1, false, -Math.PI/2, Math.PI), capM); brim.scale.set(.92, 1, 1.05); brim.position.set(0, .12, .07); brim.rotation.x = .16; a.B.head.add(brim);
   a.root.visible = false; scene.add(a.root); return a; })();
 let walkOn = store.get('walk', true), WALK = null;
 /* one walking stride: phase f in radians; returns legs, arm swing and hip bob for Athlete.pose */
@@ -2185,7 +2204,7 @@ function frame(now){
   /* while the caddie card covers the bottom of the screen, slide the picture up so the hole shows above it */
   { const cd = $('card'), on = mode === 'aim' && S && !S.putt && !cd.classList.contains('hide'), tgt = on ? Math.min(cd.offsetHeight*.55, Hh*.32) : 0; VOFF += (tgt - VOFF)*Math.min(1, dt*5);
     if (VOFF > .5) cam.setViewOffset(W, Hh, 0, VOFF, W, Hh); else if (cam.view && cam.view.enabled) cam.clearViewOffset(); }
-  composer.render(); overlay();
+  reflTick(); composer.render(); overlay();
   requestAnimationFrame(frame);
 }
 
@@ -2248,4 +2267,4 @@ applyGfx(); resize();
 showMenu();
 requestAnimationFrame(frame);
 window.__course = (key, hi) => { nHoles = 18; ROUND = useCourse({daily:false, seed:5, pars:roundPars(rngF(5), 18), scores:[], hole:0, windBase:6, windDir:1, good:0}, key); $('menu').classList.add('hide'); startHole(hi); };
-window.__g = {FP, bag, fpActive, caddieA, applyWx, lbShow, lbOpen, ballPos: () => ballM.position.toArray(), camPos: () => cam.position.toArray(), get camMode(){ return camMode; }, replayStart, get REPLAY(){ return REPLAY; }, cardOpen, endRound, get ROUND(){ return ROUND; }, reactPose, readPose, crowdReact, puttSolve, puttReadBest, puttSpeed, rollTo, puttDir, PSV, PACES, simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
+window.__g = {TOPK, GPOLE, R, FP, bag, fpActive, caddieA, applyWx, lbShow, lbOpen, ballPos: () => ballM.position.toArray(), camPos: () => cam.position.toArray(), get camMode(){ return camMode; }, replayStart, get REPLAY(){ return REPLAY; }, cardOpen, endRound, get ROUND(){ return ROUND; }, reactPose, readPose, crowdReact, puttSolve, puttReadBest, puttSpeed, rollTo, puttDir, PSV, PACES, simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
