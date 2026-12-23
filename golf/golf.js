@@ -1109,7 +1109,7 @@ function introCam(t){ const u = smooth(0, 1, t/5.5), s = u*H.L, p = H.atS(Math.m
   const back = (1 - u)*30; camT.p.set(p[0] - p[2]*back, H.height(p[0], p[1]) + 42 - u*12, p[1] - p[3]*back); camT.l.set(lerp(q[0], H.pin[0], u), H.height(H.pin[0], H.pin[1]), lerp(q[1], H.pin[1], u)); }
 function shotDir(){ const a = S.aim || [H.pin[0], H.pin[1]]; const dx = a[0] - S.ball[0], dz = a[1] - S.ball[2], l = Math.hypot(dx, dz) || 1; return [dx/l, dz/l]; }
 function caddieCam(){ const T = shotDir(), rx = -T[1], rz = T[0], B = S.ball; /* right of target line, three coords: right = (-Tz, Tx) */
-  const putt = S.putt, back = putt ? 4.4 : 5.4, side = putt ? .35 : .5;
+  const putt = S.putt, back = putt ? 4.4 : 5.4, side = putt ? .8 : .5; /* putts: a little to the side so the golfer, crouched on the line reading it, doesn't block the view */
   const px = B[0] - T[0]*back - rx*side, pz = B[2] - T[1]*back - rz*side; camT.p.set(px, Math.max(H.height(px, pz), B[1] - .05) + (putt ? 1.55 : 1.78), pz);
   const a = S.aim || H.pin, ad = Math.hypot(a[0] - B[0], a[1] - B[2]), la = Math.min(ad, putt ? 2.2 : 200);
   const lx = B[0] + T[0]*la, lz = B[2] + T[1]*la; camT.l.set(lx, H.height(lx, lz) + (putt ? -.35 : .5), lz);
@@ -1899,7 +1899,7 @@ function reactPose(k, t){
   freePose({root, yaw, arms, poles, club, head, spine, chest, hipY: hipY*w, legs}); }
 /* reading the putt: crouched behind the ball, off the line so the camera still sees it */
 function readPose(t){
-  const T = GS.T, B = S.ball, rx = -T[1], rz = T[0], x = B[0] - T[0]*.9 + rx*1.55, z = B[2] - T[1]*.9 + rz*1.55, yaw = Math.atan2(H.pin[0] - x, H.pin[1] - z);
+  const T = GS.T, B = S.ball, rx = -T[1], rz = T[0], x = B[0] - T[0]*1.6 + rx*.25, z = B[2] - T[1]*1.6 + rz*.25, yaw = Math.atan2(H.pin[0] - x, H.pin[1] - z); /* crouched on the line behind the ball, reading it to the hole */
   const bob = Math.sin(t*1.3)*.02;
   freePose({root:[x, H.height(x, z), z], yaw, hipY:-.47 + bob, hips:[.3, 0, 0], spine:[.32, 0, 0], chest:[.1, 0, 0], head:[-.12, .1*Math.sin(t*.6), 0],
     legs:[{th:-1.5, kb:2.15, ab:.2, out:0, ank:-.62}, {th:-1.45, kb:2.1, ab:.2, out:0, ank:-.6}],
@@ -2052,7 +2052,7 @@ function fpShowAll(){ if (FP.hidList) for (const o of FP.hidList) o.visible = tr
 function eyeOf(A, fwd){ return A.B.head.localToWorld(fpE.set(0, .055, fwd)); }
 function fpCam(dt){ const B = S.ball, T = shotDir(), a = S.aim || H.pin, flying = mode === 'flight' || mode === 'roll' || mode === 'wait';
   const golferV = VIEW === 'golfer'; fpHide(golferV ? (S.putt ? 'golfer' : 'golferF') : 'caddie');
-  if (!golferV){ caddieA.root.visible = true; bag.visible = true; caddiePlace(B, T, performance.now()/1000); }
+  if (!golferV){ caddieA.root.visible = true; caddiePlace(B, T, performance.now()/1000); bag.visible = false; /* the bag stands right at your hip: from your own eyes it would fill the corner of the screen */ }
   golfer.root.updateMatrixWorld(true); caddieA.root.updateMatrixWorld(true);
   const e = eyeOf(golferV ? golfer : caddieA, golferV ? .13 : .12);
   /* what you look at */
@@ -2076,7 +2076,7 @@ function fpCam(dt){ const B = S.ball, T = shotDir(), a = S.aim || H.pin, flying 
   /* a touch wider at address so the ball and the target both fit; normal eyesight while you watch it fly */
   const f0 = innerWidth < innerHeight ? 62 : 46, fov = flying ? f0*.92 : f0*(golferV && !S.putt ? 1.12 : 1.04);
   FP.fov = FP.fov ? lerp(FP.fov, fov, 1 - Math.exp(-dt*3)) : fov; if (Math.abs(cam.fov - FP.fov) > .05){ cam.fov = FP.fov; cam.updateProjectionMatrix(); } }
-function fpOff(){ if (!FP.on) return; FP.on = false; fpShowAll(); const f0 = innerWidth < innerHeight ? 62 : 46; cam.fov = f0; FP.fov = 0; cam.updateProjectionMatrix(); }
+function fpOff(){ if (!FP.on) return; FP.on = false; fpShowAll(); if (S && caddieA.root.visible) bag.visible = true; const f0 = innerWidth < innerHeight ? 62 : 46; cam.fov = f0; FP.fov = 0; cam.updateProjectionMatrix(); }
 function viewSet(v){ VIEW = v; store.set('view', v); const b = $('view'); if (b) b.dataset.v = v; if (v === 'tv') fpOff(); if (typeof pauseLbls === 'function' && $('pView')) $('pView').textContent = 'Camera: ' + VIEWS[v]; }
 function viewNext(){ const ks = Object.keys(VIEWS); viewSet(ks[(ks.indexOf(VIEW) + 1) % ks.length]); look.yaw = look.pitch = 0; callout(VIEWS[VIEW], '', 'gold'); }
 let VOFF = 0, PAUSED = false;
@@ -2190,4 +2190,4 @@ applyGfx(); resize();
 showMenu();
 requestAnimationFrame(frame);
 window.__course = (key, hi) => { nHoles = 18; ROUND = useCourse({daily:false, seed:5, pars:roundPars(rngF(5), 18), scores:[], hole:0, windBase:6, windDir:1, good:0}, key); $('menu').classList.add('hide'); startHole(hi); };
-window.__g = {applyWx, lbShow, lbOpen, ballPos: () => ballM.position.toArray(), camPos: () => cam.position.toArray(), get camMode(){ return camMode; }, replayStart, get REPLAY(){ return REPLAY; }, cardOpen, endRound, get ROUND(){ return ROUND; }, reactPose, readPose, crowdReact, puttSolve, puttReadBest, puttSpeed, rollTo, puttDir, PSV, PACES, simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
+window.__g = {FP, bag, fpActive, caddieA, applyWx, lbShow, lbOpen, ballPos: () => ballM.position.toArray(), camPos: () => cam.position.toArray(), get camMode(){ return camMode; }, replayStart, get REPLAY(){ return REPLAY; }, cardOpen, endRound, get ROUND(){ return ROUND; }, reactPose, readPose, crowdReact, puttSolve, puttReadBest, puttSpeed, rollTo, puttDir, PSV, PACES, simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
