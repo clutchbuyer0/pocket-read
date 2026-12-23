@@ -595,12 +595,38 @@ const pinG = new THREE.Group();
 { const pole = new THREE.Mesh(new THREE.CylinderGeometry(.0125, .0125, 2.15, 10), new THREE.MeshStandardMaterial({color:'#f4f4f4', roughness:.3})); pole.position.y = 1.075; pole.castShadow = true; pinG.add(pole);
   const fg = new THREE.PlaneGeometry(.5, .34, 12, 4); fg.translate(.25, 0, 0); const flag = new THREE.Mesh(fg, flagMat); flag.position.y = 1.97; flag.castShadow = true; flag.name = 'flag'; pinG.add(flag);
   const cup = new THREE.Mesh(new THREE.CircleGeometry(CUP, 24), new THREE.MeshBasicMaterial({color:'#0b0b0b'})); cup.rotation.x = -Math.PI/2; cup.position.y = .004; pinG.add(cup);
-  const lip = new THREE.Mesh(new THREE.RingGeometry(CUP, CUP + .008, 24), new THREE.MeshStandardMaterial({color:'#e8e8e8', roughness:.4})); lip.rotation.x = -Math.PI/2; lip.position.y = .005; pinG.add(lip); }
+  const lip = new THREE.Mesh(new THREE.RingGeometry(CUP, CUP + .008, 24), new THREE.MeshStandardMaterial({color:'#e8e8e8', roughness:.4})); lip.rotation.x = -Math.PI/2; lip.position.y = .005; pinG.add(lip);
+  /* the cup reads as a hole: a white liner just inside the rim, then dark soil falling away */
+  { const [cv, cx] = mkC(128, 128), gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, '#050505'); gr.addColorStop(.62, '#0b0a08'); gr.addColorStop(.8, '#2a2218'); gr.addColorStop(.86, '#d9d9d4'); gr.addColorStop(.95, '#f4f4f0'); gr.addColorStop(1, '#3a3426');
+    cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; cup.material = new THREE.MeshBasicMaterial({map:t}); }
+  const fer = new THREE.Mesh(new THREE.CylinderGeometry(.0125, .009, .05, 10), new THREE.MeshStandardMaterial({color:'#b9bec4', metalness:1, roughness:.3})); fer.position.y = -.02; pinG.add(fer); }
+const flagTex = (() => { const [c, g] = mkC(256, 176), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.draw = n => { g.fillStyle = '#f2d21b'; g.fillRect(0, 0, 256, 176); g.fillStyle = '#1b1d22'; g.font = '700 120px Teko, Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 128, 98); t.needsUpdate = true; };
+  t.draw(1); return t; })();
+flagMat.map = flagTex; flagMat.color.set('#ffffff');
 scene.add(pinG);
 
 /* ---------- ball, tracer, markers ---------- */
-const ballM = new THREE.Mesh(new THREE.SphereGeometry(BR, 20, 14), new THREE.MeshPhysicalMaterial({color:'#ffffff', roughness:.35, clearcoat:1, clearcoatRoughness:.2}));
+/* golf ball: ~330 dimples baked into a normal map (packed in rows, wider apart toward the poles so they stay round on the sphere), plus a printed number and alignment line */
+const ballTex = (() => { const W = 512, Hh = 256, [cn, gn] = mkC(W, Hh), [cc, gc] = mkC(W, Hh); gn.fillStyle = 'rgb(128,128,255)'; gn.fillRect(0, 0, W, Hh);
+  const rows = 15; for (let r = 0; r < rows; r++){ const v = (r + .5)/rows, lat = (v - .5)*Math.PI, cl = Math.max(.12, Math.cos(lat)), n = Math.max(3, Math.round(30*cl)), ry = v*Hh, rad = Hh/rows*.42;
+    for (let k = 0; k < n; k++){ const cx = ((k + (r % 2)*.5)/n)*W, rx = rad/cl;
+      for (const ox of [-W, 0, W]){ const gr = gn.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, 'rgba(128,128,255,1)'); gr.addColorStop(1, 'rgba(128,128,255,0)');
+        gn.save(); gn.translate(cx + ox, ry); gn.scale(rx, rad);
+        /* a dimple is a shallow bowl: the normal tilts toward the centre, strongest at the rim */
+        const g2 = gn.createLinearGradient(-1, 0, 1, 0); g2.addColorStop(0, 'rgba(70,128,235,1)'); g2.addColorStop(.5, 'rgba(128,128,255,1)'); g2.addColorStop(1, 'rgba(186,128,235,1)');
+        gn.beginPath(); gn.arc(0, 0, 1, 0, Math.PI*2); gn.fillStyle = g2; gn.fill();
+        const g3 = gn.createLinearGradient(0, -1, 0, 1); g3.addColorStop(0, 'rgba(128,186,235,.5)'); g3.addColorStop(.5, 'rgba(128,128,255,0)'); g3.addColorStop(1, 'rgba(128,70,235,.5)');
+        gn.fillStyle = g3; gn.fill(); gn.restore(); } } }
+  gc.fillStyle = '#fbfbf8'; gc.fillRect(0, 0, W, Hh); gc.fillStyle = '#1b1d22'; gc.font = '700 30px Barlow, sans-serif'; gc.textAlign = 'center'; gc.textBaseline = 'middle';
+  gc.save(); gc.translate(W*.25, Hh*.5); gc.scale(.55, 1); gc.fillText('1', 0, 0); gc.restore();
+  gc.fillStyle = '#1f3d66'; gc.fillRect(W*.62, Hh*.5 - 1.5, W*.16, 3); gc.save(); gc.translate(W*.7, Hh*.5 - 14); gc.scale(.5, 1); gc.font = '700 18px Barlow, sans-serif'; gc.fillText('CADDIE', 0, 0); gc.restore();
+  const tn = new THREE.CanvasTexture(cn), tc = new THREE.CanvasTexture(cc); tc.colorSpace = THREE.SRGBColorSpace; for (const t of [tn, tc]){ t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping; } return {tn, tc}; })();
+const ballM = new THREE.Mesh(new THREE.SphereGeometry(BR, 32, 22), new THREE.MeshPhysicalMaterial({color:'#ffffff', map:ballTex.tc, normalMap:ballTex.tn, normalScale:new THREE.Vector2(.9, .9), roughness:.38, clearcoat:1, clearcoatRoughness:.16}));
 ballM.castShadow = true; scene.add(ballM);
+/* wooden tee: only the top 3 cm shows above the grass */
+const teeM = (() => { const pts = [[0, -.03], [.0021, -.028], [.0024, .018], [.0032, .024], [.0058, .029], [.0056, .031], [0, .03]].map(([x, y]) => new THREE.Vector2(x, y));
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), new THREE.MeshStandardMaterial({color:'#f1ece0', roughness:.55})); m.castShadow = true; m.visible = false; scene.add(m); return m; })();
 const TRN = 600, trGeo = new THREE.BufferGeometry(); trGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRN*2*3), 3)); trGeo.setAttribute('alpha', new THREE.BufferAttribute(new Float32Array(TRN*2), 1));
 { const ix = []; for (let i=0;i<TRN-1;i++){ const a = i*2; ix.push(a, a+1, a+2, a+1, a+3, a+2); } trGeo.setIndex(ix); }
 const tracer = new THREE.Mesh(trGeo, new THREE.ShaderMaterial({transparent:true, depthWrite:false, side:THREE.DoubleSide, uniforms:{uC:{value:new THREE.Color('#ff3b24')}},
@@ -715,6 +741,11 @@ const bag = new THREE.Group();
   for (let k = 0; k < 6; k++){ const x = -.1 + k*.04, z = .0 + (k % 2)*.014, y = 1.0 + k*.012; add(shaft, steel, x, y - .08, z, 0, 0, 0, 1, .16, 1); add(ironG, chrome, x, y, z, 0, 1.25 + k*.06, -.25, 1.15, 1.15, 1); }
   for (let k = 0; k < 3; k++){ const x = -.06 + k*.045, z = .075, y = 1.07 + k*.012; add(shaft, steel, x, y - .1, z, 0, 0, 0, 1, .2, 1); add(ironG, faceM, x, y, z, .35, 1.3 + k*.05, -.25, 1.15, 1.3, 1); }
   { const x = .085, z = .08, y = 1.05; add(shaft, steel, x, y - .08, z, 0, 0, 0, 1, .16, 1); add(new THREE.BoxGeometry(.1, .045, .045), white, x, y + .015, z, 0, .25, 0); add(new THREE.BoxGeometry(.102, .008, .047), gold, x, y + .032, z, 0, .25, 0); }
+  /* towel clipped to the top, umbrella in its sleeve */
+  { const tg = new THREE.PlaneGeometry(.16, .34, 4, 8), P = tg.attributes.position; for (let i=0;i<P.count;i++){ const y = P.getY(i), x = P.getX(i); P.setZ(i, Math.sin((y + .17)*9)*.012 + Math.sin(x*30)*.004); } tg.computeVertexNormals();
+    const tw = add(tg, new THREE.MeshStandardMaterial({color:'#f2f2ee', roughness:1, side:THREE.DoubleSide}), .13, .74, .06, 0, 1.2, 0); tw.position.x = .158; add(new THREE.TorusGeometry(.012, .003, 6, 12), steel, .158, .9, .05, 0, 1.2, 0);
+    add(new THREE.CylinderGeometry(.006, .006, .9, 6), blk, -.145, .7, -.06, 0, 0, .05); add(new THREE.ConeGeometry(.03, .36, 8, 1, true), new THREE.MeshStandardMaterial({color:'#9e2b25', roughness:.7, side:THREE.DoubleSide}), -.15, 1.06, -.06, Math.PI, 0, .05);
+    add(new THREE.CylinderGeometry(.014, .012, .09, 10), blk, -.157, 1.25, -.06, 0, 0, .05); }
   bag.rotation.z = .2; bag.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } }); scene.add(bag); }
 
 /* ---------- post ---------- */
@@ -1113,7 +1144,7 @@ function newRound(daily){
 function holeWind(r){ const sp = clamp(ROUND.windBase + (r() - .5)*8, 0, 24), dir = ROUND.windDir + (r() - .5)*1.2; return {mph:sp, dir, v:[Math.sin(dir)*sp*.447, Math.cos(dir)*sp*.447]}; }
 function loadHole(i){ const C = ROUND.course && COURSES[ROUND.course], hi = C ? ROUND.holeIdx[i] : i;
   H = C ? makeHole(hashS(ROUND.course + '#' + hi), ROUND.pars[i], hi + 1, ROUND.lenMul || 1, C.holes[hi], C.th) : makeHole(ROUND.seed + i*7919, ROUND.pars[i], i + 1, ROUND.lenMul || 1); H.wind = holeWind(rngF(ROUND.seed + i*31)); buildTerrain(H); planGallery(H, QL); buildTrees(H); buildWater(H); buildGallery(H);
-  pinG.position.set(H.pin[0], H.height(H.pin[0], H.pin[1]), H.pin[1]); }
+  pinG.position.set(H.pin[0], H.height(H.pin[0], H.pin[1]), H.pin[1]); flagTex.draw(ROUND && ROUND.hole != null ? ROUND.hole + 1 : 1); }
 function startHole(i){
   if (!ROUND.wx) ROUND.wx = pickWx(ROUND.seed); applyWx(ROUND.wx);
   ROUND.hole = i; loadHole(i);
@@ -1196,7 +1227,7 @@ function prepareShot(){ REACT = null;
     else S.aim = [H.pin[0], H.pin[1]];
   }
   const T = shotDir(); placeGolfer(B, T, S.club, S.putt);
-  golfer.root.visible = true; bag.visible = !S.putt; caddieA.root.visible = !S.putt; ballM.visible = true; ballM.position.set(B[0], B[1], B[2]); tracer.visible = false;
+  teeM.visible = S.lie === 5 && !S.putt && S.swing && S.swing.k !== 'chip'; teeM.position.set(B[0], H.height(B[0], B[2]), B[2]); teeM.rotation.set((Math.random() - .5)*.06, 0, (Math.random() - .5)*.06); golfer.root.visible = true; bag.visible = !S.putt; caddieA.root.visible = !S.putt; ballM.visible = true; ballM.position.set(B[0], B[1], B[2]); tracer.visible = false;
   buildBlades(H, B[0], B[2]);
   hud(); const go = () => { showCard(); aimVis(true); setTimeout(() => { if (mode === 'aim') TALK.setup(); }, 500); };
   if (walkWanted()) walkStart(go); else go();
@@ -2143,6 +2174,9 @@ function frame(now){
   if (camMode !== 'replay') camC.l.lerp(camT.l, camMode === 'flight' ? 1 - Math.exp(-dt*10) : k); }
   { const gy = H ? H.height(camC.p.x, camC.p.z) + .4 : 0; if (camC.p.y < gy) camC.p.y = gy; }
   cam.position.copy(camC.p); cam.lookAt(camC.l);
+  /* the ball rolls: turn it by the distance it travelled, around the axis across its path */
+  { const L = ballM.userData.last || (ballM.userData.last = ballM.position.clone()), d = ballM.position.clone().sub(L); const m = d.length();
+    if (m > 1e-4 && m < 3){ const ax = new THREE.Vector3(d.z, 0, -d.x); if (ax.lengthSq() > 1e-10){ ax.normalize(); ballM.rotateOnWorldAxis(ax, m/BR); } } L.copy(ballM.position); }
   /* ball size so it reads on screen, flag, shadows */
   { const d = cam.position.distanceTo(ballM.position); ballM.scale.setScalar(Math.max(1, d/26)); }
   if (H){ const w = H.wind; pinG.getObjectByName('flag').rotation.y = Math.atan2(-Math.cos(w.dir), Math.sin(w.dir)); flagU.uWind.value.set(w.mph, 0); }
