@@ -19,7 +19,7 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = 'b0d1701d15'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'fver_' + t;
+window.BUILD = 'f5d8ca86f6'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'fver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
 </head>
 <body>
@@ -1399,7 +1399,7 @@ let GLR = null;
 const GLAPI = {FW, HASH, SKIN, rngF, clamp, lerp, clockTxt, downTxt, spotTxt,
   get G(){ return G; }, get P(){ return P; }, get C(){ return C; }, get W(){ return W; }, get H(){ return H; }, get F(){ return F; }, get camMode(){ return camMode; }, get cheer(){ return cheer; }};
 function loadGL(){
-  return import('./js/football3d.js?v=b0d1701d15').then(m => m.create(GLAPI)).then(r => { GLR = r; applyGfx(); $('bGfx').classList.remove('hide'); })
+  return import('./js/football3d.js?v=f5d8ca86f6').then(m => m.create(GLAPI)).then(r => { GLR = r; applyGfx(); $('bGfx').classList.remove('hide'); })
     .catch(e => { console.warn('WebGL renderer off:', e); const g = $('gl'); if (g) g.style.display = 'none'; $('bGfx').classList.add('hide'); });
 }
 
