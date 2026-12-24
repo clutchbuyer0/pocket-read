@@ -1355,14 +1355,18 @@ function enterAddress(){ if (mode !== 'aim') return; mode = 'address'; hideCard(
 function leaveAddress(){ if (mode !== 'address') return; $('pad').classList.add('hide'); mode = 'aim'; showCard(); aimVis(true); }
 let FULL = 220, padTop = 200;
 function padLayout(){ FULL = clamp(Hh*.34, 150, 300); padTop = clamp(Hh*.3, 120, Hh - FULL - 90); const trk = $('trk'); trk.style.top = padTop + 'px'; trk.style.height = (FULL*1.2 + 30) + 'px';
-  $('mkFull').style.top = (FULL + 15) + 'px'; $('mkTgt').style.top = (targetP()*FULL + 15) + 'px'; $('mkTgt').dataset.t = S.putt ? `${S.pace.n}` : S.swing.k === 'full' ? '' : S.swing.n; $('knob').style.top = '15px'; $('padTxt').textContent = padHelp(); altLayout(); }
+  $('mkFull').style.top = (FULL + 15) + 'px'; $('mkTgt').style.top = (targetP()/PSc()*FULL + 15) + 'px'; $('mkTgt').dataset.t = S.putt ? `${S.pace.n}` : S.swing.k === 'full' ? '' : S.swing.n; $('knob').style.top = '15px'; $('padTxt').textContent = padHelp(); altLayout(); }
+/* power scale of the swing track: for a short chip the whole track covers a smaller swing, so the mark sits mid-track instead of a finger-width from the top */
+function PSc(){ return S && !S.putt && S.markP ? clamp(S.markP*2.2, .22, 1) : 1; }
 function knob(y){ $('knob').style.top = (15 + clamp(y, -20, FULL*1.2)) + 'px'; }
 function swipeDown(e){ if (padAlt(e, 'down')) return; if (mode !== 'address' || SWG.ph !== 'addr' || performance.now() < SWG.armT) return; e.preventDefault(); ac(); Object.assign(SWG, {ph:'back', y0:e.clientY, x0:e.clientX, t0:performance.now()/1000, maxY:e.clientY, xTop:e.clientX, tTop:performance.now()/1000, p:0, pts:[[e.clientX, e.clientY, 0]], id:e.pointerId}); try { e.currentTarget.setPointerCapture(e.pointerId); } catch(_){} }
 function swipeMove(e){ if (swingMode !== 'swipe') return; if (mode !== 'address' || e.pointerId !== SWG.id) return; const t = performance.now()/1000, y = e.clientY, x = e.clientX; SWG.pts.push([x, y, SWG.ph === 'down' ? 1 : 0]);
-  if (SWG.ph === 'back'){ if (y > SWG.maxY){ SWG.maxY = y; SWG.xTop = x; SWG.tTop = t; } SWG.p = clamp((SWG.maxY - SWG.y0)/FULL, 0, 1.2); knob(y - SWG.y0);
-    if (y < SWG.maxY - 12 && SWG.p > .06){ SWG.ph = 'down'; SWG.tDown = SWG.tTop; SND.whoosh(.22); } }
+  if (SWG.ph === 'back'){ if (y > SWG.maxY){ SWG.maxY = y; SWG.xTop = x; SWG.tTop = t; } SWG.p = clamp((SWG.maxY - SWG.y0)/FULL*PSc(), 0, 1.2); knob(y - SWG.y0);
+    if (y < SWG.maxY - 8 && SWG.maxY - SWG.y0 > 14){ SWG.ph = 'down'; SWG.tDown = SWG.tTop; SND.whoosh(.22); } }
   else if (SWG.ph === 'down'){ knob(y - SWG.y0); SWG.x = clamp((SWG.maxY - y)/Math.max(1, SWG.maxY - SWG.y0), 0, 1); if (y <= SWG.y0) impactNow(t, x); } }
-function swipeUp(e){ if (padAlt(e, 'up')) return; if (mode !== 'address' || e.pointerId !== SWG.id) return; if (SWG.ph === 'down') impactNow(performance.now()/1000, e.clientX, true); else { SWG.ph = 'addr'; SWG.p = 0; knob(0); } }
+function swipeUp(e){ if (padAlt(e, 'up')) return; if (mode !== 'address' || e.pointerId !== SWG.id) return; if (SWG.ph === 'down') impactNow(performance.now()/1000, e.clientX, true);
+  else if (SWG.ph === 'back' && SWG.maxY - SWG.y0 > 14){ /* let go at the top without pushing up: still swing, at the power you pulled to */ SWG.ph = 'down'; SWG.tDown = SWG.tTop; impactNow(performance.now()/1000, SWG.xTop); }
+  else { SWG.ph = 'addr'; SWG.p = 0; knob(0); } }
 function impactNow(t, x, quit){ if (SWG.ph !== 'down') return; SWG.ph = 'imp'; const len = Math.max(30, SWG.maxY - SWG.y0);
   const path = Math.atan2(x - SWG.xTop, len*1.6)*.8, M = {p:SWG.p*(quit ? .9 : 1), tb:Math.max(.05, SWG.tTop - SWG.t0), td:Math.max(.03, t - SWG.tDown), path};
   $('pad').classList.add('hide'); hit(M); }
@@ -1371,8 +1375,8 @@ function autoStart(user){ if (mode !== 'address' || SWG.ph !== 'addr' || (user &
 function autoRelease(user){ if (mode !== 'address' || !SWG.auto || SWG.ph !== 'back') return;
   if (user && performance.now()/1000 - SWG.auto.t0 < .3){ SWG.ph = 'addr'; SWG.p = 0; SWG.auto = null; knob(0); $('padTxt').textContent = 'Swipe the swing yourself, or press and HOLD the auto swing button, then let go at the mark.'; return; } /* a quick tap is not a swing */ SWG.ph = 'down'; SWG.auto.tb = performance.now()/1000 - SWG.auto.t0; SWG.auto.td0 = performance.now()/1000; SND.whoosh(.27); }
 function autoTick(now){ const a = SWG.auto; if (!a) return; const t = now/1000;
-  if (SWG.ph === 'back'){ SWG.p = clamp((t - a.t0)/.95, 0, 1.2); if (a.target != null && SWG.p >= a.target){ SWG.p = a.target; autoRelease(); } knob(SWG.p*FULL); }
-  else if (SWG.ph === 'down'){ SWG.x = clamp((t - a.td0)/.27, 0, 1); knob(SWG.p*FULL*(1 - SWG.x)); if (SWG.x >= 1){ SWG.ph = 'imp'; $('pad').classList.add('hide'); const r = Math.random; hit(a.npc ? {p:SWG.p, tb:a.npc.tb, td:a.npc.td, path:a.npc.path} : {p:SWG.p, tb:a.tb, td:.27*(1 + (r() - .5)*.1), path:(r() - .5)*.04}); } } }
+  if (SWG.ph === 'back'){ SWG.p = clamp((t - a.t0)/.95, 0, 1.2); if (a.target != null && SWG.p >= a.target){ SWG.p = a.target; autoRelease(); } knob(SWG.p/PSc()*FULL); }
+  else if (SWG.ph === 'down'){ SWG.x = clamp((t - a.td0)/.27, 0, 1); knob(SWG.p/PSc()*FULL*(1 - SWG.x)); if (SWG.x >= 1){ SWG.ph = 'imp'; $('pad').classList.add('hide'); const r = Math.random; hit(a.npc ? {p:SWG.p, tb:a.npc.tb, td:a.npc.td, path:a.npc.path} : {p:SWG.p, tb:a.tb, td:.27*(1 + (r() - .5)*.1), path:(r() - .5)*.04}); } } }
 function finishShot(){
   const res = shot.sim.res; let msg = '', sub = '', cls = '';
   const yToPin = m => yd(m);
@@ -1933,16 +1937,16 @@ function meterImpact(t){ const m = SWG.m, D = DF(), err = (t - (m.t1 + m.ret))/m
   SWG.ph = 'imp'; $('pad').classList.add('hide'); $('mkZone').classList.add('hide');
   hit({p:m.p, tb:.75, td:.25, path:clamp(path, -.12, .12)/DF().path}); }
 function meterTick(t){ const m = SWG.m; if (!m) return;
-  if (SWG.ph === 'back'){ SWG.p = Math.min(1.18, (t - m.t0)/m.full); knob(SWG.p*FULL); if (SWG.p >= 1.18){ SWG.m.t1 = t; SWG.m.p = SWG.p; SWG.m.ret = .42*DF().meterT; SWG.ph = 'down'; SWG.x = 0; SND.whoosh(SWG.m.ret); } }
-  else if (SWG.ph === 'down'){ SWG.x = clamp((t - m.t1)/m.ret, 0, 1); knob(m.p*FULL*(1 - (t - m.t1)/m.ret)); if (t > m.t1 + m.ret*(1 + DF().zone + .35)) meterImpact(t); } }
+  if (SWG.ph === 'back'){ SWG.p = Math.min(1.18, (t - m.t0)/m.full); knob(SWG.p/PSc()*FULL); if (SWG.p >= 1.18){ SWG.m.t1 = t; SWG.m.p = SWG.p; SWG.m.ret = .42*DF().meterT; SWG.ph = 'down'; SWG.x = 0; SND.whoosh(SWG.m.ret); } }
+  else if (SWG.ph === 'down'){ SWG.x = clamp((t - m.t1)/m.ret, 0, 1); knob(m.p/PSc()*FULL*(1 - (t - m.t1)/m.ret)); if (t > m.t1 + m.ret*(1 + DF().zone + .35)) meterImpact(t); } }
 /* hold and release */
 function holdDown(e){ if (mode !== 'address' || SWG.ph !== 'addr' || performance.now() < SWG.armT) return; e.preventDefault(); ac(); SWG.ph = 'back'; SWG.h = {t0:performance.now()/1000, id:e.pointerId}; SWG.p = 0; try { e.currentTarget.setPointerCapture(e.pointerId); } catch(_){} }
 function holdUp(e){ if (mode !== 'address' || !SWG.h || SWG.ph !== 'back') return; const t = performance.now()/1000;
   if (t - SWG.h.t0 < .18){ SWG.ph = 'addr'; SWG.p = 0; SWG.h = null; knob(0); return; }
   SWG.h.p = SWG.p; SWG.h.t1 = t; SWG.ph = 'down'; SWG.x = 0; SND.whoosh(.27); }
 function holdTick(t){ const h = SWG.h; if (!h) return;
-  if (SWG.ph === 'back'){ SWG.p = Math.min(1.18, (t - h.t0)/(.95*DF().meterT)); knob(SWG.p*FULL); }
-  else if (SWG.ph === 'down'){ SWG.x = clamp((t - h.t1)/.27, 0, 1); knob(h.p*FULL*(1 - SWG.x)); if (SWG.x >= 1){ SWG.ph = 'imp'; $('pad').classList.add('hide');
+  if (SWG.ph === 'back'){ SWG.p = Math.min(1.18, (t - h.t0)/(.95*DF().meterT)); knob(SWG.p/PSc()*FULL); }
+  else if (SWG.ph === 'down'){ SWG.x = clamp((t - h.t1)/.27, 0, 1); knob(h.p/PSc()*FULL*(1 - SWG.x)); if (SWG.x >= 1){ SWG.ph = 'imp'; $('pad').classList.add('hide');
       const g = gauss(Math.random); hit({p:h.p, tb:.75, td:.25, path:g*DF().holdPath/DF().path}); } } }
 /* the pad routes input to the chosen style */
 function padAlt(e, kind){ if (swingMode === 'meter'){ if (kind === 'down') meterDown(e); return true; }
@@ -2295,6 +2299,7 @@ function shortMark(){ S.markP = null; if (!S || S.putt || diff === 'pro' || !SHO
   S.mkKey = key; S.mkVal = clamp((lo + top)/2, .08, hi); return S.markP = S.mkVal; }
 window.shortMark = shortMark;
 window.__startHole = i => startHole(i); window.__ROUND = () => ROUND;
+window.__restAt = restAt;
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
