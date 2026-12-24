@@ -229,7 +229,7 @@ const COURSES = {
       [5,545,[-.55],{b:[{g:150,a:5,b:3},{g:-160,a:5,b:3}], w:[{s:340,d:-36,a:110,b:7},{creek:-24,w:7,len:80}]}], [4,440,[.2],{b:[]}],
       [5,550,[0,0],{b:[{g:150,a:5,b:3}], w:[{s:-24,d:0,a:11,b:32}]}], [3,170,[],{el:-3, b:[{g:70,a:5,b:3},{g:150,a:4,b:3}], w:[{s:85,d:-20,a:75,b:20}]}],
       [4,440,[0],{}], [4,465,[.3],{el:14, b:[{s:300,d:-14,a:9,b:5},{s:320,d:-9,a:7,b:4},{g:-20,a:6,b:3},{g:40,a:4,b:3}]}]]},
-  ponte:{n:'Ponte Palms Stadium', short:'Ponte Palms', nine:9, th:{hills:.55, trees:1.0, pine:.3, rough:[.22,.4,.13], deep:[.26,.36,.13], sand:[.85,.82,.72]},
+  ponte:{n:'Ponte Palms Stadium', short:'Ponte Palms', nine:9, th:{palms:1, hills:.55, trees:1.0, pine:.3, rough:[.22,.4,.13], deep:[.26,.36,.13], sand:[.85,.82,.72]},
     desc:'Flat Florida stadium course. Water almost everywhere, and the island green at 17.',
     holes:[[4,420,[.15],{w:[{s:250,d:32,a:60,b:12}]}], [5,530,[-.2,0],{}], [3,175,[],{w:[{s:80,d:-16,a:30,b:10}]}], [4,380,[0],{w:[{s:-30,d:-24,a:40,b:14}]}],
       [4,470,[0],{}], [4,390,[.2],{w:[{s:200,d:-30,a:50,b:12}]}], [4,445,[0],{}], [3,235,[],{}], [5,585,[.2,-.1],{w:[{creek:310,w:10,len:120}]}],
@@ -1138,7 +1138,7 @@ function inst(geo, mat, list, shadow){ if (!list.length) return; const im = new 
   im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = !!shadow; im.receiveShadow = true; holeObjs.add(im); sceneryObjs.push(im); return im; }
 function deepAround(H, x, z, d){ for (let k=0;k<8;k++){ const a = k*Math.PI/4; if (H.lie(x + Math.cos(a)*d, z + Math.sin(a)*d) !== 7) return false; } return H.lie(x, z) === 7; }
 function buildScenery(H, cx, cz, rad){ for (const o of sceneryObjs){ holeObjs.remove(o); o.dispose(); } sceneryObjs = []; FOAM = null;
-  const th = H.theme || {}, r = rngF(H.seed + 4242), oc = H.water.find(w => w.ocean), gy = farGround.position.y;
+  const th = H.theme || {}, r = rngF(H.seed + 4242), oc = H.water.find(w => w.ocean), gy = farGround.position.y; courseDressing(H, cx, cz, rad, r);
   if (th.scrub){ /* desert: red mesas and buttes on the skyline, boulders and saguaros in the waste areas */
     const red = () => { const t = r(); return [.55 + t*.2, .27 + t*.1, .16 + t*.06]; };
     const far = []; for (let i=0;i<26;i++){ const a = r()*Math.PI*2, d = rad + 30 + r()*200, x = cx + Math.cos(a)*d, z = cz + Math.sin(a)*d, big = r() < .5;
@@ -1165,6 +1165,46 @@ function buildScenery(H, cx, cz, rad){ for (const o of sceneryObjs){ holeObjs.re
 let FOAM = null;
 /* surf: foam patches breathe in and out with the swell */
 function sceneryTick(){ if (!FOAM) return; const t = performance.now()/1000; foamMat.opacity = .14 + .1*Math.sin(t*.9)*Math.sin(t*.37 + 1); }
+
+/* ---------- the other three courses ---------- */
+function palmGeos(){ const T = [], F = [], M = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+  let x = 0, y = 0; for (let i=0;i<6;i++){ const seg = new THREE.CylinderGeometry(.17 - i*.012, .2 - i*.012, 1.6, 7); const lean = i*i*.018; T.push([seg, M(x + lean, y + .8, 0).multiply(new THREE.Matrix4().makeRotationZ(-lean*.5))]); x += lean*.6; y += 1.55; }
+  const top = new THREE.Matrix4().makeTranslation(x + .2, y, 0);
+  for (let k=0;k<11;k++){ const a = k/11*Math.PI*2, fr = new THREE.BoxGeometry(3.4, .03, .55, 4, 1, 1), P = fr.attributes.position;
+    for (let i=0;i<P.count;i++){ const px = P.getX(i) + 1.7; P.setXYZ(i, px, P.getY(i) - px*px*.075, P.getZ(i)*(1 - px/3.6)); }
+    F.push([fr, top.clone().multiply(new THREE.Matrix4().makeRotationY(a)).multiply(new THREE.Matrix4().makeRotationZ(.25 + (k % 3)*.12))]); }
+  F.push([new THREE.SphereGeometry(.42, 8, 6), top.clone()]); return [mergeG(T), mergeG(F)]; }
+function houseGeo(){ const b = new THREE.BoxGeometry(1, 1, 1), r = new THREE.CylinderGeometry(.62, .62, 1.04, 3, 1); r.rotateZ(Math.PI/2); r.rotateX(Math.PI/2);
+  const roof = new THREE.Matrix4().makeTranslation(0, 1.18, 0).multiply(new THREE.Matrix4().makeScale(1.02, .75, 1.15)), body = new THREE.Matrix4().makeTranslation(0, .5, 0);
+  return [mergeG([[b, body]]), mergeG([[r, roof]])]; }
+const [PALM_T, PALM_F] = palmGeos(), [HOUSE_B, HOUSE_R] = houseGeo(), WALLB = new THREE.BoxGeometry(1, 1, 1);
+const palmBark = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.95}), palmLeaf = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.8, side:THREE.DoubleSide});
+const woodMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.9});
+function courseDressing(H, cx, cz, rad, r){ const th = H.theme || {}, gy = farGround.position.y;
+  const spots = (n, test, tries = 3000) => { const o = []; for (let k=0;k<tries && o.length < n;k++){ const x = H.x0 + r()*H.nx, z = H.z0 + r()*H.nz; if (test(x, z)) o.push([x, z]); } return o; };
+  if (th.palms){ /* Florida: palms by the water and through the waste areas, a timber bulkhead round the island green */
+    const pl = spots(90, (x, z) => deepAround(H, x, z, 6) || (H.lie(x, z) === 7 && H.water.some(w => !w.ocean && H.ell(w, x, z) > 1.05 && H.ell(w, x, z) < 1.5)));
+    const L = pl.map(([x, z]) => { const s = .85 + r()*.45; return {x, y:H.height(x, z) - .1, z, sx:s, sy:s*(.9 + r()*.3), ry:r()*6, c:[.55 + r()*.1, .45 + r()*.08, .33]}; });
+    inst(PALM_T, palmBark, L, true); inst(PALM_F, palmLeaf, L.map(o => ({...o, c:[.25 + r()*.1, .45 + r()*.12, .16]})), true);
+    const isl = H.water.find(w => w.island); if (isl){ const bh = []; const N = 96; for (let i=0;i<N;i++){ const a = i/N*Math.PI*2, ux = Math.cos(a), uz = Math.sin(a); let d = 4; while (d < 60 && H.lie(isl.x + ux*d, isl.z + uz*d) !== 4) d += .5; if (d >= 60) continue;
+        const x = isl.x + ux*(d - .4), z = isl.z + uz*(d - .4), top = H.height(isl.x + ux*(d - 1.5), isl.z + uz*(d - 1.5)); bh.push({x, y:isl.lvl - .6, z, sx:d*2*Math.PI/N*1.08, sy:Math.max(.8, top - isl.lvl + .75), sz:.28, ry:-a + Math.PI/2, c:[.42 + r()*.06, .32 + r()*.04, .22]}); }
+      inst(WALLB, woodMat, bh.map(o => ({...o, y:o.y + o.sy/2})), true); } }
+  if (th.potsAll){ /* old links: yellow gorse, a dry-stone wall down one side, an old grey town behind the course */
+    const gs = spots(220, (x, z) => deepAround(H, x, z, 5));
+    inst(BOULD, rockMat, gs.map(([x, z]) => { const s = .9 + r()*1.4, y = r() < .45; return {x, y:H.height(x, z) - .2, z, sx:s*1.3, sy:s*.75, sz:s*1.1, ry:r()*6, c:y ? [.86, .72 + r()*.1, .2] : [.26, .32 + r()*.06, .16]}; }), true);
+    const T = [H.pin[0] - H.tee[0], H.pin[1] - H.tee[1]], len = Math.hypot(T[0], T[1]), u = [T[0]/len, T[1]/len], n = [u[1], -u[0]], wl = [];
+    for (let s = -20; s < len + 30; s += 1.9){ let off = 32; while (off < 140 && !deepAround(H, H.tee[0] + u[0]*s + n[0]*off, H.tee[1] + u[1]*s + n[1]*off, 3)) off += 3; if (off >= 140) continue;
+      const x = H.tee[0] + u[0]*s + n[0]*off, z = H.tee[1] + u[1]*s + n[1]*off; if (!H.inBounds(x, z)) continue; wl.push({x, y:H.height(x, z) + .38, z, sx:2.0, sy:.85 + r()*.15, sz:.6, ry:Math.atan2(u[0], u[1]), c:[.5 + r()*.08, .48 + r()*.06, .44]}); }
+    /* keep the wall a steady line: smooth the offsets */
+    void wl;
+    const hs = []; for (let i=0;i<38;i++){ const a = Math.atan2(u[0], u[1]) + (r() - .5)*1.3, d = rad + 15 + r()*70, x = H.pin[0] + Math.sin(a)*d, z = H.pin[1] + Math.cos(a)*d; if (H.inBounds(x, z)) continue;
+      const w = 6 + r()*6, h = 5 + r()*5; hs.push({x, y:gy, z, sx:w, sy:h, sz:w*.7 + r()*3, ry:a + (r() < .5 ? 0 : Math.PI/2), c:[.62 + r()*.1, .58 + r()*.08, .52], rc:[.2 + r()*.06, .22, .25]}); }
+    void hs; }
+  if (th.flowers){ /* Georgia spring: banks of azaleas behind greens and tees, pine straw under the trees */
+    const fl = []; for (const [cx2, cz2, n] of [[H.pin[0], H.pin[1], 70], [H.tee[0], H.tee[1], 30]]){ for (let k=0;k<1400 && fl.length < (cx2 === H.pin[0] ? 70 : 100);k++){ const a = r()*Math.PI*2, d = 18 + r()*30, x = cx2 + Math.cos(a)*d, z = cz2 + Math.sin(a)*d; if (H.lie(x, z) !== 7) continue;
+        const P = [[.93, .3, .55], [.86, .2, .45], [.98, .95, .96], [.95, .45, .42], [.75, .25, .6]][Math.floor(r()*5)], s = .9 + r()*1.2; fl.push({x, y:H.height(x, z) - .15, z, sx:s*1.4, sy:s*.75, sz:s*1.2, ry:r()*6, c:P}); } }
+    inst(BOULD, rockMat, fl, true); }
+}
 
 /* ======================= golfer animation ======================= */
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -2373,6 +2413,8 @@ window.__fp = () => ({FP, act:fpActive(), camMode, VIEW});
 window.__bag = bag; window.__clubGs = clubGs;
 window.__blades = () => blades;
 window.__treeLOD = () => treeLOD; window.__tck = () => TREE_CKEY;
+window.__scen = () => sceneryObjs.map(o => o.count);
+window.__geo = {PALM_T, WALLB, BOULD};
 
 /* ======================= rangefinder =======================
    Hold it up to your eye from behind the ball: a zoomed view with a reticle. Drag to aim; it reads the distance to
