@@ -516,9 +516,14 @@ const LIMBS = (() => { const gs = [TRUNK.clone()]; for (let i=0;i<4;i++){ const 
 let treeMeshes = [], treeLOD = null; const shadowOnlyMat = new THREE.MeshBasicMaterial({colorWrite:false, depthWrite:false});
 const ZERO4 = new THREE.Matrix4().makeScale(0, 0, 0);
 /* detailed leaf trees only near the given points (ball, green); simple shapes elsewhere */
-function setTreeLOD(foc, R = 60){ const L = treeLOD; if (!L) return;
-  for (const t of L.T){ const near = foc.some(f => Math.hypot(t.x - f[0], t.z - f[1]) < (f[2] || R)), a = t.p ? L.pines : L.blobs, b = t.p ? L.farP : L.farB;
-    a.setMatrixAt(t.i, near ? t.near : ZERO4); b.setMatrixAt(t.i, near ? ZERO4 : t.far); }
+/* first person: trees whose crown your head is inside are taken away, so leaves never fill the screen */
+let TREE_CLEAR = null, TREE_FOC = [], TREE_CKEY = '';
+function treeClear(x, z){ const L = treeLOD; if (!L) return; let key = ''; if (x != null) for (const t of L.T) if (Math.hypot(t.x - x, t.z - z) < t.rad*1.2 + (t.p ? 6 : 3.5)) key += t.i + (t.p ? 'p' : 'b') + ',';
+  if (key === TREE_CKEY) return; TREE_CKEY = key; TREE_CLEAR = x == null ? null : [x, z]; setTreeLOD(TREE_FOC); }
+function setTreeLOD(foc, R = 60){ const L = treeLOD; if (!L) return; TREE_FOC = foc;
+  for (const t of L.T){ const gone = TREE_CLEAR && Math.hypot(t.x - TREE_CLEAR[0], t.z - TREE_CLEAR[1]) < t.rad*1.2 + (t.p ? 6 : 3.5), near = !gone && foc.some(f => Math.hypot(t.x - f[0], t.z - f[1]) < (f[2] || R)), a = t.p ? L.pines : L.blobs, b = t.p ? L.farP : L.farB;
+    a.setMatrixAt(t.i, near ? t.near : ZERO4); b.setMatrixAt(t.i, near || gone ? ZERO4 : t.far); if (!t.p && L.inner) L.inner.setMatrixAt(t.i, gone ? ZERO4 : t.inM); }
+  if (L.inner) L.inner.instanceMatrix.needsUpdate = true;
   for (const im of [L.blobs, L.pines, L.farB, L.farP]){ im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); } }
 function buildTrees(H){
   for (const m of treeMeshes){ holeObjs.remove(m); m.dispose(); } treeMeshes = [];
@@ -526,19 +531,19 @@ function buildTrees(H){
   const trunks = new THREE.InstancedMesh(LIMBS, barkMat, nB), ptrunks = new THREE.InstancedMesh(TRUNK, barkMat, nP), blobs = new THREE.InstancedMesh(CROWN, canopyMat, nB), inner = new THREE.InstancedMesh(BLOB, leafMat, nB), pines = new THREE.InstancedMesh(PINE2, pineMat, nP);
   /* far versions: plain shaded shapes; setTreeLOD swaps each tree between the two */
   const farB = new THREE.InstancedMesh(BLOB, leafMat, nB), farP = new THREE.InstancedMesh(PINE, leafMat, nP);
-  blobs.customDepthMaterial = crownDepth; pines.customDepthMaterial = pineDepth; const LOD = treeLOD = {T:[], blobs, pines, farB, farP};
+  blobs.customDepthMaterial = crownDepth; pines.customDepthMaterial = pineDepth; const LOD = treeLOD = {T:[], blobs, pines, farB, farP, inner}; TREE_CLEAR = null; TREE_CKEY = '';
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), r = rngF(H.seed + 99);
   let ib = 0, ip = 0;
   T.forEach(t => {
     if (t.kind){ const th = 1.2*t.s, sc = 2.6*t.s; m.compose(new THREE.Vector3(t.x, t.y - .2, t.z), q.setFromEuler(new THREE.Euler(0, t.rot, 0)), new THREE.Vector3(t.s*.9, th + 6*t.s, t.s*.9)); ptrunks.setMatrixAt(ip, m);
-      m.compose(new THREE.Vector3(t.x, t.y + th, t.z), q, new THREE.Vector3(sc, sc*1.25, sc)); LOD.T.push({p:1, i:ip, x:t.x, z:t.z, near:m.clone(), far:new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y + th, t.z), q, new THREE.Vector3(sc*1.05, sc*1.2, sc*1.05))});
+      m.compose(new THREE.Vector3(t.x, t.y + th, t.z), q, new THREE.Vector3(sc, sc*1.25, sc)); LOD.T.push({p:1, i:ip, x:t.x, z:t.z, rad:sc*.9, near:m.clone(), far:new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y + th, t.z), q, new THREE.Vector3(sc*1.05, sc*1.2, sc*1.05))});
       c.setHSL(.3 + t.c*.04, .32 + t.c*.12, .2 + t.c*.07); pines.setColorAt(ip, c); c.setHSL(.3 + t.c*.05, .42 + t.c*.15, .075 + t.c*.04); farP.setColorAt(ip++, c); }
     else { const th = 3.2*t.s, sc = 3.6*t.s*(.9 + r()*.25), sy = sc*(.85 + r()*.25);
       m.compose(new THREE.Vector3(t.x, t.y - .2, t.z), q.setFromEuler(new THREE.Euler(0, t.rot, 0)), new THREE.Vector3(t.s*1.1, th + .6*sy, t.s*1.1)); trunks.setMatrixAt(ib, m);
-      m.compose(new THREE.Vector3(t.x, t.y + th - .35*sy, t.z), q, new THREE.Vector3(sc, sy, sc)); LOD.T.push({p:0, i:ib, x:t.x, z:t.z, near:m.clone(), far:new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y + th + .6*sy, t.z), q, new THREE.Vector3(sc*1.02, sy*.95, sc*1.02))});
+      m.compose(new THREE.Vector3(t.x, t.y + th - .35*sy, t.z), q, new THREE.Vector3(sc, sy, sc)); LOD.T.push({p:0, i:ib, x:t.x, z:t.z, rad:sc, near:m.clone(), far:new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y + th + .6*sy, t.z), q, new THREE.Vector3(sc*1.02, sy*.95, sc*1.02))});
       c.setHSL(.2 + t.c*.08, .38 + t.c*.2, .24 + t.c*.09); blobs.setColorAt(ib, c); c.setHSL(.2 + t.c*.09, .5 + t.c*.25, .09 + t.c*.06); farB.setColorAt(ib, c);
       /* dark core so you never see sky through the middle of a crown */
-      m.compose(new THREE.Vector3(t.x, t.y + th + .55*sy, t.z), q, new THREE.Vector3(sc*.72, sy*.62, sc*.72)); inner.setMatrixAt(ib, m); c.setHSL(.22 + t.c*.06, .45, .055 + t.c*.02); inner.setColorAt(ib++, c); }
+      m.compose(new THREE.Vector3(t.x, t.y + th + .55*sy, t.z), q, new THREE.Vector3(sc*.72, sy*.62, sc*.72)); inner.setMatrixAt(ib, m); LOD.T[LOD.T.length - 1].inM = m.clone(); c.setHSL(.22 + t.c*.06, .45, .055 + t.c*.02); inner.setColorAt(ib++, c); }
   });
   if (FL.length){ const fl = new THREE.InstancedMesh(CROWN, bloomMat, FL.length), flc = new THREE.InstancedMesh(BLOB, leafMat, FL.length); const PAL = [[.93,.62,.42], [.95,.75,.55], [.0,.0,.92], [.88,.55,.5], [.33,.5,.16]];
     FL.forEach((t, i) => { q.setFromEuler(new THREE.Euler(0, t.rot, 0)); m.compose(new THREE.Vector3(t.x, t.y - .3*t.s, t.z), q, new THREE.Vector3(1.25*t.s, .75*t.s, 1.25*t.s)); fl.setMatrixAt(i, m); const p = PAL[Math.floor(t.c*PAL.length)]; c.setHSL(p[0], p[1]*.9, p[2] > .9 ? .95 : p[2]*.75 + .2); fl.setColorAt(i, c);
@@ -2210,7 +2215,7 @@ function fpCam(dt){ const B = S.ball, T = shotDir(), a = S.aim || H.pin, flying 
   const golferV = VIEW === 'golfer'; fpHide(golferV ? (S.putt ? 'golfer' : 'golferF') : 'caddie');
   if (!golferV){ caddieA.root.visible = true; caddiePlace(B, T, performance.now()/1000); bag.visible = false; /* the bag stands right at your hip: from your own eyes it would fill the corner of the screen */ }
   golfer.root.updateMatrixWorld(true); caddieA.root.updateMatrixWorld(true);
-  const e = eyeOf(golferV ? golfer : caddieA, golferV ? .13 : .12);
+  const e = eyeOf(golferV ? golfer : caddieA, golferV ? .13 : .12); treeClear(e.x, e.z);
   /* what you look at */
   const by = B[1], ax = a[0], az = a[1], ay = H.height(ax, az);
   if (!flying){ const ad = Math.hypot(ax - B[0], az - B[2]);
@@ -2232,7 +2237,7 @@ function fpCam(dt){ const B = S.ball, T = shotDir(), a = S.aim || H.pin, flying 
   /* a touch wider at address so the ball and the target both fit; normal eyesight while you watch it fly */
   const f0 = innerWidth < innerHeight ? 62 : 46, fov = flying ? f0*.92 : f0*(golferV && !S.putt ? 1.12 : 1.04);
   FP.fov = FP.fov ? lerp(FP.fov, fov, 1 - Math.exp(-dt*3)) : fov; if (Math.abs(cam.fov - FP.fov) > .05){ cam.fov = FP.fov; cam.updateProjectionMatrix(); } }
-function fpOff(){ if (!FP.on) return; FP.on = false; fpShowAll(); if (S && caddieA.root.visible) bag.visible = true; const f0 = innerWidth < innerHeight ? 62 : 46; cam.fov = f0; FP.fov = 0; cam.updateProjectionMatrix(); }
+function fpOff(){ if (!FP.on) return; FP.on = false; treeClear(null); fpShowAll(); if (S && caddieA.root.visible) bag.visible = true; const f0 = innerWidth < innerHeight ? 62 : 46; cam.fov = f0; FP.fov = 0; cam.updateProjectionMatrix(); }
 function viewSet(v){ VIEW = v; store.set('view', v); const b = $('view'); if (b) b.dataset.v = v; if (v === 'tv') fpOff(); if (typeof pauseLbls === 'function' && $('pView')) $('pView').textContent = 'Camera: ' + VIEWS[v]; }
 function viewNext(){ const ks = Object.keys(VIEWS); viewSet(ks[(ks.indexOf(VIEW) + 1) % ks.length]); look.yaw = look.pitch = 0; callout(VIEWS[VIEW], '', 'gold'); }
 
@@ -2300,6 +2305,11 @@ function shortMark(){ S.markP = null; if (!S || S.putt || diff === 'pro' || !SHO
 window.shortMark = shortMark;
 window.__startHole = i => startHole(i); window.__ROUND = () => ROUND;
 window.__restAt = restAt;
+window.__camObj = cam; window.__golfer = golfer;
+window.__fp = () => ({FP, act:fpActive(), camMode, VIEW});
+window.__bag = bag; window.__clubGs = clubGs;
+window.__blades = () => blades;
+window.__treeLOD = () => treeLOD; window.__tck = () => TREE_CKEY;
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
