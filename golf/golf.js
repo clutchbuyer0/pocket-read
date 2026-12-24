@@ -2429,7 +2429,7 @@ function rfOpen(){ if (mode !== 'aim' || !S || S.putt) return; const e = rfEye()
   RFD.yaw = Math.atan2(P[0] - e.x, P[1] - e.z); RFD.pitch = Math.atan2(py - e.y, Math.hypot(P[0] - e.x, P[1] - e.z)); RFD.on = true; RFD.prevCam = camMode; camMode = 'rf';
   $('card').classList.add('hide'); $('rf').classList.remove('hide'); aimVis(false);
   /* only the picture through the lens: hide every other overlay while the rangefinder is up */
-  RFD.hid = []; for (const el of document.body.children){ if (el.id === 'rf' || el.tagName === 'SCRIPT' || el.querySelector('canvas') || el.tagName === 'CANVAS') continue; if (el.style.visibility !== 'hidden'){ RFD.hid.push(el); el.style.visibility = 'hidden'; } } RFD.zoom = innerWidth < innerHeight ? 7 : 5; cam.fov = RFD.zoom; cam.updateProjectionMatrix(); rfRead(true); }
+  RFD.hid = RFD.hid && RFD.hid.length ? RFD.hid : []; for (const el of document.body.children){ if (el.id === 'rf' || el.tagName === 'SCRIPT' || el.querySelector('canvas') || el.tagName === 'CANVAS') continue; if (el.style.visibility !== 'hidden'){ RFD.hid.push(el); el.style.visibility = 'hidden'; } } RFD.zoom = innerWidth < innerHeight ? 7 : 5; cam.fov = RFD.zoom; cam.updateProjectionMatrix(); rfRead(true); }
 function rfClose(){ if (!RFD.on) return; RFD.on = false; $('rf').classList.add('hide'); for (const el of RFD.hid || []) el.style.visibility = ''; RFD.hid = []; aimVis(true); camMode = 'caddie'; cam.fov = innerWidth < innerHeight ? 62 : 46; cam.updateProjectionMatrix(); if (mode === 'aim') showCard(); }
 function rfCam(){ aimVis(false); const e = rfEye(), d = rfDir(); camT.p.copy(e); camT.l.copy(e).addScaledVector(d, 50); camC.p.copy(camT.p); camC.l.copy(camT.l); }
 const LIEW = ['Fairway', 'Rough', 'Green', 'Bunker', 'Water', 'Tee', 'Fringe', 'Deep rough'];
@@ -2526,6 +2526,9 @@ function mocPose(st){
     if (wI > 0){ const cur = V3(0, 1, 0).applyQuaternion(cg.quaternion); cg.quaternion.premultiply(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(cur, GS.mDir0), wI));
       cg.updateMatrixWorld(); const hp = cg.localToWorld(cg.userData.head.position.clone()); cg.position.addScaledVector(GS.mHead0.clone().sub(hp), wI); } }
   cg.updateMatrixWorld();
+  /* both hands back on the grip: the recorded hands held no club and drift apart, so the arms are solved onto it */
+  { const sd = V3(0, 1, 0).applyQuaternion(cg.quaternion), ch = golfer.B.chest, tl = ch.worldToLocal(cg.position.clone()), tr = ch.worldToLocal(cg.position.clone().addScaledVector(sd, .085));
+    golfer.ik('L', {t:[tl.x, tl.y, tl.z], pole:GPOLE.L}); golfer.ik('R', {t:[tr.x, tr.y, tr.z], pole:GPOLE.R}); }
   if (isAddr){ GS.mDir0 = V3(0, 1, 0).applyQuaternion(cg.quaternion); GS.mHead0 = cg.localToWorld(cg.userData.head.position.clone()); }
   return cg.localToWorld(cg.userData.head.position.clone()).addScaledVector(tw, .0214 + cg.userData.fd);
 }
@@ -2571,7 +2574,7 @@ function frame(now){
   if (camMode !== 'replay') camC.l.lerp(camT.l, camMode === 'flight' ? 1 - Math.exp(-dt*10) : k); }
   { const gy = H ? H.height(camC.p.x, camC.p.z) + (camMode === 'flight' && shot && shot.putt ? .1 : .4) : 0; if (camC.p.y < gy) camC.p.y = gy; }
   /* behind the golfer: if a hump or tee edge sits between the camera and him, rise until it can see over it */
-  if (H && S && S.ball && (camMode === 'caddie' || camMode === 'address') && VIEW === 'tv'){ const B = S.ball, tx = B[0], tz = B[2], ty = B[1] + .45; let need = 0;
+  if (H && S && S.ball && (camMode === 'caddie' || camMode === 'address' || camMode === 'walk') && VIEW === 'tv'){ const B = S.ball, wk = camMode === 'walk', gp = golfer.root.position, tx = wk ? gp.x : B[0], tz = wk ? gp.z : B[2], ty = (wk ? gp.y : B[1]) + (wk ? .15 : .45); let need = 0;
     for (let k = 1; k < 8; k++){ const f = k/8, x = camC.p.x + (tx - camC.p.x)*f, z = camC.p.z + (tz - camC.p.z)*f, ly = camC.p.y + (ty - camC.p.y)*f, g = H.height(x, z) + .25; if (g > ly) need = Math.max(need, (g - ly)/(1 - f)); }
     if (need > 0) camC.p.y += Math.min(need, 4); }
   if (H && H.treeGrid && !fpNow){ const P = camC.p; for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++){ const tk = H.treeGrid.get((Math.floor(P.x/10) + gx) + ',' + (Math.floor(P.z/10) + gz)); if (!tk) continue;
