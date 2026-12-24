@@ -56,6 +56,16 @@ body.simple #swings,body.simple #shapes{display:none}
 .aimrow div{flex:1;text-align:center;font-weight:700}
 .aimrow div b{display:block;font:600 26px/1 Teko,sans-serif;color:var(--acc2)}
 .tip{font-size:13px;opacity:.8;margin:0 0 8px;text-align:center}
+#rf{position:fixed;inset:0;z-index:30;touch-action:none;color:#fff;font-family:Barlow,system-ui,sans-serif}
+#rf .rfLens{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 45%,transparent 0 37vmin,rgba(0,0,0,.55) 38vmin,#050806 44vmin)}
+#rf .rfRet{position:absolute;left:50%;top:45%;width:64px;height:64px;margin:-32px 0 0 -32px;border:2px solid #ff5a3a;border-radius:50%;pointer-events:none;box-shadow:0 0 6px #000a}
+#rf .rfRet i,#rf .rfRet b{position:absolute;background:#ff5a3a;left:50%;top:50%}#rf .rfRet i{width:2px;height:96px;margin:-48px 0 0 -1px;clip-path:polygon(0 0,100% 0,100% 33%,0 33%,0 67%,100% 67%,100% 100%,0 100%)}#rf .rfRet b{height:2px;width:96px;margin:-1px 0 0 -48px;clip-path:polygon(0 0,33% 0,33% 100%,0 100%,0 0,67% 0,100% 0,100% 100%,67% 100%)}
+#rf.lock .rfRet{border-color:#7dff8a;transform:scale(.85);transition:transform .12s}#rf.lock .rfRet i,#rf.lock .rfRet b{background:#7dff8a}
+#rf .rfBox{position:absolute;left:50%;top:calc(45% + 54px);transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 1px 4px #000}
+#rfRead{font:700 44px/1 Teko,system-ui,sans-serif;color:#ff8a6a}#rf.lock #rfRead{color:#9dffaa}#rfSub{font-size:14px;opacity:.9;margin-top:2px}
+#rf .rfHelp{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 70px);text-align:center;font-size:13px;opacity:.75;pointer-events:none}
+#rf .rfBtns{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 22px);display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px}
+#rf .rfBtns button{font:600 15px Barlow,system-ui,sans-serif;padding:11px 16px;border-radius:22px;border:1px solid #ffffff44;background:#0b1a10cc;color:#fff}#rf .rfBtns button.go{background:#e8c547;color:#1b1b0b;border:0}
 #boot{position:fixed;inset:0;z-index:50;background:#0b1a10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;font-family:Barlow,system-ui,sans-serif;text-align:center;padding:24px;transition:opacity .35s}
 #boot b{font:700 30px/1 Teko,system-ui,sans-serif;letter-spacing:.5px}#boot small{opacity:.75;max-width:300px;font-size:14px}
 .bspin{width:44px;height:44px;border-radius:50%;border:4px solid #ffffff22;border-top-color:#ffe27a;animation:bsp 0.9s linear infinite}@keyframes bsp{to{transform:rotate(360deg)}}
@@ -133,6 +143,10 @@ body.simple #swings,body.simple #shapes{display:none}
 </style>
 </head>
 <body>
+<div id="rf" class="hide"><div class="rfLens"></div><div class="rfRet"><i></i><b></b></div>
+  <div class="rfBox"><div id="rfRead">- - -</div><div id="rfSub"></div></div>
+  <div class="rfHelp">Drag to aim at anything · the flag locks on</div>
+  <div class="rfBtns"><button id="rfPin">Flag</button><button id="rfZoom">4x</button><button id="rfSet" class="go">Aim here</button><button id="rfClose">Done</button></div></div>
 <div id="boot"><div class="bspin"></div><b>Setting up the course…</b><small id="bootTip">The first start takes a few seconds. After that it opens fast, even with no signal.</small></div>
 <script>try { if (localStorage.getItem('pocketread.golf.booted')) document.getElementById('bootTip').textContent = ''; } catch(e){}</script>
 <canvas id="gl"></canvas>
@@ -175,7 +189,7 @@ body.simple #swings,body.simple #shapes{display:none}
     <button id="aimRead" class="readBtn" type="button"></button>
     <div class="chips" id="paces"></div>
   </div>
-  <div class="ctl"><button class="sm" id="bBook">Yardage book</button><button class="go" id="bGo">Address the ball</button></div>
+  <div class="ctl"><button class="sm" id="bBook">Yardage book</button><button class="sm" id="bRF">Rangefinder</button><button class="go" id="bGo">Address the ball</button></div>
 </div>
 
 <div id="lm" class="hide"></div>
@@ -267,8 +281,8 @@ body.simple #swings,body.simple #shapes{display:none}
 
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => { const send = () => reg.active && reg.active.postMessage({cache:[location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) || /fonts\.(googleapis|gstatic)\.com/.test(u))]}); send(); setTimeout(send, 15000); }).catch(() => {}));</script>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = 'c391999dc1'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = '1d01b3179d'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=c391999dc1"></script>
+<script type="module" src="./golf.js?v=1d01b3179d"></script>
 </body>
 </html>
