@@ -1511,7 +1511,7 @@ function windTxt(w, T){ const mph = Math.round(w.mph); if (mph < 2) return {shor
   const a = Math.abs(along) > .38 ? (along > 0 ? 'Helping' : 'Into') : '', c = Math.abs(cross) > .38 ? (cross > 0 ? 'left to right' : 'right to left') : '';
   return {short:`${mph} mph`, rel:[a, c].filter(Boolean).join(', ') || 'Swirling', ang:Math.atan2(cross, along)}; }
 function arrowSvg(ang){ return `<svg class="wind" viewBox="-10 -10 20 20" style="transform:rotate(${ang*180/Math.PI}deg)"><path d="M0 -8 L6 4 L0 1 L-6 4Z" fill="#ffe27a"/></svg>`; }
-function showCard(){ $('card').classList.remove('hide'); $('shotUI').classList.toggle('hide', S.putt); $('puttUI').classList.toggle('hide', !S.putt); $('bBook').classList.toggle('hide', S.putt); $('bGo').textContent = role === 'caddie' ? (S.putt ? 'Hand him the putter' : 'Hand him the club') : (S.putt ? 'Over the putt' : 'Address the ball');
+function showCard(){ $('card').classList.remove('hide'); $('shotUI').classList.toggle('hide', S.putt); $('puttUI').classList.toggle('hide', !S.putt); $('bBook').classList.toggle('hide', S.putt); $('bRF').classList.toggle('hide', S.putt); $('bGo').textContent = role === 'caddie' ? (S.putt ? 'Hand him the putter' : 'Hand him the club') : (S.putt ? 'Over the putt' : 'Address the ball');
   if (!S.putt){ const lf = lieFactor(S.lie, CLUBS[6], 1e9), allow = c => !c.putter && !(c.k === 'Dr' && S.lie !== 5) || (c.putter && (S.lie === 1 || S.lie === 6) && Math.hypot(H.pin[0] - S.ball[0], H.pin[1] - S.ball[2]) < 30);
     $('clubs').innerHTML = CLUBS.filter(allow).map(c => `<button data-k="${c.k}" class="${c === S.club ? 'on' : ''}">${c.k}<small>${c.putter ? 'putt' : c.c}</small></button>`).join('');
     $('swings').innerHTML = SWINGS.filter(s => !s.sand || S.lie === 3).map(s => `<button data-k="${s.k}" class="${s === S.swing ? 'on' : ''}">${s.n}<small>${s.d}</small></button>`).join('');
@@ -1676,7 +1676,7 @@ function previewArc(){ const c = S.club, sw = curSpec(), key = c.k + sw.k; let t
   for (let pass=0;pass<2;pass++){ ov.strokeStyle = pass ? 'rgba(255,255,255,.95)' : 'rgba(0,0,0,.35)'; ov.lineWidth = pass ? 2.5 : 5; ov.setLineDash(pass ? [2, 9] : []); ov.beginPath(); let on = false; for (const p of pts){ if (!p){ on = false; continue; } on ? ov.lineTo(p[0], p[1]) : ov.moveTo(p[0], p[1]); on = true; } if (!pass) ov.globalAlpha = .5; ov.stroke(); ov.globalAlpha = 1; }
   ov.setLineDash([]); const e = proj(ex, H.height(ex, ez) + .05, ez); if (e){ ov.strokeStyle = '#fff'; ov.lineWidth = 2; ov.beginPath(); ov.ellipse(e[0], e[1], 12, 5, 0, 0, 7); ov.stroke(); }
   ov.restore(); }
-function overlay(){ ov.setTransform(lastPR, 0, 0, lastPR, 0, 0); ov.clearRect(0, 0, W, Hh); if (!H || !S) return;
+function overlay(){ ov.setTransform(lastPR, 0, 0, lastPR, 0, 0); ov.clearRect(0, 0, W, Hh); if (!H || !S || (typeof RFD !== 'undefined' && RFD.on)) return;
   if ((mode === 'aim' || mode === 'address') && !S.putt) previewArc();
   if ((mode === 'aim' || mode === 'address') && S.putt) puttRead();
   if (mode === 'flight' && shot && !shot.putt){ const b = ballM.position, q = proj(b.x, b.y, b.z); if (q && q[0] > -20 && q[0] < W + 20 && q[1] > -20 && q[1] < Hh + 20){ const t = performance.now()/1000, rr = 11 + Math.sin(t*8)*1.5;
@@ -2373,6 +2373,49 @@ window.__fp = () => ({FP, act:fpActive(), camMode, VIEW});
 window.__bag = bag; window.__clubGs = clubGs;
 window.__blades = () => blades;
 window.__treeLOD = () => treeLOD; window.__tck = () => TREE_CKEY;
+
+/* ======================= rangefinder =======================
+   Hold it up to your eye from behind the ball: a zoomed view with a reticle. Drag to aim; it reads the distance to
+   whatever sits under the reticle (flag, green, bunker, water, trees, ground), how it plays with the elevation, and
+   can make that spot your target. */
+const RFD = {on:false, yaw:0, pitch:0, zoom:7, hit:null, flagLock:0, lastKey:''};
+function rfEye(){ const B = S.ball, T = shotDir(); return V3(B[0] - T[0]*.6, B[1] + 1.62, B[2] - T[1]*.6); }
+function rfDir(){ const cp = Math.cos(RFD.pitch); return V3(Math.sin(RFD.yaw)*cp, Math.sin(RFD.pitch), Math.cos(RFD.yaw)*cp); }
+function rfOpen(){ if (mode !== 'aim' || !S || S.putt) return; const e = rfEye(), P = H.pin, py = H.height(P[0], P[1]) + 1.2;
+  RFD.yaw = Math.atan2(P[0] - e.x, P[1] - e.z); RFD.pitch = Math.atan2(py - e.y, Math.hypot(P[0] - e.x, P[1] - e.z)); RFD.on = true; RFD.prevCam = camMode; camMode = 'rf';
+  $('card').classList.add('hide'); $('rf').classList.remove('hide'); aimVis(false);
+  /* only the picture through the lens: hide every other overlay while the rangefinder is up */
+  RFD.hid = []; for (const el of document.body.children){ if (el.id === 'rf' || el.tagName === 'SCRIPT' || el.querySelector('canvas') || el.tagName === 'CANVAS') continue; if (el.style.visibility !== 'hidden'){ RFD.hid.push(el); el.style.visibility = 'hidden'; } } RFD.zoom = innerWidth < innerHeight ? 7 : 5; cam.fov = RFD.zoom; cam.updateProjectionMatrix(); rfRead(true); }
+function rfClose(){ if (!RFD.on) return; RFD.on = false; $('rf').classList.add('hide'); for (const el of RFD.hid || []) el.style.visibility = ''; RFD.hid = []; aimVis(true); camMode = 'caddie'; cam.fov = innerWidth < innerHeight ? 62 : 46; cam.updateProjectionMatrix(); if (mode === 'aim') showCard(); }
+function rfCam(){ aimVis(false); const e = rfEye(), d = rfDir(); camT.p.copy(e); camT.l.copy(e).addScaledVector(d, 50); camC.p.copy(camT.p); camC.l.copy(camT.l); }
+const LIEW = ['Fairway', 'Rough', 'Green', 'Bunker', 'Water', 'Tee', 'Fringe', 'Deep rough'];
+/* what the reticle sees: the flag first (it is thin, so it gets a little help), then trees, then the ground */
+function rfCast(){ const e = rfEye(), d = rfDir(), P = H.pin, py = H.height(P[0], P[1]);
+  { const vx = P[0] - e.x, vz = P[1] - e.z, t = (vx*d.x + vz*d.z)/Math.max(1e-6, d.x*d.x + d.z*d.z), cx = e.x + d.x*t, cz = e.z + d.z*t, cy = e.y + d.y*t;
+    if (t > 0 && Math.hypot(cx - P[0], cz - P[1]) < Math.max(1.2, t*.0045) && cy > py - .3 && cy < py + 2.6) return {k:'flag', x:P[0], y:py, z:P[1], d:Math.hypot(P[0] - S.ball[0], P[1] - S.ball[2])}; }
+  let prev = 0; for (let t = 2; t < 900; t += t < 60 ? 1 : t < 250 ? 2 : 4){ const x = e.x + d.x*t, y = e.y + d.y*t, z = e.z + d.z*t;
+    const tk = H.treeGrid && H.treeGrid.get(Math.floor(x/10) + ',' + Math.floor(z/10)); if (tk) for (const tr of tk){ const top = tr.y + (tr.kind ? 14 : 11)*tr.s, base = tr.y + (tr.kind ? 1.2 : 3)*tr.s, rad = (tr.kind ? 2.6 : 3.8)*tr.s;
+      if (y > base && y < top && Math.hypot(x - tr.x, z - tr.z) < rad*(tr.kind ? 1 - (y - base)/(top - base)*.8 : 1)) return {k:'trees', x, y, z, d:Math.hypot(x - S.ball[0], z - S.ball[2])}; }
+    const g = H.height(x, z), w = H.water.find(q => q.lvl != null && H.ell(q, x, z) < (q.ocean ? 1.0 : 1.0) && y < q.lvl + .05);
+    if (w) return {k:'lie', lie:4, x, y:w.lvl, z, d:Math.hypot(x - S.ball[0], z - S.ball[2])};
+    if (y < g){ return {k:'lie', lie:H.inBounds(x, z) ? H.lie(x, z) : 7, x, y:g, z, d:Math.hypot(x - S.ball[0], z - S.ball[2])}; }
+    prev = t; }
+  return null; }
+function rfRead(force){ const h = rfCast(); RFD.hit = h; const el = $('rfRead'), sub = $('rfSub'), set = $('rfSet');
+  if (!h){ el.textContent = '- - -'; sub.textContent = 'Nothing in range'; set.classList.add('hide'); return; }
+  const yds = Math.round(h.d*YD), dy = h.y - S.ball[1], plays = Math.round((h.d + dy)*YD), what = h.k === 'flag' ? 'FLAG' : h.k === 'trees' ? 'Trees' : LIEW[h.lie] || 'Ground';
+  const key = what + yds; if (key !== RFD.lastKey){ RFD.lastKey = key; if (h.k === 'flag' && !force){ try { navigator.vibrate && navigator.vibrate(25); } catch(e){} try { SND.tick && SND.tick(); } catch(e){} } }
+  el.textContent = yds + ' yds'; $('rf').classList.toggle('lock', h.k === 'flag');
+  sub.textContent = `${what}${Math.abs(dy) > 1 ? ` · plays ${plays} (${dy > 0 ? 'up' : 'down'} ${Math.round(Math.abs(dy)*3.28)} ft)` : ''}`;
+  set.classList.toggle('hide', h.k === 'trees' || !H.inBounds(h.x, h.z)); }
+{ const rf = $('rf'); let drag = null;
+  rf.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = {x:e.clientX, y:e.clientY, yaw:RFD.yaw, pitch:RFD.pitch}; try { rf.setPointerCapture(e.pointerId); } catch(_){} });
+  rf.addEventListener('pointermove', e => { if (!drag) return; const k = RFD.zoom*Math.PI/180/innerHeight; RFD.yaw = drag.yaw - (e.clientX - drag.x)*k*1.1; RFD.pitch = clamp(drag.pitch + (e.clientY - drag.y)*k*1.1, -.35, .25); rfRead(); });
+  rf.addEventListener('pointerup', () => { drag = null; });
+  $('rfClose').onclick = rfClose; $('rfPin').onclick = () => { rfOpen(); };
+  $('rfZoom').onclick = () => { RFD.zoom = RFD.zoom > 4 ? 3 : RFD.zoom > 2.5 ? 12 : 7; cam.fov = RFD.zoom; cam.updateProjectionMatrix(); $('rfZoom').textContent = RFD.zoom === 3 ? '6x' : RFD.zoom === 12 ? '2x' : '4x'; };
+  $('rfSet').onclick = () => { const h = RFD.hit; if (!h) return; rfClose(); if (h.k === 'flag') setAim(H.pin[0], H.pin[1]); else setAim(h.x, h.z); };
+  $('bRF').onclick = rfOpen; }
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
@@ -2405,6 +2448,7 @@ function frame(now){
   let k = 1 - Math.exp(-dt*4);
   if (camMode === 'menu'){ const a = now/1000*.05, P = H ? H.pin : [0, 300], y = H ? H.height(P[0], P[1]) : 0; camT.p.set(P[0] + Math.sin(a)*70, y + 22, P[1] + Math.cos(a)*70); camT.l.set(P[0], y + 2, P[1]); k = 1; }
   else if (camMode === 'intro') k = 1 - Math.exp(-dt*3);
+  else if (camMode === 'rf'){ rfCam(); k = 1; if (RFD.on) rfRead(); }
   else if (camMode === 'caddie') caddieCam();
   else if (camMode === 'flight' && shot){ const pre = shot.cutDone; flightCam(Math.max(0, shot.t)); k = shot.cutDone && !pre ? 1 : 1 - Math.exp(-dt*(shot.putt ? 3 : 2.2)); }
   const fpNow = fpActive(); if (fpNow){ FP.on = true; fpCam(dt); } else fpOff();
