@@ -298,7 +298,7 @@ function simulate(H, start, v, o){
       const tk = H.treeGrid.get(Math.floor(x/10) + ',' + Math.floor(z/10));
       if (tk) for (const tr of tk){ const d = Math.hypot(x - tr.x, z - tr.z), top = tr.y + (tr.kind ? 14 : 11)*tr.s, base = tr.y + (tr.kind ? 2.5 : 3.2)*tr.s, rad = (tr.kind ? 3 : 4.2)*tr.s*(tr.kind ? clamp((top - y)/(top - base), .2, 1) : 1);
         if (y < top && y > base && d < rad*.8 && !tr.hit){ tr.hit = 1; if (o.r() < .75){ const k = .12 + o.r()*.15, a = o.r()*6.28; vx = vx*k + Math.cos(a)*1.5; vz = vz*k + Math.sin(a)*1.5; vy = Math.min(vy, 0)*.3; ev.push({t, type:'tree'}); } }
-        else if (y <= base && d < .45*tr.s && !tr.hit){ tr.hit = 1; vx = -vx*.4; vz = -vz*.4; ev.push({t, type:'tree'}); } }
+        else if (y <= base && d < .45*tr.s && !tr.hit){ tr.hit = 1; vx = -vx*.12; vz = -vz*.12; vy = Math.min(vy, 0); ev.push({t, type:'tree'}); } }
       const lie = H.lie(x, z), pond = lie === 4 ? H.water.find(w2 => H.ell(w2, x, z) < 1.5) : null;
       if (pond && y <= pond.lvl + BR){ y = pond.lvl; push(); ev.push({t, type:'splash'}); res = {type:'water', x, z, y, landed:landed || [x, z]}; break; }
       if (!H.inBounds(x, z)){ res = {type:'ob', x, z, y}; break; }
@@ -2387,7 +2387,7 @@ $('cadTip').onclick = () => { const el = $('cadTip'); let ch = false; const c = 
   showCard(); };
 window.__cad = {cadFly, SHAPES, curSpec, lieFactor, speedFor, shotRpm, shapeAim, shotDir, simulate, BR};
 
-function windYaw(){ if (!S || S.putt || !S.windAim) return 0; const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]], el = H.height(a[0], a[1]) - (B[1] - BR); const f = cadFly(S.club, curSpec(), S.shape || SHAPES[0], el); return f.carry > 5 ? clamp(Math.atan2(-f.side, f.carry), -.25, .25) : 0; }
+function windYaw(){ if (!S || S.putt || !S.windAim) return 0; const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]]; if (Math.hypot(a[0] - B[0], a[1] - B[2]) < 45) return 0; const el = H.height(a[0], a[1]) - (B[1] - BR); const f = cadFly(S.club, curSpec(), S.shape || SHAPES[0], el); return f.carry > 5 ? clamp(Math.atan2(-f.side, f.carry), -.25, .25) : 0; }
 window.__sc = () => showCard(); window.cadShow = cadShow; window.cadAdvice = cadAdvice;
 window.windYaw = windYaw;
 window.BK = BK;
