@@ -1370,12 +1370,12 @@ function prepareShot(){ REACT = null;
   const B = S.ball, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
   S.lie = S.tee ? 5 : H.lie(B[0], B[2]);
   S.putt = S.lie === 2 || (S.lie === 6 && dPin < 22) || (S.lie === 1 && dPin < 9 && H.gq(B[0], B[2]) < 1.6);
-  S.cups = 0; S.pace = PACES[1];
+  S.cups = 0; S.cupsManual = false; S.pace = PACES[1];
   if (S.putt){ S.club = CLUBS[CLUBS.length-1]; S.aim = null; }
   else {
     const lf = lieFactor(S.lie, CLUBS[6], dPin);
     let best = null; for (const c of CLUBS) if (!c.putter && (S.lie !== 5 || true)){ if (S.lie !== 5 && c.k === 'Dr') continue; const cr = c.c/YD*lf.c; if (!best || Math.abs(cr - dPin) < Math.abs(best.c/YD*lf.c - dPin)) best = c; }
-    S.swing = SWINGS[0]; S.shape = SHAPES[0]; S.height = HEIGHTS[1]; S.windAim = diff === 'easy'; { const rr = Math.random, gs = () => (rr() + rr() + rr() - 1.5)*1.15, k = diff === 'easy' ? 1 : 1.8; S.cadErr = {w:1 + gs()*.12*k, d:gs()*.012*k}; }
+    S.swing = SWINGS[0]; S.shape = SHAPES[0]; S.height = HEIGHTS[1]; S.windAim = diff !== 'pro'; { const rr = Math.random, gs = () => (rr() + rr() + rr() - 1.5)*1.15, k = diff === 'easy' ? 1 : 1.8; S.cadErr = {w:1 + gs()*.12*k, d:gs()*.012*k}; }
     if (dPin*YD < 60){ best = CLUBS.find(c => c.k === 'LW'); S.swing = dPin*YD < 25 ? SWINGS.find(s => s.k === 'chip') : SWINGS.find(s => s.k === 'half'); }
     if (S.lie === 3 && dPin*YD < 45){ best = CLUBS.find(c => c.k === 'SW'); S.swing = SWINGS.find(s => s.k === 'splash'); }
     if (best.c/YD*lf.c < dPin - 25 && H.par > 3 && S.tee) best = CLUBS[0];
@@ -1575,9 +1575,9 @@ function updateCard(){ if (!S) return; const B = S.ball, T = shotDir(), dPin = M
     $('iWind').previousElementSibling.textContent = 'Side slope';
     $('iLie').textContent = LIE[H.lie(B[0], B[2])]; $('iLie2').textContent = 'Stimp 11';
     const cupTxt = c => c === 0 ? 'Center cup' : `${Math.abs(c)} cup${Math.abs(c) === 1 ? '' : 's'} ${c > 0 ? 'right' : 'left'}`;
-    $('aimTxt').textContent = cupTxt(S.cups);
-    /* the caddie's read, except on Pro */
-    const rd = diff === 'pro' ? null : puttReadBest(); $('aimRead').textContent = rd === null ? '' : rd === S.cups ? 'Aimed on the caddie read ✓' : `Caddie read: ${cupTxt(rd).toLowerCase()} · tap to aim`; $('aimRead').dataset.c = rd ?? '';
+    /* the caddie's read, except on Pro; on Easy and Normal he lines you up on it until you aim yourself */
+    const rd = diff === 'pro' ? null : puttReadBest(); if (rd !== null && !S.cupsManual) S.cups = rd;
+    $('aimTxt').textContent = cupTxt(S.cups); $('aimRead').textContent = rd === null ? '' : rd === S.cups ? 'Aimed on the caddie read ✓' : `Caddie read: ${cupTxt(rd).toLowerCase()} · tap to aim`; $('aimRead').dataset.c = rd ?? '';
     return; }
   $('iWind').previousElementSibling.textContent = 'Wind';
   const fb = greenFB(); $('iDistL').textContent = 'To pin'; $('iDist').textContent = `${yd(dPin)} yds`;
@@ -1596,9 +1596,9 @@ $('clubs').addEventListener('click', e => { const b = e.target.closest('button')
 $('swings').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.swing = SWINGS.find(s => s.k === b.dataset.k); if (diff === 'easy') cadApply(); showCard(); });
 $('shapes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.h){ if (!b.classList.contains('dim')) S.height = HEIGHTS.find(h => h.k === b.dataset.h); } else S.shape = SHAPES.find(s => s.k === b.dataset.k); if (diff === 'easy') cadApply(); showCard(); });
 $('paces').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.pace = PACES.find(s => s.k === b.dataset.k); showCard(); });
-$('aimRead').onclick = () => { const c = parseFloat($('aimRead').dataset.c); if (!isNaN(c)){ S.cups = c; updateCard(); } };
+$('aimRead').onclick = () => { const c = parseFloat($('aimRead').dataset.c); if (!isNaN(c)){ S.cupsManual = false; S.cups = c; updateCard(); } };
 $('paces').addEventListener('click', () => setTimeout(updateCard, 0));
-$('aL').onclick = () => { S.cups = Math.max(-40, S.cups - .5); updateCard(); }; $('aR').onclick = () => { S.cups = Math.min(40, S.cups + .5); updateCard(); };
+$('aL').onclick = () => { S.cupsManual = true; S.cups = Math.max(-40, S.cups - .5); updateCard(); }; $('aR').onclick = () => { S.cupsManual = true; S.cups = Math.min(40, S.cups + .5); updateCard(); };
 $('bGo').onclick = enterAddress;
 $('skip').onclick = () => { if (mode === 'intro') endIntro(); };
 let callT = null;
