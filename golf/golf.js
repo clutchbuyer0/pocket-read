@@ -561,6 +561,7 @@ function buildTrees(H){
   const oc = H.water.find(w => w.ocean); for (let i=0;i<nF;i++){ const a = i/nF*Math.PI*2 + r()*.01, rr = rad + r()*160, s = 6 + r()*7; if ((oc && H.ell(oc, cx + Math.cos(a)*rr, cz + Math.sin(a)*rr) < 1.05) || (H.theme && H.theme.trees < .1 && r() < .93)){ m.makeScale(0, 0, 0); far.setMatrixAt(i, m); continue; } m.compose(new THREE.Vector3(cx + Math.cos(a)*rr, H.height(cx, cz) - 4 + s*.6 + r()*6, cz + Math.sin(a)*rr), q.identity(), new THREE.Vector3(s, s*1.2, s)); far.setMatrixAt(i, m); c.setHSL(.22 + r()*.08, .26, .08 + r()*.04); far.setColorAt(i, c); }
   far.instanceMatrix.needsUpdate = true; far.instanceColor.needsUpdate = true; far.computeBoundingSphere(); holeObjs.add(far); treeMeshes.push(far);
   farGround.position.set(cx, oc ? oc.lvl - 2 : H.height(cx, cz) - 3.5, cz); farGround.material.color.set(H.theme && H.theme.scrub ? '#8a7656' : H.theme && H.theme.potsAll ? '#7d7748' : '#3a5a26');
+  buildScenery(H, cx, cz, rad);
 }
 
 /* ---------- water ---------- */
@@ -590,7 +591,7 @@ function buildWater(H){
 const RF = {f:0, in:false}, rfFr = new THREE.Frustum(), rfM = new THREE.Matrix4();
 function reflHide(h){ const v = !h; if (terrain && terrLo){ terrain.visible = v; terrLo.visible = h; } const TL = treeLOD; if (TL){ TL.blobs.visible = v; TL.pines.visible = v; } const L = [blades, golfer.root, caddieA.root, bag, ballM, teeM, tracer]; if (h) RF.keep = L.map(o => o && o.visible);
   L.forEach((o, i) => { if (o) o.visible = h ? false : RF.keep[i]; }); for (const g of galleryObjs) g.visible = v; for (const k in clubGs){ if (h){ clubGs[k].userData.v = clubGs[k].visible; clubGs[k].visible = false; } else clubGs[k].visible = clubGs[k].userData.v; } }
-function reflTick(){ RF.f++; if (!RF.in && terrain && terrLo && (!terrain.visible || terrLo.visible)){ terrain.visible = true; terrLo.visible = false; if (blades) blades.visible = true; } if (!waters.length || !waters[0].isWater) return; cam.updateMatrixWorld(); rfFr.setFromProjectionMatrix(rfM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+function reflTick(){ RF.f++; sceneryTick(); if (!RF.in && terrain && terrLo && (!terrain.visible || terrLo.visible)){ terrain.visible = true; terrLo.visible = false; if (blades) blades.visible = true; } if (!waters.length || !waters[0].isWater) return; cam.updateMatrixWorld(); rfFr.setFromProjectionMatrix(rfM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   let best = null, bd = 1e9; for (const w of waters){ const vis = w.visible && rfFr.intersectsObject(w); w.userData.vis = vis; if (vis){ const d = cam.position.distanceTo(w.position); if (d < bd){ bd = d; best = w; } } }
   for (const w of waters) w.userData.allow = w.userData.vis && !(w.userData.bad > 3) && (w === best || (RF.f + w.userData.k) % 4 === 0); }
 
@@ -1057,6 +1058,7 @@ const WXS = {
   clear:{n:'Clear'},
   overcast:{n:'Overcast', grey:.7, greyK:.9, sunI:1.1, hemi:.5, envI:.7, exp:.8, fog:'#9aa4aa', fogD:.0007, tu:10, ra:1.6, mc:.01, cc:.8, cd:.7},
   evening:{n:'Evening', sun:[.72, .14, -.68], sunC:'#ffb27a', sunI:3.6, hemi:.45, envI:.65, exp:1.08, fog:'#c7a993', fogD:.0006, tu:4.5, ra:2.6, mc:.004, cc:.35, cd:.45},
+  golden:{n:'Golden hour', sun:[.82, .085, -.57], sunC:'#ffc488', sunI:4.4, hemi:.42, envI:.6, exp:1.12, fog:'#e3b98e', fogD:.00055, tu:3.5, ra:2.2, mc:.0045, cc:.25, cd:.4},
   rain:{n:'Rain', grey:.85, greyK:.75, sunI:.45, hemi:.4, envI:.45, exp:.62, fog:'#7d868c', fogD:.00105, tu:14, ra:1.8, mc:.012, cc:.85, cd:.8, wet:1}};
 TU.uWet = {value:0};
 /* grey the sky down on dull days (the sky model alone stays too blue and pink) */
@@ -1065,7 +1067,7 @@ function greySky(m){ m.uniforms.uGrey = skyGrey; m.uniforms.uGreyK = skyGreyK; i
   m.fragmentShader = 'uniform float uGrey; uniform float uGreyK;\n' + m.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(dot(gl_FragColor.rgb, vec3(.3, .59, .11)))*uGreyK, uGrey);\n#include <tonemapping_fragment>'); m.needsUpdate = true; }
 greySky(sky.material);
 let WX = 'clear';
-function pickWx(seed){ const r = rngF((seed ^ 0x51ed27) >>> 0)(); return r < .56 ? 'clear' : r < .76 ? 'overcast' : r < .9 ? 'evening' : 'rain'; }
+function pickWx(seed){ const r = rngF((seed ^ 0x51ed27) >>> 0)(); return r < .44 ? 'clear' : r < .6 ? 'golden' : r < .76 ? 'overcast' : r < .9 ? 'evening' : 'rain'; }
 function applyWx(k){ if (!WXS[k]) k = 'clear'; if (k === WX && WX !== 'init') return; WX = k; const w = WXS[k];
   SUN.copy(w.sun ? new THREE.Vector3(...w.sun).normalize() : WX0.sun); su.sunPosition.value.copy(SUN);
   sun.color.set(w.sunC || WX0.sunC); sun.intensity = w.sunI ?? WX0.sunI; if (hemiL) hemiL.intensity = w.hemi ?? WX0h;
@@ -1107,6 +1109,62 @@ function rainSnd(on){ const a = typeof AC !== 'undefined' && AC; if (!a){ rainSn
     const g = a.createGain(); g.gain.value = 0; s.connect(lo); lo.connect(lp); lp.connect(g); g.connect(a.destination); s.start();
     g.gain.setTargetAtTime(muted ? 0 : RAIN_VOL, a.currentTime, .8); rainG = {g, s}; }
   else if (!on && rainG){ const r = rainG; rainG = null; r.g.gain.setTargetAtTime(0, a.currentTime, .5); setTimeout(() => { try { r.s.stop(); } catch(e){} }, 3000); } }
+
+/* ======================= scenery =======================
+   Course dressing that only looks, never plays: red rock and saguaro cactus in the desert, sea stacks, cliff rock
+   and surf foam by the ocean. All instanced and low-poly, so it costs a handful of draw calls. */
+function rockGeo(seg, h, wob, seed){ const g = new THREE.CylinderGeometry(.82, 1, 1, seg, 6, false), P = g.attributes.position, N = mkNoise(seed), v = new THREE.Vector3();
+  for (let i=0;i<P.count;i++){ v.fromBufferAttribute(P, i); const a = Math.atan2(v.z, v.x), y = v.y + .5, r = Math.hypot(v.x, v.z);
+    if (r > .01){ const k = 1 + wob*(N(Math.cos(a)*2 + 3, y*3, 2) - .5) + .08*Math.sin(y*22 + a*3); v.x *= k; v.z *= k; }
+    if (v.y > .49) v.y += (N(v.x*3, v.z*3, 2) - .5)*.08; v.y += .5; P.setXYZ(i, v.x, v.y*h, v.z); }
+  g.computeVertexNormals(); return g.toNonIndexed(); }
+function boulderGeo(seed){ const g = new THREE.IcosahedronGeometry(1, 1), P = g.attributes.position, N = mkNoise(seed), v = new THREE.Vector3();
+  for (let i=0;i<P.count;i++){ v.fromBufferAttribute(P, i); const k = .75 + .5*N(v.x*1.7 + 5, v.y*1.7, 2); v.multiplyScalar(k); v.y *= .7; P.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); return g; }
+function mergeG(list){ const out = list.map(([g, m]) => { const n = (g.index ? g.toNonIndexed() : g.clone()); n.applyMatrix4(m); n.deleteAttribute('uv'); return n; });
+  let n = 0; for (const g of out) n += g.attributes.position.count; const p = new Float32Array(n*3), q = new Float32Array(n*3); let o = 0;
+  for (const g of out){ p.set(g.attributes.position.array, o*3); q.set(g.attributes.normal.array, o*3); o += g.attributes.position.count; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q, 3)); return g; }
+function cactusGeo(){ const M = new THREE.Matrix4(), T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+  const trunk = new THREE.CapsuleGeometry(.32, 6, 3, 10), arm = new THREE.CapsuleGeometry(.22, 2.2, 3, 8), elb = new THREE.CapsuleGeometry(.22, .9, 3, 8);
+  return mergeG([[trunk, T(0, 3.3, 0)], [elb, T(.6, 3.0, 0).multiply(M.makeRotationZ(Math.PI/2))], [arm, T(1.05, 4.1, 0)], [elb, T(-.55, 3.9, 0).multiply(new THREE.Matrix4().makeRotationZ(Math.PI/2))], [arm, T(-.95, 4.8, 0).multiply(new THREE.Matrix4().makeScale(1, .7, 1))]]); }
+const MESA = rockGeo(11, 1, .28, 41), BUTTE = rockGeo(8, 1, .4, 77), BOULD = boulderGeo(13), CACT = cactusGeo();
+const rockMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.95, metalness:0, flatShading:true});
+const cactMat = new THREE.MeshStandardMaterial({color:'#4f6b35', roughness:.8});
+const foamMat = new THREE.MeshBasicMaterial({color:'#ffffff', transparent:true, opacity:.5, depthWrite:false, fog:true});
+let sceneryObjs = [];
+function inst(geo, mat, list, shadow){ if (!list.length) return; const im = new THREE.InstancedMesh(geo, mat, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+  list.forEach((o, i) => { q.setFromEuler(new THREE.Euler(o.tx || 0, o.ry || 0, o.tz || 0)); m.compose(new THREE.Vector3(o.x, o.y, o.z), q, new THREE.Vector3(o.sx, o.sy, o.sz ?? o.sx)); im.setMatrixAt(i, m); if (o.c){ c.setRGB(o.c[0], o.c[1], o.c[2], THREE.SRGBColorSpace); im.setColorAt(i, c); } });
+  im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = !!shadow; im.receiveShadow = true; holeObjs.add(im); sceneryObjs.push(im); return im; }
+function deepAround(H, x, z, d){ for (let k=0;k<8;k++){ const a = k*Math.PI/4; if (H.lie(x + Math.cos(a)*d, z + Math.sin(a)*d) !== 7) return false; } return H.lie(x, z) === 7; }
+function buildScenery(H, cx, cz, rad){ for (const o of sceneryObjs){ holeObjs.remove(o); o.dispose(); } sceneryObjs = []; FOAM = null;
+  const th = H.theme || {}, r = rngF(H.seed + 4242), oc = H.water.find(w => w.ocean), gy = farGround.position.y;
+  if (th.scrub){ /* desert: red mesas and buttes on the skyline, boulders and saguaros in the waste areas */
+    const red = () => { const t = r(); return [.55 + t*.2, .27 + t*.1, .16 + t*.06]; };
+    const far = []; for (let i=0;i<26;i++){ const a = r()*Math.PI*2, d = rad + 30 + r()*200, x = cx + Math.cos(a)*d, z = cz + Math.sin(a)*d, big = r() < .5;
+      far.push({x, y:gy - 2, z, sx:big ? 40 + r()*70 : 14 + r()*20, sy:big ? 22 + r()*30 : 30 + r()*40, ry:r()*6, c:red(), b:big}); }
+    inst(MESA, rockMat, far.filter(o => o.b)); inst(BUTTE, rockMat, far.filter(o => !o.b));
+    const bl = [], ca = []; for (let k=0;k<2600 && (bl.length < 90 || ca.length < 140);k++){ const x = H.x0 + r()*H.nx, z = H.z0 + r()*H.nz; if (!deepAround(H, x, z, 9)) continue;
+      const y = H.height(x, z); if (r() < .4){ if (bl.length < 90){ const s = .8 + r()*2.6; bl.push({x, y:y - s*.2, z, sx:s*(1 + r()*.6), sy:s, sz:s*(1 + r()*.5), ry:r()*6, c:red()}); } }
+      else if (ca.length < 140){ const s = .55 + r()*.6; ca.push({x, y:y - .1, z, sx:s, sy:s*(.8 + r()*.5), ry:r()*6, tz:(r() - .5)*.08, c:[.3 + r()*.08, .42 + r()*.1, .22]}); } }
+    /* more past the edge of the course, on the flat desert floor */
+    for (let i=0;i<160;i++){ const a = r()*Math.PI*2, d = rad - 20 + r()*170, x = cx + Math.cos(a)*d, z = cz + Math.sin(a)*d; if (H.inBounds(x, z)) continue; const s = .6 + r()*.6; ca.push({x, y:gy, z, sx:s, sy:s*(.8 + r()*.5), ry:r()*6, c:[.3, .44, .22]}); }
+    inst(BOULD, rockMat, bl, true); inst(CACT, cactMat, ca, true);
+    farGround.material.color.set('#a5714c'); }
+  if (oc){ /* ocean: sea stacks out in the water, dark cliff rock along the shore, surf foam */
+    const grey = () => { const t = r(); return [.3 + t*.12, .27 + t*.1, .24 + t*.08]; };
+    const st = []; for (let k=0;k<4000 && st.length < 14;k++){ const x = cx + (r() - .5)*(rad*2 + 300), z = cz + (r() - .5)*(rad*2 + 300), e = H.ell(oc, x, z); if (e > .93 || e < .55) continue;
+      if (st.some(o => Math.hypot(o.x - x, o.z - z) < 40)) continue; const big = r() < .5; st.push({x, y:oc.lvl - 3, z, sx:big ? 9 + r()*10 : 4 + r()*5, sy:big ? 20 + r()*22 : 12 + r()*14, ry:r()*6, c:grey()}); }
+    inst(BUTTE, rockMat, st, true);
+    const cl = [], fm = []; for (let k=0;k<9000 && (cl.length < 220 || fm.length < 160);k++){ const x = H.x0 + r()*H.nx, z = H.z0 + r()*H.nz, e = H.ell(oc, x, z);
+      if (e > .992 && e < 1.012 && cl.length < 220){ const s = 2.2 + r()*4; cl.push({x, y:oc.lvl + .5 + r()*3, z, sx:s*(1 + r()*.5), sy:s*(.9 + r()*.9), sz:s, ry:r()*6, c:grey()}); }
+      else if (e > .955 && e < .99 && fm.length < 160){ const s = 2.5 + r()*4; fm.push({x, y:oc.lvl + .06, z, tx:-Math.PI/2, tz:r()*6, sx:s*1.6, sy:s, sz:1}); } }
+    inst(BOULD, rockMat, cl, true); FOAM = inst(new THREE.CircleGeometry(1, 10), foamMat, fm);
+    if (FOAM){ FOAM.receiveShadow = false; } }
+}
+let FOAM = null;
+/* surf: foam patches breathe in and out with the swell */
+function sceneryTick(){ if (!FOAM) return; const t = performance.now()/1000; foamMat.opacity = .14 + .1*Math.sin(t*.9)*Math.sin(t*.37 + 1); }
 
 /* ======================= golfer animation ======================= */
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -1231,7 +1289,12 @@ function flightCam(t){
   if (sh.putt){ const T = sh.T, s0 = sh.start, rx = -T[1], rz = T[0];
     /* start where the address camera was (behind the ball, on the far side from the golfer); walk up the line only once the ball is well away */
     const along = (p[0] - s0[0])*T[0] + (p[2] - s0[2])*T[1], fw = Math.max(0, along - 4), sd = -.35 + 1.6*smooth(0, 2.5, fw), px = s0[0] - T[0]*4.4 + rx*sd + T[0]*fw, pz = s0[2] - T[1]*4.4 + rz*sd + T[1]*fw;
-    camT.p.set(px, H.height(px, pz) + 1.55, pz); const w = .55; camT.l.set(lerp(p[0], H.pin[0], w), lerp(p[1], H.height(H.pin[0], H.pin[1]), w) - .2, lerp(p[2], H.pin[1], w)); return; }
+    camT.p.set(px, H.height(px, pz) + 1.55, pz); const w = .55; camT.l.set(lerp(p[0], H.pin[0], w), lerp(p[1], H.height(H.pin[0], H.pin[1]), w) - .2, lerp(p[2], H.pin[1], w));
+    /* grass-level: once a longer putt is rolling, drop down behind the ball and ride with it toward the cup */
+    const dTot = Math.hypot(H.pin[0] - s0[0], H.pin[1] - s0[2]), low = dTot > 3 ? smooth(.8, 2.2, along) : 0;
+    if (low > 0 && typeof VIEW !== 'undefined' && VIEW === 'tv'){ const bx = p[0] - T[0]*1.25 + rx*.12, bz = p[2] - T[1]*1.25 + rz*.12, gh = H.height(bx, bz) + .16;
+      camT.p.lerp(V3(bx, gh, bz), low); camT.l.lerp(V3(lerp(p[0], H.pin[0], .5), H.height(H.pin[0], H.pin[1]) + .04, lerp(p[2], H.pin[1], .5)), low); }
+    return; }
   const tl = sh.sim.landed ? sh.sim.landed[3] : sh.sim.T, cut = carry > 55 ? tl*.62 : 1e9;
   if (t < cut){ const u = smooth(.5, 2.6, t), gy = H.height(p[0], p[2]), rxF = -sh.T[1], rzF = sh.T[0], ch = V3(p[0] - sh.T[0]*16 + rxF*2.5, Math.max(gy + 3, lerp(gy + 3, p[1] + 2.5, .4)), p[2] - sh.T[1]*16 + rzF*2.5);
     /* keep the landing area in frame: look between the ball and where it is coming down, so the shot reads against the fairway, not empty sky */
@@ -2348,7 +2411,7 @@ function frame(now){
   if (camMode === 'replay') k = 1;
   if (!fpNow){ camC.p.lerp(camT.p, k);
   if (camMode !== 'replay') camC.l.lerp(camT.l, camMode === 'flight' ? 1 - Math.exp(-dt*10) : k); }
-  { const gy = H ? H.height(camC.p.x, camC.p.z) + .4 : 0; if (camC.p.y < gy) camC.p.y = gy; }
+  { const gy = H ? H.height(camC.p.x, camC.p.z) + (camMode === 'flight' && shot && shot.putt ? .1 : .4) : 0; if (camC.p.y < gy) camC.p.y = gy; }
   /* behind the golfer: if a hump or tee edge sits between the camera and him, rise until it can see over it */
   if (H && S && S.ball && (camMode === 'caddie' || camMode === 'address') && VIEW === 'tv'){ const B = S.ball, tx = B[0], tz = B[2], ty = B[1] + .45; let need = 0;
     for (let k = 1; k < 8; k++){ const f = k/8, x = camC.p.x + (tx - camC.p.x)*f, z = camC.p.z + (tz - camC.p.z)*f, ly = camC.p.y + (ty - camC.p.y)*f, g = H.height(x, z) + .25; if (g > ly) need = Math.max(need, (g - ly)/(1 - f)); }
