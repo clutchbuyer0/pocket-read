@@ -5,9 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Pocket Read</title>
 <meta name="claude:search" content="A realistic 3D first-person quarterback game played from behind the facemask in a packed stadium at sunset, with a TV-style score bug, penalties, spikes, throwaways, a field goal kicking meter, steering the runner after the catch, six run plays with real blocking, and QB scrambles. Pick a play, read the defense's coverage, snap the ball, then tap a receiver for a bullet or hold for a lob before the pocket collapses. Each run is a two-minute drill that needs a touchdown, with a daily seeded drive, scoring streaks and an overhead replay after every play. Similar to football sims like Madden's QB vision or QB reading-trainer games.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="shared/fonts.css" rel="stylesheet">
 <style>
 :root{--hud:62px;--brown:#2b1709;--brown2:#41220d;--orange:#ff4f12;--cream:#f6efe4;--green:#2f8a3a;color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -19,7 +17,7 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = 'f5d8ca86f6'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'fver_' + t;
+window.BUILD = '20daeb90fc'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'fver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
 </head>
 <body>
@@ -1399,7 +1397,7 @@ let GLR = null;
 const GLAPI = {FW, HASH, SKIN, rngF, clamp, lerp, clockTxt, downTxt, spotTxt,
   get G(){ return G; }, get P(){ return P; }, get C(){ return C; }, get W(){ return W; }, get H(){ return H; }, get F(){ return F; }, get camMode(){ return camMode; }, get cheer(){ return cheer; }};
 function loadGL(){
-  return import('./js/football3d.js?v=f5d8ca86f6').then(m => m.create(GLAPI)).then(r => { GLR = r; applyGfx(); $('bGfx').classList.remove('hide'); })
+  return import('./js/football3d.js?v=20daeb90fc').then(m => m.create(GLAPI)).then(r => { GLR = r; applyGfx(); $('bGfx').classList.remove('hide'); })
     .catch(e => { console.warn('WebGL renderer off:', e); const g = $('gl'); if (g) g.style.display = 'none'; $('bGfx').classList.add('hide'); });
 }
 
