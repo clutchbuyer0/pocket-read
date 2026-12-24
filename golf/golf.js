@@ -576,7 +576,7 @@ function buildWater(H){
     if (QL >= 1){ wm = new THREE.Water(geo, {textureWidth:QL >= 2 ? 320 : 192, textureHeight:QL >= 2 ? 320 : 192, waterNormals:WN, sunDirection:SUN.clone(), sunColor:0xfff0d8, waterColor:0x1d3a3a, distortionScale:1.2, fog:true}); wm.material.uniforms.size.value = 3.5; }
     else wm = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({color:'#20403f', roughness:.08, metalness:.1, transparent:true, opacity:.9}));
     wm.rotation.x = -Math.PI/2; wm.position.set(p.x, p.lvl, p.z); holeObjs.add(wm); waters.push(wm);
-    if (wm.isWater){ const ob = wm.onBeforeRender; wm.userData.k = waters.length; wm.onBeforeRender = function(r, s, c){ if (RF.in || !wm.userData.allow) return; RF.in = true; reflHide(true); ob.call(this, r, s, c); reflHide(false); RF.in = false; }; } }
+    if (wm.isWater){ const ob = wm.onBeforeRender; wm.userData.k = waters.length; wm.onBeforeRender = function(r, s, c){ if (RF.in || !wm.userData.allow) return; RF.in = true; reflHide(true); try { ob.call(this, r, s, c); } catch(e){ wm.userData.bad = (wm.userData.bad || 0) + 1; if (wm.userData.bad > 3) wm.userData.allow = false; } finally { reflHide(false); RF.in = false; } }; } }
 }
 /* Each pond's reflection means drawing the course a second time, which was the big cost on tee shots and drives.
    So: only the nearest pond on screen refreshes every frame (others take turns), a pond's reflection never
@@ -585,9 +585,9 @@ function buildWater(H){
 const RF = {f:0, in:false}, rfFr = new THREE.Frustum(), rfM = new THREE.Matrix4();
 function reflHide(h){ const v = !h; if (terrain && terrLo){ terrain.visible = v; terrLo.visible = h; } const TL = treeLOD; if (TL){ TL.blobs.visible = v; TL.pines.visible = v; } const L = [blades, golfer.root, caddieA.root, bag, ballM, teeM, tracer]; if (h) RF.keep = L.map(o => o && o.visible);
   L.forEach((o, i) => { if (o) o.visible = h ? false : RF.keep[i]; }); for (const g of galleryObjs) g.visible = v; for (const k in clubGs){ if (h){ clubGs[k].userData.v = clubGs[k].visible; clubGs[k].visible = false; } else clubGs[k].visible = clubGs[k].userData.v; } }
-function reflTick(){ RF.f++; if (!waters.length || !waters[0].isWater) return; cam.updateMatrixWorld(); rfFr.setFromProjectionMatrix(rfM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+function reflTick(){ RF.f++; if (!RF.in && terrain && terrLo && (!terrain.visible || terrLo.visible)){ terrain.visible = true; terrLo.visible = false; if (blades) blades.visible = true; } if (!waters.length || !waters[0].isWater) return; cam.updateMatrixWorld(); rfFr.setFromProjectionMatrix(rfM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   let best = null, bd = 1e9; for (const w of waters){ const vis = w.visible && rfFr.intersectsObject(w); w.userData.vis = vis; if (vis){ const d = cam.position.distanceTo(w.position); if (d < bd){ bd = d; best = w; } } }
-  for (const w of waters) w.userData.allow = w.userData.vis && (w === best || (RF.f + w.userData.k) % 4 === 0); }
+  for (const w of waters) w.userData.allow = w.userData.vis && !(w.userData.bad > 3) && (w === best || (RF.f + w.userData.k) % 4 === 0); }
 
 /* ---------- grass blades around the ball ---------- */
 const bladeGeo = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.006,0,0, .006,0,0, 0,1,0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0,1,0, 0,1,0, 0,1,0], 3)); return g; })();
@@ -1305,7 +1305,7 @@ function puttReadBest(){ const B = S.ball, key = B.join() + '|' + S.pace.k; if (
 const PUTT_MAX = d => puttSolve().M;
 function puttTargetP(){ const s = puttSolve(); return s.D/s.M; }
 function puttSpeed(p){ const s = puttSolve(); return s.v*Math.sqrt(Math.max(0, p)*s.M/s.D); }
-function targetP(){ return S.putt ? puttTargetP() : S.swing.p; }
+function targetP(){ return S.putt ? puttTargetP() : (S.markP || S.swing.p); }
 function grade(M){ const ratio = M.tb/Math.max(.04, M.td), te = Math.log(ratio/3), slow = M.td > .42;
   const tempo = slow ? 'Slow' : te > .45 ? 'Quick' : te < -.45 ? 'Lazy' : Math.abs(te) < .2 ? 'Perfect' : 'Good';
   const pd = M.path*180/Math.PI, path = Math.abs(pd) < 3 ? 'Straight' : pd > 0 ? (pd > 9 ? 'Way in-to-out' : 'In-to-out') : (pd < -9 ? 'Way out-to-in' : 'Out-to-in');
@@ -2151,6 +2151,8 @@ function caddieStand(x, z, yaw, t = 0){ const y = H.height(x, z);
     legs:[{th:-.03, kb:.1, ab:.07}, {th:.03, kb:.06, ab:.06}], arms:[{t:[-.21, -.36, .05], pole:[-.6, -.3, -.7]}, {t:[.2, -.37, .05], pole:[.6, -.3, -.7]}]}); }
 function bagSpot(B, T){ const rx = -T[1], rz = T[0], bb = 6.1, bs = 1.9; return [B[0] - T[0]*bb - rx*bs, B[2] - T[1]*bb - rz*bs]; }
 function caddiePlace(B, T, t){ if (!caddieA.root.visible || WALK) return; const [bx, bz] = bagSpot(B, T), rx = -T[1], rz = T[0];
+  /* on the green he reads from well behind the golfer and off to the side, so his eyes see the line, not the golfer's back */
+  if (S && S.putt){ const x = B[0] - T[0]*3.6 - rx*1.4, z = B[2] - T[1]*3.6 - rz*1.4; caddieStand(x, z, Math.atan2(H.pin[0] - x, H.pin[1] - z), t); return; }
   caddieStand(bx - rx*.55, bz - rz*.55, Math.atan2(T[0], T[1]) + .35, t); }
 function walkWanted(){ return VIEW === 'tv' && walkOn && !S.putt && S.ball && H && mode !== 'holed'; }
 function walkStart(done){ const B = S.ball, T = shotDir(), rx = -T[1], rz = T[0], end = GS.root.slice();
@@ -2257,10 +2259,11 @@ function cadAdvice(){ if (!S || S.putt || !H || diff === 'pro' || S.lie === 3 &&
     if (!alt && !FIXH.includes(S.swing.k)){ const lo = shotSpec(S.swing, HEIGHTS[0]); if (!cadBlocked(cadFly(S.club, lo, shp, el))) alt = HEIGHTS[0]; } }
   return {club:best, plays:bf.carry, tgt, aimOff, blocked, alt, curCarry:cur.carry}; }
 const clubWord = c => c.n.replace(/^(\d)\s*iron$/i, '$1-iron');
-function cadShow(){ const el = $('cadTip'); if (!el) return; const A = cadAdvice(); if (!A){ el.classList.add('hide'); return; } el.classList.remove('hide');
+function cadShow(){ const el = $('cadTip'); if (!el) return; const mk = shortMark(), A = cadAdvice(); if (!A && mk){ el.classList.remove('hide'); el.textContent = `The yellow mark is set for ${Math.round(Math.hypot((S.aim || H.pin)[0] - S.ball[0], (S.aim || H.pin)[1] - S.ball[2])*YD)} yds`; el.dataset.k = ''; el.dataset.off = 0; el.dataset.alt = ''; return; } if (!A){ el.classList.add('hide'); return; } el.classList.remove('hide');
   const shp = S.shape || SHAPES[0], ht = S.height || HEIGHTS[1], what = [ht.k !== 'mid' && !FIXH.includes(S.swing.k) ? ht.n.toLowerCase() : '', shp.t ? shp.n.toLowerCase() : '', S.swing.k !== 'full' ? S.swing.n.toLowerCase() : ''].filter(Boolean).join(' ') || 'stock shot';
-  const parts = []; if (A.club === S.club) parts.push(`✓ ${clubWord(A.club)} for this ${what}, carries ${Math.round(A.curCarry*YD)}`); else parts.push(`Caddie: ${clubWord(A.club)} for this ${what}, carries ${Math.round(A.plays*YD)}${diff === 'easy' ? '' : ' · tap'}`);
+  const parts = []; if (A.club === S.club) parts.push(mk ? `✓ ${clubWord(A.club)} for this ${what}` : `✓ ${clubWord(A.club)} for this ${what}, carries ${Math.round(A.curCarry*YD)}`); else parts.push(`Caddie: ${clubWord(A.club)} for this ${what}, carries ${Math.round(A.plays*YD)}${diff === 'easy' ? '' : ' · tap'}`);
   const off = Math.round(A.aimOff*YD); if (Math.abs(off) >= 3) parts.push(S.windAim ? `aiming ${Math.abs(off)} yds ${off > 0 ? 'right' : 'left'} for the wind ✓` : `aim ${Math.abs(off)} yds ${off > 0 ? 'right' : 'left'} for the wind${diff === 'easy' ? '' : ' · tap'}`);
+  if (mk) parts.push(`the yellow mark is set for ${Math.round(Math.hypot((S.aim || H.pin)[0] - S.ball[0], (S.aim || H.pin)[1] - S.ball[2])*YD)} yds`);
   if (A.blocked) parts.push(A.alt ? `trees in the way: try a ${A.alt.n.toLowerCase()}${A.alt.la != null && !A.alt.t ? ' shot' : ''}` : 'trees in the way: punch out');
   el.textContent = parts.join(' · '); $('aimTip').textContent = $('aimTip').textContent.replace(/: carries \d+ with no wind\./, '.'); el.dataset.k = A.club.k; el.dataset.off = Math.abs(off) >= 3 ? A.aimOff : 0; el.dataset.alt = A.alt ? (A.alt.t != null ? 's:' + A.alt.k : 'h:' + A.alt.k) : ''; }
 function cadApply(auto){ const A = cadAdvice(); if (!A) return false; if (A.club !== S.club){ S.club = A.club; placeGolfer(S.ball, shotDir(), S.club, S.putt); return true; } return false; }
@@ -2274,6 +2277,24 @@ function windYaw(){ if (!S || S.putt || !S.windAim) return 0; const B = S.ball, 
 window.__sc = () => showCard(); window.cadShow = cadShow; window.cadAdvice = cadAdvice;
 window.windYaw = windYaw;
 window.BK = BK;
+
+/* ======================= short-game power =======================
+   For chips, pitches, flops, bump-and-runs and splashes the yellow mark is set to the power that leaves the ball by
+   the target (carry and roll, read off the real ball physics), on Easy and Normal. Pro keeps the stock mark. */
+const SHORTK = ['half', 'chip', 'bump', 'flop', 'splash'];
+function restAt(p){ const c = S.club, sw = curSpec(), shp = S.shape || SHAPES[0], B = S.ball, a = S.aim || [H.pin[0], H.pin[1]], dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]), lf = lieFactor(S.lie, c, dPin);
+  const base = speedFor(c, sw)/Math.pow(sw.p, .82), sp = base*Math.pow(Math.max(.05, p), .82)*Math.pow(lf.c, .78), la = (c.la + (sw.la || 0) + lf.la + (1 - Math.min(1, p))*3)*Math.PI/180;
+  const T = shotDir(), v = [T[0]*Math.cos(la)*sp, Math.sin(la)*sp, T[1]*Math.cos(la)*sp];
+  const sim = simulate(H, [B[0], B[1], B[2]], v, {wind:H.wind.v || [0, 0], rpm:shotRpm(c, sw)*lf.sp, tilt:shp.t || 0, r:() => .5, noCup:true}), R = sim.res || {};
+  const x = R.x ?? B[0], z = R.z ?? B[2]; return ((x - B[0])*T[0] + (z - B[2])*T[1]); }
+function shortMark(){ S.markP = null; if (!S || S.putt || diff === 'pro' || !SHORTK.includes(S.swing.k)) return null;
+  const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]], tgt = Math.hypot(a[0] - B[0], a[1] - B[2])*(1 + ((S.cadErr && S.cadErr.d) || 0)), hi = S.swing.p;
+  const key = [S.club.k, S.swing.k, (S.height || {}).k, (S.shape || {}).k, a[0].toFixed(1), a[1].toFixed(1), B[0].toFixed(1), B[2].toFixed(1)].join('|'); if (S.mkKey === key) return S.markP = S.mkVal;
+  let lo = .08, top = hi; if (restAt(top) < tgt){ S.mkKey = key; S.mkVal = null; return null; }
+  for (let i=0;i<14;i++){ const m = (lo + top)/2; if (restAt(m) < tgt) lo = m; else top = m; }
+  S.mkKey = key; S.mkVal = clamp((lo + top)/2, .08, hi); return S.markP = S.mkVal; }
+window.shortMark = shortMark;
+window.__startHole = i => startHole(i); window.__ROUND = () => ROUND;
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
@@ -2313,6 +2334,10 @@ function frame(now){
   if (!fpNow){ camC.p.lerp(camT.p, k);
   if (camMode !== 'replay') camC.l.lerp(camT.l, camMode === 'flight' ? 1 - Math.exp(-dt*10) : k); }
   { const gy = H ? H.height(camC.p.x, camC.p.z) + .4 : 0; if (camC.p.y < gy) camC.p.y = gy; }
+  /* behind the golfer: if a hump or tee edge sits between the camera and him, rise until it can see over it */
+  if (H && S && S.ball && (camMode === 'caddie' || camMode === 'address') && VIEW === 'tv'){ const B = S.ball, tx = B[0], tz = B[2], ty = B[1] + .45; let need = 0;
+    for (let k = 1; k < 8; k++){ const f = k/8, x = camC.p.x + (tx - camC.p.x)*f, z = camC.p.z + (tz - camC.p.z)*f, ly = camC.p.y + (ty - camC.p.y)*f, g = H.height(x, z) + .25; if (g > ly) need = Math.max(need, (g - ly)/(1 - f)); }
+    if (need > 0) camC.p.y += Math.min(need, 4); }
   if (H && H.treeGrid && !fpNow){ const P = camC.p; for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++){ const tk = H.treeGrid.get((Math.floor(P.x/10) + gx) + ',' + (Math.floor(P.z/10) + gz)); if (!tk) continue;
       for (const tr of tk){ const top = tr.y + (tr.kind ? 14 : 11)*tr.s; if (P.y > top + .5) continue; const rad = ((tr.kind ? 3 : 4.2) + 1.2)*tr.s, dx = P.x - tr.x, dz = P.z - tr.z, d = Math.hypot(dx, dz);
         if (d < rad){ const ux = d > .01 ? dx/d : 1, uz = d > .01 ? dz/d : 0; P.x = tr.x + ux*rad; P.z = tr.z + uz*rad; } } } }
