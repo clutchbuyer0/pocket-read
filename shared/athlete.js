@@ -237,9 +237,24 @@ export function glossMat(color, o = {}){ return new THREE.MeshPhysicalMaterial({
 
 /* ---------- build a body template (geometry + bind data), cached per style/build/res ---------- */
 const CACHE = new Map();
+/* Building a body is the slow part of starting a game, so finished bodies are also kept on the device (IndexedDB),
+   tagged with this file's version: the next start reuses them, and any change to this file rebuilds them once. */
+const BODY_VER = (() => { try { return new URL(import.meta.url).searchParams.get('v') || 'dev'; } catch(e){ return 'dev'; } })(), STORED = new Map();
+function bodyDB(){ return new Promise((res, rej) => { if (!self.indexedDB) return rej(); const r = indexedDB.open('pocketread-bodies', 1); r.onupgradeneeded = () => r.result.createObjectStore('t', {keyPath:'key'}); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+export async function primeBodies(){ try { const db = await Promise.race([bodyDB(), new Promise((_, no) => setTimeout(no, 1500))]);
+    const all = await new Promise((res, rej) => { const q = db.transaction('t').objectStore('t').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); });
+    const old = []; for (const e of all){ if (e.ver === BODY_VER) STORED.set(e.key, e.data); else old.push(e.key); }
+    if (old.length){ const st = db.transaction('t', 'readwrite').objectStore('t'); for (const k of old) st.delete(k); } } catch(e){} }
+function saveBody(key, data){ bodyDB().then(db => { db.transaction('t', 'readwrite').objectStore('t').put({key, ver:BODY_VER, data}); }).catch(() => {}); }
+function bodyFrom(d){ const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(d.nrm, 3)); g.setAttribute('uv', new THREE.BufferAttribute(d.uv, 2));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(d.si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(d.sw, 4)); g.setIndex(new THREE.BufferAttribute(d.idx, 1));
+  g.computeBoundingSphere(); g.boundingSphere.radius += .4;
+  return {geo:g, J:d.J, keys:d.keys, reg:d.reg, rw:d.rw, chestZ:d.chestZ, backZ:d.backZ, headTopY:1.83}; }
 export function bodyTemplate(o){
   const key = JSON.stringify([o.style, o.build, o.muscle, o.gloves, o.leadGlove, o.res]);
   if (CACHE.has(key)) return CACHE.get(key);
+  if (STORED.has(key)){ try { const T = bodyFrom(STORED.get(key)); CACHE.set(key, T); return T; } catch(e){} }
   const {P, J} = bodyPrims(o); outfitPrims(o, P, J);
   const h = o.res || .016, m = mesh(P, h, [-.5, -.01, -.24], [.5, 1.86, .28]);
   const S = segs(J), n = m.pos.length/3, tagOf = new Array(n);
@@ -262,7 +277,10 @@ export function bodyTemplate(o){
   /* where the chest and back surfaces are, for number decals */
   const surf = (x, y, dir) => { let z = dir*.05; for (let i=0;i<120;i++){ if (m.sdf(x, y, z) > 0) break; z += dir*.0025; } return z; };
   const T = {geo:g, J, keys:KEYS, reg, rw, chestZ:surf(0, 1.33, 1), backZ:surf(0, 1.34, -1), headTopY:1.83};
-  CACHE.set(key, T); return T;
+  CACHE.set(key, T);
+  { const ix = g.index.array, idx = ix instanceof Uint32Array || ix instanceof Uint16Array ? ix : (n > 65535 ? new Uint32Array(ix) : new Uint16Array(ix));
+    saveBody(key, {pos:Float32Array.from(m.pos), nrm:Float32Array.from(m.nrm), uv, si:Uint16Array.from(si), sw:Float32Array.from(sw), idx, J, keys:KEYS, reg, rw, chestZ:T.chestZ, backZ:T.backZ}); }
+  return T;
 }
 
 /* ---------- athlete instance ---------- */
