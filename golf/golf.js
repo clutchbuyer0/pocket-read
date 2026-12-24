@@ -2486,8 +2486,8 @@ function mocAt(ph, x, p){
   const MOC = mocClip(), pp = clamp((p ?? 1)/MOC.pf, .05, 1), e = Math.pow(pp, .75), ft = MOC.top*e, fin = MOC.imp + (MOC.fin - MOC.imp)*e;
   if (ph === 'addr' || ph === undefined) return {moc:1, f:0};
   if (ph === 'back') return {moc:1, f:ft*clamp(x ?? 1, 0, 1), top:ft};
-  if (ph === 'down'){ const fd0 = MOC.imp - (MOC.imp - MOC.top)*Math.pow(ft/MOC.top, 1.5); return {moc:1, f:ft, f2:lerp(fd0, MOC.imp, x), t:smooth(0, .4, x), top:ft}; }
-  return {moc:1, f:lerp(MOC.imp, fin, clamp(x, 0, 1)), top:ft};
+  if (ph === 'down'){ const fd0 = MOC.imp - (MOC.imp - MOC.top)*Math.pow(ft/MOC.top, 1.5); return {moc:1, f:ft, f2:lerp(fd0, MOC.imp, Math.pow(clamp(x, 0, 1), 1.35)), /* the club gathers speed into the ball */ t:smooth(0, .4, x), top:ft}; }
+  const xf = clamp(x, 0, 1); return {moc:1, f:lerp(MOC.imp, fin, 1 - Math.pow(1 - xf, 2.2)), top:ft}; /* fast out of impact, easing into the finish */
 }
 function mocPose(st){
   if (!st || !st.moc) st = {moc:1, f:0};
@@ -2519,7 +2519,7 @@ function mocPose(st){
   const wT = smooth(M.top - 8, M.top - 1, fe)*(1 - smooth(M.top + 1, M.top + 5.5, fe)), wF = smooth(M.imp + 5, M.imp + 13, fe);
   const steer = (v, w) => { if (w <= 0) return; const cur = V3(0, 1, 0).applyQuaternion(cg.quaternion), des = V3(...v).normalize().applyQuaternion(rq);
     cg.quaternion.premultiply(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(cur, des), w)); };
-  if (!GS.putt){ steer([.95, .02, -.3], wT*.6); steer([-.85, -.35, .4], wF*.6); }
+  if (!GS.putt){ steer([.95, .02, -.3], wT*.6); steer([-.6, -.05, .8], wF*.9); }
   /* through impact the shaft returns to its address line and the head to the ball */
   const isAddr = st.f === 0 && !b;
   if (!isAddr && GS.mDir0){ const wI = smooth(M.imp - 4, M.imp - .5, fe)*(1 - smooth(M.imp + .5, M.imp + 4, fe));
@@ -2659,3 +2659,4 @@ window.__g = {TOPK, GPOLE, R, FP, bag, fpActive, caddieA, applyWx, lbShow, lbOpe
 
 /* ready: drop the loading screen */
 { const bt = document.getElementById('boot'); if (bt){ bt.style.opacity = '0'; setTimeout(() => bt.remove(), 400); } try { localStorage.setItem('pocketread.golf.booted', '1'); } catch(e){} }
+window.__g.golferPose = golferPose;
