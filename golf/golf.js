@@ -560,7 +560,8 @@ function buildTrees(H){
   const cx = H.x0 + H.nx/2, cz = H.z0 + H.nz/2, rad = Math.hypot(H.nx, H.nz)/2 + 40, nF = 900, far = new THREE.InstancedMesh(BLOB_FAR, leafMat, nF);
   const oc = H.water.find(w => w.ocean); for (let i=0;i<nF;i++){ const a = i/nF*Math.PI*2 + r()*.01, rr = rad + r()*160, s = 6 + r()*7; if ((oc && H.ell(oc, cx + Math.cos(a)*rr, cz + Math.sin(a)*rr) < 1.05) || (H.theme && H.theme.trees < .1 && r() < .93)){ m.makeScale(0, 0, 0); far.setMatrixAt(i, m); continue; } m.compose(new THREE.Vector3(cx + Math.cos(a)*rr, H.height(cx, cz) - 4 + s*.6 + r()*6, cz + Math.sin(a)*rr), q.identity(), new THREE.Vector3(s, s*1.2, s)); far.setMatrixAt(i, m); c.setHSL(.22 + r()*.08, .26, .08 + r()*.04); far.setColorAt(i, c); }
   far.instanceMatrix.needsUpdate = true; far.instanceColor.needsUpdate = true; far.computeBoundingSphere(); holeObjs.add(far); treeMeshes.push(far);
-  farGround.position.set(cx, oc ? oc.lvl - 2 : H.height(cx, cz) - 3.5, cz); farGround.material.color.set(H.theme && H.theme.scrub ? '#8a7656' : H.theme && H.theme.potsAll ? '#7d7748' : '#3a5a26');
+  let gMin = H.height(cx, cz) - 3.5; if (!oc) for (let x = H.x0 + 2; x < H.x0 + H.nx - 2; x += 4) for (let z = H.z0 + 2; z < H.z0 + H.nz - 2; z += 4) gMin = Math.min(gMin, H.height(x, z) - 1.2); /* below every part of the hole, so it never covers a low green */
+  farGround.position.set(cx, oc ? oc.lvl - 2 : gMin, cz); farGround.material.color.set(H.theme && H.theme.scrub ? '#8a7656' : H.theme && H.theme.potsAll ? '#7d7748' : '#3a5a26');
   buildScenery(H, cx, cz, rad);
 }
 
