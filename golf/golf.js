@@ -591,7 +591,7 @@ function buildWater(H){
    of the reflection, where you could never pick them out anyway. */
 const RF = {f:0, in:false}, rfFr = new THREE.Frustum(), rfM = new THREE.Matrix4();
 function reflHide(h){ const v = !h; if (terrain && terrLo){ terrain.visible = v; terrLo.visible = h; } const TL = treeLOD; if (TL){ TL.blobs.visible = v; TL.pines.visible = v; } const L = [blades, golfer.root, caddieA.root, bag, ballM, teeM, tracer]; if (h) RF.keep = L.map(o => o && o.visible);
-  L.forEach((o, i) => { if (o) o.visible = h ? false : RF.keep[i]; }); for (const g of galleryObjs) g.visible = v; for (const k in clubGs){ if (h){ clubGs[k].userData.v = clubGs[k].visible; clubGs[k].visible = false; } else clubGs[k].visible = clubGs[k].userData.v; } }
+  L.forEach((o, i) => { if (o) o.visible = h ? false : RF.keep[i]; }); if (h){ RF.gal = galleryObjs.map(g => g.visible); for (const g of galleryObjs) g.visible = false; } else galleryObjs.forEach((g, i) => { g.visible = RF.gal ? RF.gal[i] : true; }); for (const k in clubGs){ if (h){ clubGs[k].userData.v = clubGs[k].visible; clubGs[k].visible = false; } else clubGs[k].visible = clubGs[k].userData.v; } }
 function reflTick(){ RF.f++; sceneryTick(); if (!RF.in && !R.shadowMap.autoUpdate && QL > 0){ R.shadowMap.autoUpdate = true; R.shadowMap.needsUpdate = true; } if (!RF.in && terrain && terrLo && (!terrain.visible || terrLo.visible)){ terrain.visible = true; terrLo.visible = false; if (blades) blades.visible = true; } if (!waters.length || !waters[0].isWater) return; cam.updateMatrixWorld(); rfFr.setFromProjectionMatrix(rfM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   let best = null, bd = 1e9; for (const w of waters){ const vis = w.visible && rfFr.intersectsObject(w); w.userData.vis = vis; if (vis){ const d = cam.position.distanceTo(w.position); if (d < bd){ bd = d; best = w; } } }
   /* low graphics: pond reflections update rarely (each one redraws the course); medium: every other frame */
@@ -822,11 +822,11 @@ function setupPost(){ const rt = new THREE.WebGLRenderTarget(1, 1, {type:THREE.H
 let sharpP = null;
 setupPost();
 let W = 1, Hh = 1, lastPR = 0;
-function resize(){ W = innerWidth; Hh = innerHeight; const dpr = Math.min(devicePixelRatio || 1, QL >= 2 ? (COARSE ? 2 : 3) : QL === 1 ? 1.5 : 1), budget = QL >= 2 ? (COARSE ? 4.2e6 : 9e6) : QL === 1 ? 2.2e6 : 1.1e6, pr = Math.min(dpr, Math.sqrt(budget/(W*Hh)));
+function resize(){ W = innerWidth; Hh = innerHeight; const dpr = Math.min(devicePixelRatio || 1, QL >= 2 ? (COARSE ? 2 : 3) : QL === 1 ? 1.5 : 1), budget = QL >= 2 ? (COARSE ? 3e6 : 9e6) : QL === 1 ? 1.7e6 : .9e6, pr = Math.min(dpr, Math.sqrt(budget/(W*Hh)));
   R.setPixelRatio(pr); R.setSize(W, Hh, false); composer.setPixelRatio(pr); composer.setSize(W, Hh); if (sharpP){ sharpP.uniforms.uPx.value.set(1/(W*pr), 1/(Hh*pr)); sharpP.enabled = QL >= 1; } cam.aspect = W/Hh; cam.fov = W < Hh ? 62 : 46; cam.updateProjectionMatrix();
   const cv = $('cv'); cv.width = W*pr; cv.height = Hh*pr; lastPR = pr; }
 addEventListener('resize', resize);
-function setQuality(q){ QL = clamp(q, 0, 2); const e = QL >= 2 ? 40 : 55; shc.left = shc.bottom = -e; shc.right = shc.top = e; shc.updateProjectionMatrix(); { const ms = QL >= 2 ? (COARSE ? 2048 : 4096) : QL === 1 ? (COARSE ? 1536 : 2048) : 1024; sun.shadow.mapSize.set(ms, ms); } if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } R.shadowMap.autoUpdate = true; R.shadowMap.needsUpdate = true; if (bloomP) bloomP.enabled = QL >= 1; resize(); }
+function setQuality(q){ QL = clamp(q, 0, 2); const e = QL >= 2 ? 40 : 55; shc.left = shc.bottom = -e; shc.right = shc.top = e; shc.updateProjectionMatrix(); { const ms = QL >= 2 ? (COARSE ? 2048 : 4096) : QL === 1 ? (COARSE ? 1536 : 2048) : 1024; sun.shadow.mapSize.set(ms, ms); } if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } R.shadowMap.autoUpdate = true; R.shadowMap.needsUpdate = true; if (bloomP) bloomP.enabled = QL >= 2 && !COARSE; resize(); }
 
 /* ======================= gallery: spectators, ropes, grandstand, TV tower ======================= */
 /* one merged low-poly spectator, origin at the feet, facing +z. aPart picks the colour (0 skin, 1 shirt, 2 pants, 3 hat, 4 shoes), aArm marks the arms (+1 left, -1 right) */
@@ -1049,7 +1049,7 @@ function crowdTick(dt){ CROWD.tClap = Math.max(0, CROWD.tClap - dt); CROWD.tChee
   const tc = CROWD.tClap > 0 ? Math.min(1, CROWD.tClap)*(CROWD.clapK || 1) : 0, th = CROWD.tCheer > 0 ? Math.min(1, CROWD.tCheer) : 0;
   CROWD.clap += (tc - CROWD.clap)*Math.min(1, dt*6); CROWD.cheer += (th - CROWD.cheer)*Math.min(1, dt*6); crowdU.uClap.value = CROWD.clap; crowdU.uCheer.value = CROWD.cheer; crowdU.uLook.value.copy(ballM.position);
   if (typeof S !== 'undefined' && S && S.ball && H){ crowdU.uBall.value.set(S.ball[0], S.ball[1], S.ball[2]); const a = S.aim || H.pin; crowdU.uAim.value.set(a[0], 0, a[1]); }
-  for (const k of fanClumps){ const near = Math.hypot(cam.position.x - k.x, cam.position.z - k.z) - k.rad < 45; k.hi.visible = near; k.lo.visible = !near; } }
+  for (const k of fanClumps){ const near = Math.hypot(cam.position.x - k.x, cam.position.z - k.z) - k.rad < (QL >= 2 ? (COARSE ? 20 : 45) : QL === 1 ? 10 : -1); k.hi.visible = near; k.lo.visible = !near; } }
 
 /* ======================= weather =======================
    Each round gets its own sky: clear, overcast, evening light, or rain. */
@@ -1481,7 +1481,7 @@ let FULL = 220, padTop = 200;
 function padLayout(){ FULL = clamp(Hh*.34, 150, 300); padTop = clamp(Hh*.3, 120, Hh - FULL - 90); const trk = $('trk'); trk.style.top = padTop + 'px'; trk.style.height = (FULL*1.2 + 30) + 'px';
   $('mkFull').style.top = (FULL + 15) + 'px'; $('mkTgt').style.top = (targetP()/PSc()*FULL + 15) + 'px'; $('mkTgt').dataset.t = S.putt ? `${S.pace.n}` : S.swing.k === 'full' ? '' : S.swing.n; $('knob').style.top = '15px'; $('padTxt').textContent = padHelp(); altLayout(); }
 /* power scale of the swing track: for a short chip the whole track covers a smaller swing, so the mark sits mid-track instead of a finger-width from the top */
-function PSc(){ return S && !S.putt && S.markP ? clamp(S.markP*2.2, .22, 1) : 1; }
+function PSc(){ return S && !S.putt && S.markP ? clamp(S.markP*1.6, .14, 1) : 1; }
 function knob(y){ $('knob').style.top = (15 + clamp(y, -20, FULL*1.2)) + 'px'; }
 function swipeDown(e){ if (padAlt(e, 'down')) return; if (mode !== 'address' || SWG.ph !== 'addr' || performance.now() < SWG.armT) return; e.preventDefault(); ac(); Object.assign(SWG, {ph:'back', y0:e.clientY, x0:e.clientX, t0:performance.now()/1000, maxY:e.clientY, xTop:e.clientX, tTop:performance.now()/1000, p:0, pts:[[e.clientX, e.clientY, 0]], id:e.pointerId}); try { e.currentTarget.setPointerCapture(e.pointerId); } catch(_){} }
 function swipeMove(e){ if (swingMode !== 'swipe') return; if (mode !== 'address' || e.pointerId !== SWG.id) return; const t = performance.now()/1000, y = e.clientY, x = e.clientX; SWG.pts.push([x, y, SWG.ph === 'down' ? 1 : 0]);
@@ -1499,7 +1499,7 @@ function autoStart(user){ if (mode !== 'address' || SWG.ph !== 'addr' || (user &
 function autoRelease(user){ if (mode !== 'address' || !SWG.auto || SWG.ph !== 'back') return;
   if (user && performance.now()/1000 - SWG.auto.t0 < .3){ SWG.ph = 'addr'; SWG.p = 0; SWG.auto = null; knob(0); $('padTxt').textContent = 'Swipe the swing yourself, or press and HOLD the auto swing button, then let go at the mark.'; return; } /* a quick tap is not a swing */ SWG.ph = 'down'; SWG.auto.tb = performance.now()/1000 - SWG.auto.t0; SWG.auto.td0 = performance.now()/1000; SND.whoosh(.27); }
 function autoTick(now){ const a = SWG.auto; if (!a) return; const t = now/1000;
-  if (SWG.ph === 'back'){ SWG.p = clamp((t - a.t0)/.95, 0, 1.2); if (a.target != null && SWG.p >= a.target){ SWG.p = a.target; autoRelease(); } knob(SWG.p/PSc()*FULL); }
+  if (SWG.ph === 'back'){ SWG.p = clamp((t - a.t0)/.95*PSc(), 0, 1.2); if (a.target != null && SWG.p >= a.target){ SWG.p = a.target; autoRelease(); } knob(SWG.p/PSc()*FULL); }
   else if (SWG.ph === 'down'){ SWG.x = clamp((t - a.td0)/.27, 0, 1); knob(SWG.p/PSc()*FULL*(1 - SWG.x)); if (SWG.x >= 1){ SWG.ph = 'imp'; $('pad').classList.add('hide'); const r = Math.random; hit(a.npc ? {p:SWG.p, tb:a.npc.tb, td:a.npc.td, path:a.npc.path} : {p:SWG.p, tb:a.tb, td:.27*(1 + (r() - .5)*.1), path:(r() - .5)*.04}); } } }
 function finishShot(){
   const res = shot.sim.res; let msg = '', sub = '', cls = '';
@@ -2063,7 +2063,7 @@ function meterImpact(t){ const m = SWG.m, D = DF(), err = (t - (m.t1 + m.ret))/m
   SWG.ph = 'imp'; $('pad').classList.add('hide'); $('mkZone').classList.add('hide');
   hit({p:m.p, tb:.75, td:.25, path:clamp(path, -.12, .12)/DF().path}); }
 function meterTick(t){ const m = SWG.m; if (!m) return;
-  if (SWG.ph === 'back'){ SWG.p = Math.min(1.18, (t - m.t0)/m.full); knob(SWG.p/PSc()*FULL); if (SWG.p >= 1.18){ SWG.m.t1 = t; SWG.m.p = SWG.p; SWG.m.ret = .42*DF().meterT; SWG.ph = 'down'; SWG.x = 0; SND.whoosh(SWG.m.ret); } }
+  if (SWG.ph === 'back'){ SWG.p = Math.min(1.18*PSc(), (t - m.t0)/m.full*PSc()); knob(SWG.p/PSc()*FULL); if (SWG.p >= 1.18*PSc()){ SWG.m.t1 = t; SWG.m.p = SWG.p; SWG.m.ret = .42*DF().meterT; SWG.ph = 'down'; SWG.x = 0; SND.whoosh(SWG.m.ret); } }
   else if (SWG.ph === 'down'){ SWG.x = clamp((t - m.t1)/m.ret, 0, 1); knob(m.p/PSc()*FULL*(1 - (t - m.t1)/m.ret)); if (t > m.t1 + m.ret*(1 + DF().zone + .35)) meterImpact(t); } }
 /* hold and release */
 function holdDown(e){ if (mode !== 'address' || SWG.ph !== 'addr' || performance.now() < SWG.armT) return; e.preventDefault(); ac(); SWG.ph = 'back'; SWG.h = {t0:performance.now()/1000, id:e.pointerId}; SWG.p = 0; try { e.currentTarget.setPointerCapture(e.pointerId); } catch(_){} }
@@ -2071,7 +2071,7 @@ function holdUp(e){ if (mode !== 'address' || !SWG.h || SWG.ph !== 'back') retur
   if (t - SWG.h.t0 < .18){ SWG.ph = 'addr'; SWG.p = 0; SWG.h = null; knob(0); return; }
   SWG.h.p = SWG.p; SWG.h.t1 = t; SWG.ph = 'down'; SWG.x = 0; SND.whoosh(.27); }
 function holdTick(t){ const h = SWG.h; if (!h) return;
-  if (SWG.ph === 'back'){ SWG.p = Math.min(1.18, (t - h.t0)/(.95*DF().meterT)); knob(SWG.p/PSc()*FULL); }
+  if (SWG.ph === 'back'){ SWG.p = Math.min(1.18*PSc(), (t - h.t0)/(.95*DF().meterT)*PSc()); knob(SWG.p/PSc()*FULL); }
   else if (SWG.ph === 'down'){ SWG.x = clamp((t - h.t1)/.27, 0, 1); knob(h.p/PSc()*FULL*(1 - SWG.x)); if (SWG.x >= 1){ SWG.ph = 'imp'; $('pad').classList.add('hide');
       const g = gauss(Math.random); hit({p:h.p, tb:.75, td:.25, path:g*DF().holdPath/DF().path}); } } }
 /* the pad routes input to the chosen style */
@@ -2437,6 +2437,7 @@ window.__shot = () => shot;
 window.__tp = () => targetP();
 window.__setQ = q => setQuality(q);
 window.__R = R;
+window.__fanInfo = () => fanClumps.map(k => [k.hi.visible, k.hi.geometry.index ? k.hi.geometry.index.count/3 : k.hi.geometry.attributes.position.count/3, k.hi.count, Math.round(Math.hypot(cam.position.x - k.x, cam.position.z - k.z) - k.rad)]);
 
 /* ======================= rangefinder =======================
    Hold it up to your eye from behind the ball: a zoomed view with a reticle. Drag to aim; it reads the distance to
@@ -2558,7 +2559,7 @@ let VOFF = 0, PAUSED = false;
 /* ======================= main loop ======================= */
 let last = performance.now(), perf = {t:0, n:0, w:0};
 let gfxMode = store.get('gfx', 'auto');
-function applyGfx(){ setQuality(gfxMode === 'auto' ? store.get('gfxAuto', 2) : {high:2, med:1, low:0}[gfxMode]); $('bGfx').textContent = 'Graphics: ' + {auto:'Auto', high:'High', med:'Medium', low:'Low'}[gfxMode]; }
+function applyGfx(){ setQuality(gfxMode === 'auto' ? store.get('gfxAuto', COARSE ? 1 : 2) : {high:2, med:1, low:0}[gfxMode]); $('bGfx').textContent = 'Graphics: ' + {auto:'Auto', high:'High', med:'Medium', low:'Low'}[gfxMode]; }
 function frame(now){
   const dt = PAUSED ? 0 : clamp((now - last)/1000, 0, .05); last = now; TU.uTime.value = now/1000; su.time.value = now/1000;
   if (gfxMode === 'auto' && !document.hidden){ const rdt = Math.min(.25, (now - (frame.lt || now))/1000); frame.lt = now; if (!PAUSED){ perf.t += rdt; perf.n++; } if (perf.t > 2.5){ const fps = perf.n/perf.t; perf.t = 0; perf.n = 0; perf.w++; if (perf.w > 1 && fps < 48 && QL > 0){ store.set('gfxAuto', QL - 1); setQuality(QL - 1); if (H && S) buildBlades(H, S.ball[0], S.ball[2]); perf.w = 0; } } }
@@ -2614,7 +2615,7 @@ function frame(now){
     if (VOFF > .5) cam.setViewOffset(W, Hh, 0, VOFF, W, Hh); else if (cam.view && cam.view.enabled) cam.clearViewOffset(); }
   reflTick();
   /* low graphics: draw straight to the screen (no post effects, no extra anti-alias buffer) and refresh shadows every third frame */
-  if (QL === 0){ R.shadowMap.autoUpdate = false; if (RF.f % 3 === 0) R.shadowMap.needsUpdate = true; R.setRenderTarget(null); R.render(scene, cam); } else { R.shadowMap.autoUpdate = true; composer.render(); }
+  if (QL <= 1){ if (QL === 0){ R.shadowMap.autoUpdate = false; if (RF.f % 3 === 0) R.shadowMap.needsUpdate = true; } else R.shadowMap.autoUpdate = true; R.setRenderTarget(null); R.render(scene, cam); } else { R.shadowMap.autoUpdate = true; composer.render(); }
   overlay();
   requestAnimationFrame(frame);
 }
