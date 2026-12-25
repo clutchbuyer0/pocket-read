@@ -171,7 +171,13 @@ function makeHole(seed, par, num, lenMul = 1, sp = null, th = null){
     for (let it=0; it<4; it++){ const h2 = h.slice();
       for (let j=1;j<nz-1;j++) for (let i=1;i<nx-1;i++){ const ix = j*nx + i; if (keepIt[ix]) continue;
         const a = h2[ix - 1], b = h2[ix + 1], c = h2[ix - nx], d = h2[ix + nx], y0 = h2[ix], k = Math.max(Math.abs(a + b - 2*y0), Math.abs(c + d - 2*y0));
-        if (k > .22) h[ix] = y0 + ((a + b + c + d)/4 - y0)*Math.min(1, (k - .22)/.4 + .35); } } }
+        if (k > .22) h[ix] = y0 + ((a + b + c + d)/4 - y0)*Math.min(1, (k - .22)/.4 + .35); } }
+    /* no walls: limit how steep the ground can get between neighbouring yards (bunkers, ponds and sea cliffs keep their shape) */
+    const MS = .55; for (let it=0; it<24; it++){ let moved = 0;
+      for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (keepIt[ix]) continue;
+        for (const jx of [i + 1 < nx ? ix + 1 : -1, j + 1 < nz ? ix + nx : -1]){ if (jx < 0 || keepIt[jx]) continue; const d = h[jx] - h[ix];
+          if (d > MS || d < -MS){ const e = (Math.abs(d) - MS)*.5*Math.sign(d); h[ix] += e; h[jx] -= e; moved++; } } }
+      if (!moved) break; } }
   /* water level per pond: rim height - .35 */
   for (const w of H.water){ let mn = 1e9; if (w.ocean){ for (let j=0;j<nz;j+=2) for (let i=0;i<nx;i+=2){ const e = ell(w, H.x0 + i, H.z0 + j); if (e > 1.006 && e < 1.03) mn = Math.min(mn, h[j*nx + i]); } w.lvl = (mn < 1e8 ? mn : 0) - 6.5;
       for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; const hx = H.x0 + i, hz = H.z0 + j, sz = Math.max(w.a, w.b)*1.7, inPlane = Math.abs(hx - w.x) < sz && Math.abs(hz - w.z) < sz;
@@ -181,6 +187,18 @@ function makeHole(seed, par, num, lenMul = 1, sp = null, th = null){
     for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (h[ix] < w.lvl && ell(w, H.x0 + i, H.z0 + j) < 1.5 && cls[ix] !== 2 && cls[ix] !== 6) cls[ix] = 4; }
     /* dry ground (greens, fringes, banks) never sits under the water surface: lift it just above the pond's level */
     for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (cls[ix] === 4) continue; const e = ell(w, H.x0 + i, H.z0 + j); if (e < 1.6 && h[ix] < w.lvl + .18) h[ix] = w.lvl + .18; } }
+  /* last pass, no walls on playable ground: two neighbouring yards of grass can't differ by more than MS2.
+     sand, water and the sea cliffs keep their shape; then anything that sank under a pond or the sea is lifted back above it */
+  { const MS2 = .6, kp = c => c === 3 || c === 4, cliff = new Uint8Array(nx*nz);
+    for (const w of H.water) if (w.ocean) for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const e = ell(w, H.x0 + i, H.z0 + j); if (e > .985 && e < 1.012) cliff[j*nx + i] = 1; }
+    for (let it=0; it<30; it++){ let moved = 0;
+      for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (kp(cls[ix]) || cliff[ix]) continue;
+        for (const jx of [i + 1 < nx ? ix + 1 : -1, j + 1 < nz ? ix + nx : -1]){ if (jx < 0 || kp(cls[jx]) || cliff[jx]) continue; const d = h[jx] - h[ix];
+          if (d > MS2 || d < -MS2){ const e = (Math.abs(d) - MS2)*.5*Math.sign(d); h[ix] += e; h[jx] -= e; moved++; } } }
+      if (!moved) break; }
+    for (const w of H.water){ if (w.lvl == null) continue;
+      for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const ix = j*nx + i; if (cls[ix] === 4) continue; const e = ell(w, H.x0 + i, H.z0 + j);
+        if (w.ocean){ if (e < 1.6 && h[ix] < w.lvl + .12) h[ix] = w.lvl + .12; } else if (e < 1.6 && h[ix] < w.lvl + .18) h[ix] = w.lvl + .18; } } }
   H.h = h; H.cls = cls;
   /* trees */
   H.trees = [];
@@ -1356,11 +1374,18 @@ function flightCam(t){
     { const dx = camT.l.x - camT.p.x, dz = camT.l.z - camT.p.z, hz = Math.hypot(dx, dz), mx = camT.p.y + hz*Math.tan(.3); if (camT.l.y > mx) camT.l.y = mx; }
     return; }
   const e = sh.lcam || (sh.lcam = (() => { const T = sh.T, rx = -T[1], rz = T[0]; let best = null, bs = -1;
-    for (const side of [1, -1]) for (const fwd of [22, 12]){ const x = L[0] + T[0]*fwd + rx*16*side, z = L[1] + T[1]*fwd + rz*16*side; let near = 1e9;
-      for (const tr of H.trees){ const d = Math.hypot(tr.x - x, tr.z - z); if (d < near) near = d; } if (near > bs){ bs = near; best = [x, z]; } }
-    return V3(best[0], H.height(best[0], best[1]) + 5.5, best[1]); })());
+    /* how high the camera must sit to see the landing spot over mounds and bunker lips (and the run-out past it) */
+    const clearH = (x, z) => { let need = H.height(x, z) + 5.5; const ly = H.height(L[0], L[1]) + .5, R2 = [L[0] + T[0]*14, L[1] + T[1]*14];
+      for (const [tx, tz, ty] of [[L[0], L[1], ly], [R2[0], R2[1], H.height(R2[0], R2[1]) + .5]]) for (let k = 1; k < 12; k++){ const u = k/12, gx = lerp(x, tx, u), gz = lerp(z, tz, u), g = H.height(gx, gz) + 1.2; need = Math.max(need, ty + (g - ty)/(1 - u)); }
+      return Math.min(need, H.height(x, z) + 16); };
+    for (const side of [1, -1]) for (const fwd of [22, 12, 30]) for (const off of [16, 24]){ const x = L[0] + T[0]*fwd + rx*off*side, z = L[1] + T[1]*fwd + rz*off*side; let near = 1e9;
+      for (const tr of H.trees){ const d = Math.hypot(tr.x - x, tr.z - z); if (d < near) near = d; } const lift = clearH(x, z) - H.height(x, z), sc = Math.min(near, 12) - lift*1.5 - (H.lie(x, z) === 4 ? 30 : 0);
+      if (sc > bs || !best){ bs = sc; best = [x, z]; } }
+    return V3(best[0], clearH(best[0], best[1]), best[1]); })());
   /* landing camera: frame the landing spot and let the ball drop into the picture, instead of staring up into the sky */
-  { const ly = H.height(L[0], L[1]), up = Math.max(0, p[1] - ly), w = clamp((up - 4)/30, 0, .75); camT.p.copy(e); camT.l.set(lerp(p[0], L[0], w), lerp(p[1], ly + 1, w), lerp(p[2], L[1], w)); }
+  { const ly = H.height(L[0], L[1]), up = Math.max(0, p[1] - ly), w = clamp((up - 4)/30, 0, .75); camT.p.copy(e); camT.l.set(lerp(p[0], L[0], w), lerp(p[1], ly + 1, w), lerp(p[2], L[1], w));
+    /* once the ball is down, keep some of the hole ahead in the picture instead of staring at the grass */
+    { const k = .3*(1 - w/.75); camT.l.x = lerp(camT.l.x, H.pin[0], k); camT.l.z = lerp(camT.l.z, H.pin[1], k); camT.l.y = lerp(camT.l.y, H.height(H.pin[0], H.pin[1]) + 2, k); } }
   if (!sh.cutDone){ sh.cutDone = 1; setTreeLOD([[L[0], L[1], 65], [H.pin[0], H.pin[1], 45]]); camC.p.copy(camT.p); camC.l.copy(camT.l); }
 }
 function ballAt(t){ const P = shot.sim.pts; let lo = 0, hi = P.length - 1; if (t >= P[hi][3]) return P[hi]; while (hi - lo > 1){ const m = (lo + hi) >> 1; if (P[m][3] <= t) lo = m; else hi = m; }
