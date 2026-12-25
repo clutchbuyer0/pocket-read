@@ -1435,7 +1435,9 @@ let shot0 = null;
 function hit(M){
   hideCard(); aimVis(false); ac(); startAmb(); M = easeSwing({...M});
   const r = rngF((ROUND.seed ^ (ROUND.hole*977 + S.strokes*131 + 7)) >>> 0), B = S.ball, T = shotDir(), c = S.club, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
-  const Gd = easeGrade(grade(M)), kS = (ROUND.kS || 1)*DF().kS; let v, o;
+  const Gd = easeGrade(grade(M)), onMark = Math.abs(M.p - targetP()) <= .04, clean = Math.abs(M.path) < .03 && (Gd.tempo === 'Perfect' || Gd.tempo === 'Good');
+  /* a clean swing should be rewarded: random scatter shrinks a lot when power, tempo and path are all good (the player's skill still matters, just less) */
+  const qS = clean && onMark ? .4 : clean || onMark ? .7 : 1, kS = (ROUND.kS || 1)*DF().kS*qS; let v, o;
   const wv = H.wind.v, gust = 1 + gauss(r)*.12, wd = (gauss(r))*.12, cw = Math.cos(wd), sw2 = Math.sin(wd), wind = [(wv[0]*cw - wv[1]*sw2)*gust, (wv[0]*sw2 + wv[1]*cw)*gust];
   if (S.putt){
     const dec = SURF[H.lie(B[0], B[2])].dec;
@@ -2430,6 +2432,8 @@ window.__blades = () => blades;
 window.__treeLOD = () => treeLOD; window.__tck = () => TREE_CKEY;
 window.__scen = () => sceneryObjs.map(o => o.count);
 window.__geo = {PALM_T, WALLB, BOULD};
+window.__shot = () => shot;
+window.__tp = () => targetP();
 
 /* ======================= rangefinder =======================
    Hold it up to your eye from behind the ball: a zoomed view with a reticle. Drag to aim; it reads the distance to
