@@ -592,9 +592,10 @@ function buildWater(H){
 const RF = {f:0, in:false}, rfFr = new THREE.Frustum(), rfM = new THREE.Matrix4();
 function reflHide(h){ const v = !h; if (terrain && terrLo){ terrain.visible = v; terrLo.visible = h; } const TL = treeLOD; if (TL){ TL.blobs.visible = v; TL.pines.visible = v; } const L = [blades, golfer.root, caddieA.root, bag, ballM, teeM, tracer]; if (h) RF.keep = L.map(o => o && o.visible);
   L.forEach((o, i) => { if (o) o.visible = h ? false : RF.keep[i]; }); for (const g of galleryObjs) g.visible = v; for (const k in clubGs){ if (h){ clubGs[k].userData.v = clubGs[k].visible; clubGs[k].visible = false; } else clubGs[k].visible = clubGs[k].userData.v; } }
-function reflTick(){ RF.f++; sceneryTick(); if (!RF.in && !R.shadowMap.autoUpdate){ R.shadowMap.autoUpdate = true; R.shadowMap.needsUpdate = true; } if (!RF.in && terrain && terrLo && (!terrain.visible || terrLo.visible)){ terrain.visible = true; terrLo.visible = false; if (blades) blades.visible = true; } if (!waters.length || !waters[0].isWater) return; cam.updateMatrixWorld(); rfFr.setFromProjectionMatrix(rfM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+function reflTick(){ RF.f++; sceneryTick(); if (!RF.in && !R.shadowMap.autoUpdate && QL > 0){ R.shadowMap.autoUpdate = true; R.shadowMap.needsUpdate = true; } if (!RF.in && terrain && terrLo && (!terrain.visible || terrLo.visible)){ terrain.visible = true; terrLo.visible = false; if (blades) blades.visible = true; } if (!waters.length || !waters[0].isWater) return; cam.updateMatrixWorld(); rfFr.setFromProjectionMatrix(rfM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   let best = null, bd = 1e9; for (const w of waters){ const vis = w.visible && rfFr.intersectsObject(w); w.userData.vis = vis; if (vis){ const d = cam.position.distanceTo(w.position); if (d < bd){ bd = d; best = w; } } }
-  for (const w of waters) w.userData.allow = w.userData.vis && !(w.userData.bad > 3) && (w === best || (RF.f + w.userData.k) % 4 === 0); }
+  /* low graphics: pond reflections update rarely (each one redraws the course); medium: every other frame */
+  for (const w of waters) w.userData.allow = w.userData.vis && !(w.userData.bad > 3) && (QL === 0 ? w === best && RF.f % 12 === 0 : QL === 1 ? w === best && RF.f % 2 === 0 : (w === best || (RF.f + w.userData.k) % 4 === 0)); }
 
 /* ---------- grass blades around the ball ---------- */
 const bladeGeo = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.006,0,0, .006,0,0, 0,1,0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0,1,0, 0,1,0, 0,1,0], 3)); return g; })();
@@ -825,7 +826,7 @@ function resize(){ W = innerWidth; Hh = innerHeight; const dpr = Math.min(device
   R.setPixelRatio(pr); R.setSize(W, Hh, false); composer.setPixelRatio(pr); composer.setSize(W, Hh); if (sharpP){ sharpP.uniforms.uPx.value.set(1/(W*pr), 1/(Hh*pr)); sharpP.enabled = QL >= 1; } cam.aspect = W/Hh; cam.fov = W < Hh ? 62 : 46; cam.updateProjectionMatrix();
   const cv = $('cv'); cv.width = W*pr; cv.height = Hh*pr; lastPR = pr; }
 addEventListener('resize', resize);
-function setQuality(q){ QL = clamp(q, 0, 2); const e = QL >= 2 ? 40 : 55; shc.left = shc.bottom = -e; shc.right = shc.top = e; shc.updateProjectionMatrix(); { const ms = QL >= 2 ? (COARSE ? 2048 : 4096) : QL === 1 ? (COARSE ? 1536 : 2048) : 1024; sun.shadow.mapSize.set(ms, ms); } if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } R.shadowMap.autoUpdate = true; R.shadowMap.needsUpdate = true; resize(); }
+function setQuality(q){ QL = clamp(q, 0, 2); const e = QL >= 2 ? 40 : 55; shc.left = shc.bottom = -e; shc.right = shc.top = e; shc.updateProjectionMatrix(); { const ms = QL >= 2 ? (COARSE ? 2048 : 4096) : QL === 1 ? (COARSE ? 1536 : 2048) : 1024; sun.shadow.mapSize.set(ms, ms); } if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } R.shadowMap.autoUpdate = true; R.shadowMap.needsUpdate = true; if (bloomP) bloomP.enabled = QL >= 1; resize(); }
 
 /* ======================= gallery: spectators, ropes, grandstand, TV tower ======================= */
 /* one merged low-poly spectator, origin at the feet, facing +z. aPart picks the colour (0 skin, 1 shirt, 2 pants, 3 hat, 4 shoes), aArm marks the arms (+1 left, -1 right) */
@@ -2611,7 +2612,10 @@ function frame(now){
   /* while the caddie card covers the bottom of the screen, slide the picture up so the hole shows above it */
   { const cd = $('card'), on = mode === 'aim' && S && !S.putt && !cd.classList.contains('hide'), tgt = on ? Math.min(cd.offsetHeight*.55, Hh*.32) : 0; VOFF += (tgt - VOFF)*Math.min(1, dt*5);
     if (VOFF > .5) cam.setViewOffset(W, Hh, 0, VOFF, W, Hh); else if (cam.view && cam.view.enabled) cam.clearViewOffset(); }
-  reflTick(); composer.render(); overlay();
+  reflTick();
+  /* low graphics: draw straight to the screen (no post effects, no extra anti-alias buffer) and refresh shadows every third frame */
+  if (QL === 0){ R.shadowMap.autoUpdate = false; if (RF.f % 3 === 0) R.shadowMap.needsUpdate = true; R.setRenderTarget(null); R.render(scene, cam); } else { R.shadowMap.autoUpdate = true; composer.render(); }
+  overlay();
   requestAnimationFrame(frame);
 }
 
