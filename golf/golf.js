@@ -598,7 +598,7 @@ function buildWater(H){
       for (let i=0;i<P.count;i++){ const u = P.getX(i)*p.a*1.5, v = P.getY(i)*p.b*1.5, X = u*s2 + v*c, Z = u*c - v*s2; P.setXYZ(i, X, -Z, 0); }
       P.needsUpdate = true; geo.computeBoundingSphere(); }
     let wm;
-    if (QL >= 1){ wm = new THREE.Water(geo, {textureWidth:QL >= 2 ? 320 : 192, textureHeight:QL >= 2 ? 320 : 192, waterNormals:WN, sunDirection:SUN.clone(), sunColor:0xfff0d8, waterColor:0x1d3a3a, distortionScale:1.2, fog:true}); wm.material.uniforms.size.value = 3.5; }
+    if (QL >= 1){ wm = new THREE.Water(geo, {textureWidth:QL >= 2 ? 320 : 192, textureHeight:QL >= 2 ? 320 : 192, waterNormals:WN, sunDirection:SUN.clone(), sunColor:0x9a8f78, waterColor:0x173230, distortionScale:.8, fog:true}); wm.material.uniforms.size.value = 3.5; /* dimmer sun glint, less ripple: ponds read dark green-blue, not white */ }
     else wm = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({color:'#20403f', roughness:.08, metalness:.1, transparent:true, opacity:.9}));
     wm.rotation.x = -Math.PI/2; wm.position.set(p.x, p.lvl, p.z); holeObjs.add(wm); waters.push(wm);
     if (wm.isWater){ const ob = wm.onBeforeRender; wm.userData.k = waters.length; wm.onBeforeRender = function(r, s, c){ if (RF.in || !wm.userData.allow) return; RF.in = true; reflHide(true); try { ob.call(this, r, s, c); } catch(e){ wm.userData.bad = (wm.userData.bad || 0) + 1; if (wm.userData.bad > 3) wm.userData.allow = false; } finally { reflHide(false); RF.in = false; R.shadowMap.autoUpdate = true; } }; } }
