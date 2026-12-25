@@ -1733,10 +1733,7 @@ function overlay(){ ov.setTransform(lastPR, 0, 0, lastPR, 0, 0); ov.clearRect(0,
   if ((mode === 'aim' || mode === 'address') && !S.putt) previewArc();
   if ((mode === 'aim' || mode === 'address') && S.putt) puttRead();
   if (mode === 'flight' && shot && !shot.putt){ const b = ballM.position, q = proj(b.x, b.y, b.z); const t = performance.now()/1000, rr = 14 + Math.sin(t*7)*2;
-    if (q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < Hh){
-      ov.fillStyle = 'rgba(255,226,122,.22)'; ov.beginPath(); ov.arc(q[0], q[1], rr + 6, 0, 7); ov.fill();
-      ov.lineWidth = 5; ov.strokeStyle = 'rgba(0,0,0,.4)'; ov.beginPath(); ov.arc(q[0], q[1], rr, 0, 7); ov.stroke(); ov.lineWidth = 2.5; ov.strokeStyle = '#ffe27a'; ov.beginPath(); ov.arc(q[0], q[1], rr, 0, 7); ov.stroke();
-      ov.fillStyle = '#fff'; ov.beginPath(); ov.arc(q[0], q[1], 2.6, 0, 7); ov.fill(); }
+    if (q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < Hh){ /* no ring: the tracer shows the ball */ }
     else if (q){ /* off the screen: a gold arrow at the edge points to it */ const cx = W/2, cy = Hh/2, dx = q[0] - cx, dy = q[1] - cy, s = Math.min((W/2 - 26)/Math.max(1e-3, Math.abs(dx)), (Hh/2 - 70)/Math.max(1e-3, Math.abs(dy))), ex = cx + dx*s, ey = cy + dy*s, a = Math.atan2(dy, dx);
       ov.save(); ov.translate(ex, ey); ov.rotate(a); ov.fillStyle = '#ffe27a'; ov.strokeStyle = 'rgba(0,0,0,.45)'; ov.lineWidth = 3; ov.beginPath(); ov.moveTo(12, 0); ov.lineTo(-8, -9); ov.lineTo(-8, 9); ov.closePath(); ov.stroke(); ov.fill(); ov.restore(); } }
   if (mode === 'address' && SWG.pts.length > 1){ ov.lineWidth = 4; ov.lineCap = 'round'; for (let i=1;i<SWG.pts.length;i++){ const a = SWG.pts[i-1], b = SWG.pts[i]; ov.strokeStyle = b[2] ? 'rgba(255,226,122,.9)' : 'rgba(255,255,255,.6)'; ov.beginPath(); ov.moveTo(a[0], a[1]); ov.lineTo(b[0], b[1]); ov.stroke(); } }
