@@ -2620,9 +2620,11 @@ function frame(now){
   if (camMode !== 'replay') camC.l.lerp(camT.l, camMode === 'flight' ? 1 - Math.exp(-dt*10) : k); }
   { const gy = H ? H.height(camC.p.x, camC.p.z) + (camMode === 'flight' && shot && shot.putt ? .1 : .4) : 0; if (camC.p.y < gy) camC.p.y = gy; }
   /* behind the golfer: if a hump or tee edge sits between the camera and him, rise until it can see over it */
-  if (H && S && S.ball && (camMode === 'caddie' || camMode === 'address' || camMode === 'walk') && VIEW === 'tv'){ const B = S.ball, wk = camMode === 'walk', gp = golfer.root.position, tx = wk ? gp.x : B[0], tz = wk ? gp.z : B[2], ty = (wk ? gp.y : B[1]) + (wk ? .15 : .45); let need = 0;
-    for (let k = 1; k < 8; k++){ const f = k/8, x = camC.p.x + (tx - camC.p.x)*f, z = camC.p.z + (tz - camC.p.z)*f, ly = camC.p.y + (ty - camC.p.y)*f, g = H.height(x, z) + .25; if (g > ly) need = Math.max(need, (g - ly)/(1 - f)); }
-    if (need > 0) camC.p.y += Math.min(need, 4); }
+  if (H && S && S.ball && (camMode === 'caddie' || camMode === 'address' || camMode === 'walk') && VIEW === 'tv'){ const B = S.ball, wk = camMode === 'walk', gp = golfer.root.position, tx = wk ? gp.x : B[0], tz = wk ? gp.z : B[2], ty = (wk ? gp.y : B[1]) + (wk ? .5 : .9); let need = 0;
+    /* deep rough: tall grass right at the lens would fill the screen, so sit a little higher there */
+    if (!wk && H.lie(camC.p.x, camC.p.z) === 7){ const gy = H.height(camC.p.x, camC.p.z) + 1.6; if (camC.p.y < gy) camC.p.y = gy; }
+    for (let k = 1; k < 8; k++){ const f = k/8, x = camC.p.x + (tx - camC.p.x)*f, z = camC.p.z + (tz - camC.p.z)*f, ly = camC.p.y + (ty - camC.p.y)*f, g = H.height(x, z) + (H.lie(x, z) === 7 ? .6 : .3); if (g > ly) need = Math.max(need, (g - ly)/(1 - f)); }
+    if (need > 0) camC.p.y += Math.min(need, 8); }
   if (H && H.treeGrid && !fpNow){ const P = camC.p; for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++){ const tk = H.treeGrid.get((Math.floor(P.x/10) + gx) + ',' + (Math.floor(P.z/10) + gz)); if (!tk) continue;
       for (const tr of tk){ const top = tr.y + (tr.kind ? 14 : 11)*tr.s; if (P.y > top + .5) continue; const rad = ((tr.kind ? 3 : 4.2) + 1.2)*tr.s, dx = P.x - tr.x, dz = P.z - tr.z, d = Math.hypot(dx, dz);
         if (d < rad){ const ux = d > .01 ? dx/d : 1, uz = d > .01 ? dz/d : 0; P.x = tr.x + ux*rad; P.z = tr.z + uz*rad; } } } }
