@@ -242,7 +242,7 @@ const COURSES = {
       [3,106,[],{el:-9, g:[8,8], o:[1,100,13], b:[{g:-60,a:4,b:2.5},{g:0,a:3,b:2},{g:150,a:3,b:2}]}], [4,425,[.1],{o:[1,330,18]}], [4,500,[0],{o:[1,250,26]}], [4,445,[0],{o:[1,250,26]}],
       [4,390,[0],{}], [3,200,[],{}], [4,445,[0],{}], [5,580,[.3,-.2],{}], [4,395,[0],{}], [4,400,[0],{}],
       [3,180,[],{g:[7,16], o:[-1,190,18], b:[{g:0,a:8,b:2.5},{g:170,a:4,b:2.5}]}], [5,545,[-.12,-.12],{o:[-1,300,24]}]]},
-  strand:{n:'Old Strand Links', short:'Old Strand', nine:9, wind:1.5, th:{hills:.75, bumps:2.2, trees:.03, pine:0, potsAll:1, noWater:1, rough:[.56,.52,.3], deep:[.62,.55,.32], sand:[.74,.66,.5]},
+  strand:{n:'Old Strand Links', short:'Old Strand', nine:9, wind:1.5, th:{hills:.75, bumps:2.2, trees:.03, pine:0, potsAll:1, noWater:1, rough:[.4,.43,.2], deep:[.5,.47,.25], sand:[.74,.66,.5]},
     desc:'Treeless seaside links. Golden fescue, deep pot bunkers, firm ground and wind.',
     holes:[[4,375,[0],{fw:62, w:[{creek:-26,w:5,len:90}]}], [4,450,[.1],{fw:48, pots:3}], [4,395,[.1],{fw:44, pots:3}], [4,480,[0],{fw:40, pots:4}], [5,570,[-.1,.1],{fw:52, pots:4}],
       [4,410,[0],{fw:44, pots:2}], [4,370,[-.2],{fw:46, pots:3}], [3,175,[],{pots:2}], [4,350,[0],{fw:60, pots:2}], [4,385,[0],{fw:50, pots:2}], [3,175,[],{b:[{g:-20,a:3,b:2.5,pot:1,k:2}]}],
@@ -379,7 +379,7 @@ terrMat.onBeforeCompile = sh => {
   .replace('#include <map_fragment>', `
     vec2 cuv = (vWp.xz - uBox.xy + .5)/uBox.zw; vec4 K = texture2D(uCls, cuv);
     float dist = length(vWp - cameraPosition), near = 1. - smoothstep(3., 40., dist);
-    float n1 = fbm(vWp.xz*.06), n2 = fbm(vWp.xz*.45), n3 = vn(vWp.xz*3.1), blade = h2(floor(vWp.xz*vec2(55., 61.)));
+    float n1 = fbm(vWp.xz*.06), n2 = fbm(vWp.xz*.45), n3 = vn(vWp.xz*3.1), bAA = 1. - smoothstep(.35, 1., max(length(fwidth(vWp.xz*55.)), 0.)), blade = mix(.5, vn(vWp.xz*vec2(48., 17.))*.6 + vn(vWp.xz*vec2(17., 52.) + 5.)*.4, bAA);
     vec3 rough = s2l(uRough)*(.78 + .4*n1)*(.9 + .2*n2); rough = mix(rough, s2l(uRough*vec3(1.4,1.03,1.3)), smoothstep(.55,.8,n1)*.45);
     vec3 deep = s2l(uDeep)*(.8 + .35*n2);
     rough = mix(rough, deep, smoothstep(.5, .9, K.a)*(1. - K.r)*(1. - K.g));
@@ -387,7 +387,7 @@ terrMat.onBeforeCompile = sh => {
     vec3 fair = s2l(vec3(.33,.52,.18))*(.9 + .14*n1 + .08*n2)*mix(.9, 1.09, stripe);
     vec3 fringe = s2l(vec3(.31,.5,.18))*(.92 + .1*n2);
     vec3 grn = s2l(vec3(.31,.56,.2))*(.94 + .08*n1 + .04*n2)*mix(.95, 1.05, stripe);
-    float nr2 = 1. - smoothstep(2., 16., dist), rk = sin(dot(vWp.xz, vec2(.83, .56))*24. + vn(vWp.xz*.35)*9.), gr = h2(floor(vWp.xz*190.));
+    float nr2 = 1. - smoothstep(2., 16., dist), rk = sin(dot(vWp.xz, vec2(.83, .56))*24. + vn(vWp.xz*.35)*9.), gr = mix(.5, vn(vWp.xz*120.), 1. - smoothstep(.35, 1., length(fwidth(vWp.xz*120.))));
     vec3 sand = s2l(uSand)*(.8 + .12*n2 + .06*n3)*(1. + rk*.07*nr2 + (gr - .5)*.1*near);
     float sEdge = smoothstep(.22, .4, K.b)*(1. - smoothstep(.48, .66, K.b));
     vec3 c = rough;
@@ -399,7 +399,7 @@ terrMat.onBeforeCompile = sh => {
   .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
     roughnessFactor = mix(.92, .8, smoothstep(.3,.8,K.g)); roughnessFactor = mix(roughnessFactor, 1., smoothstep(.35,.7,K.b)); roughnessFactor = mix(roughnessFactor, .9, uWet*.6);`)
   .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-    { float b1 = h2(floor(vWp.xz*vec2(55., 61.))), b2 = h2(floor(vWp.xz*vec2(61., 53.)) + 3.);
+    { float b1 = mix(.5, vn(vWp.xz*vec2(48., 17.) + 2.), bAA), b2 = mix(.5, vn(vWp.xz*vec2(17., 50.) + 7.), bAA);
       vec3 pn = vec3((b1 - .5)*.35*near*grassy, 0., (b2 - .5)*.35*near*grassy) + vec3((vn(vWp.xz*1.7) - .5)*.25*(1. - grassy), 0., (vn(vWp.xz*1.7 + 9.) - .5)*.25*(1. - grassy)) + vec3(.83, 0., .56)*cos(dot(vWp.xz, vec2(.83, .56))*24. + vn(vWp.xz*.35)*9.)*.18*nr2*(1. - grassy);
       normal = normalize(normal + (viewMatrix*vec4(pn, 0.)).xyz); }`);
 };
@@ -691,7 +691,7 @@ function drawTracer(path, upto){ const P = trGeo.attributes.position.array, A = 
   const pts = []; for (const p of path){ if (p[3] > upto) break; pts.push(p); } const stride = Math.max(1, Math.ceil(pts.length/TRN));
   const use = []; for (let i=0;i<pts.length;i+=stride) use.push(pts[i]); if (pts.length) use.push(pts[pts.length-1]);
   for (let i=0;i<use.length && n < TRN;i++){ const p = use[i], q = use[Math.min(use.length-1, i+1)], q0 = use[Math.max(0, i-1)];
-    d.set(q[0]-q0[0], q[1]-q0[1], q[2]-q0[2]); v.set(p[0]-cp.x, p[1]-cp.y, p[2]-cp.z); const w = v.length()*.0024 + .02; s.crossVectors(d, v); const sl = s.length(), al = sl/Math.max(1e-6, d.length()*v.length()); s.multiplyScalar(sl > 1e-9 ? w/sl : 0);
+    d.set(q[0]-q0[0], q[1]-q0[1], q[2]-q0[2]); v.set(p[0]-cp.x, p[1]-cp.y, p[2]-cp.z); const w = v.length()*.0036 + .03; s.crossVectors(d, v); const sl = s.length(), al = sl/Math.max(1e-6, d.length()*v.length()); s.multiplyScalar(sl > 1e-9 ? w/sl : 0);
     /* where the line points straight at the camera the ribbon would twist into a wedge: fade it there */
     const a = .9*Math.min(1, (i + 1)/use.length*3)*clamp((al - .12)/.25, 0, 1);
     P.set([p[0]+s.x, p[1]+s.y, p[2]+s.z, p[0]-s.x, p[1]-s.y, p[2]-s.z], n*6); A[n*2] = A[n*2+1] = a; n++; }
@@ -1339,11 +1339,21 @@ function flightCam(t){
       camT.p.lerp(V3(bx, gh, bz), low); camT.l.lerp(V3(lerp(p[0], H.pin[0], .5), H.height(H.pin[0], H.pin[1]) + .04, lerp(p[2], H.pin[1], .5)), low); }
     return; }
   const tl = sh.sim.landed ? sh.sim.landed[3] : sh.sim.T, cut = carry > 55 ? tl*.62 : 1e9;
+  /* short shots: once the ball is down, walk the camera along behind it so you can watch it run out instead of staring at an empty spot */
+  if (carry <= 55 && t > tl*.7){ const T = sh.T, rx = -T[1], rz = T[0], f = smooth(tl*.7, tl + 1.2, t), cx = p[0] - T[0]*9 + rx*2.2, cz = p[2] - T[1]*9 + rz*2.2, cy = Math.max(H.height(cx, cz) + 3.2, p[1] + 2.4);
+    const s0 = sh.cam0, l0 = V3(lerp(p[0], L[0], .5), lerp(p[1], H.height(L[0], L[1]), .5), lerp(p[2], L[1], .5));
+    camT.p.set(lerp(s0.x, cx, f), lerp(s0.y, cy, f), lerp(s0.z, cz, f)); camT.l.copy(l0).lerp(V3(lerp(p[0], H.pin[0], .25), p[1], lerp(p[2], H.pin[1], .25)), f); return; }
   if (t < cut){ const u = smooth(.5, 2.6, t), gy = H.height(p[0], p[2]), rxF = -sh.T[1], rzF = sh.T[0], ch = V3(p[0] - sh.T[0]*16 + rxF*2.5, Math.max(gy + 3, lerp(gy + 3, p[1] + 2.5, .4)), p[2] - sh.T[1]*16 + rzF*2.5);
     /* keep the landing area in frame: look between the ball and where it is coming down, so the shot reads against the fairway, not empty sky */
     const ly = H.height(L[0], L[1]), w = .7 - .25*smooth(.8, 2.2, t);
     camT.p.copy(sh.cam0).lerp(ch, u*.85); camT.l.set(lerp(p[0], L[0], w), lerp(p[1], ly, w), lerp(p[2], L[1], w));
-    { const dx = camT.l.x - camT.p.x, dz = camT.l.z - camT.p.z, hz = Math.hypot(dx, dz), mx = camT.p.y - hz*Math.tan(.07); if (camT.l.y > mx) camT.l.y = mx; } return; }
+    { const dx = camT.l.x - camT.p.x, dz = camT.l.z - camT.p.z, hz = Math.hypot(dx, dz), mx = camT.p.y - hz*Math.tan(.07); if (camT.l.y > mx) camT.l.y = mx; }
+    /* never let the ball leave the picture: if it sits too far from the middle, turn toward it until it is back inside the frame */
+    { const P = camT.p, bd = V3(p[0] - P.x, p[1] - P.y, p[2] - P.z), bl = bd.length(); if (bl > 1){ bd.divideScalar(bl); const ld = camT.l.clone().sub(P), ll = ld.length(); ld.divideScalar(ll);
+        const lim = (cam.fov*Math.PI/180)*.5*.85, ang = Math.acos(clamp(bd.dot(ld), -1, 1)); if (ang > lim){ const k = 1 - lim/ang; ld.lerp(bd, k).normalize(); camT.l.copy(P).addScaledVector(ld, ll); } } }
+    /* and never tip up into empty sky: keep the horizon in the picture (the gold arrow points to a ball above the frame) */
+    { const dx = camT.l.x - camT.p.x, dz = camT.l.z - camT.p.z, hz = Math.hypot(dx, dz), mx = camT.p.y + hz*Math.tan(.3); if (camT.l.y > mx) camT.l.y = mx; }
+    return; }
   const e = sh.lcam || (sh.lcam = (() => { const T = sh.T, rx = -T[1], rz = T[0]; let best = null, bs = -1;
     for (const side of [1, -1]) for (const fwd of [22, 12]){ const x = L[0] + T[0]*fwd + rx*16*side, z = L[1] + T[1]*fwd + rz*16*side; let near = 1e9;
       for (const tr of H.trees){ const d = Math.hypot(tr.x - x, tr.z - z); if (d < near) near = d; } if (near > bs){ bs = near; best = [x, z]; } }
@@ -1722,8 +1732,13 @@ function previewArc(){ const c = S.club, sw = curSpec(), key = c.k + sw.k; let t
 function overlay(){ ov.setTransform(lastPR, 0, 0, lastPR, 0, 0); ov.clearRect(0, 0, W, Hh); if (!H || !S || (typeof RFD !== 'undefined' && RFD.on)) return;
   if ((mode === 'aim' || mode === 'address') && !S.putt) previewArc();
   if ((mode === 'aim' || mode === 'address') && S.putt) puttRead();
-  if (mode === 'flight' && shot && !shot.putt){ const b = ballM.position, q = proj(b.x, b.y, b.z); if (q && q[0] > -20 && q[0] < W + 20 && q[1] > -20 && q[1] < Hh + 20){ const t = performance.now()/1000, rr = 11 + Math.sin(t*8)*1.5;
-    ov.lineWidth = 4; ov.strokeStyle = 'rgba(0,0,0,.35)'; ov.beginPath(); ov.arc(q[0], q[1], rr, 0, 7); ov.stroke(); ov.lineWidth = 2; ov.strokeStyle = 'rgba(255,255,255,.95)'; ov.beginPath(); ov.arc(q[0], q[1], rr, 0, 7); ov.stroke(); } }
+  if (mode === 'flight' && shot && !shot.putt){ const b = ballM.position, q = proj(b.x, b.y, b.z); const t = performance.now()/1000, rr = 14 + Math.sin(t*7)*2;
+    if (q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < Hh){
+      ov.fillStyle = 'rgba(255,226,122,.22)'; ov.beginPath(); ov.arc(q[0], q[1], rr + 6, 0, 7); ov.fill();
+      ov.lineWidth = 5; ov.strokeStyle = 'rgba(0,0,0,.4)'; ov.beginPath(); ov.arc(q[0], q[1], rr, 0, 7); ov.stroke(); ov.lineWidth = 2.5; ov.strokeStyle = '#ffe27a'; ov.beginPath(); ov.arc(q[0], q[1], rr, 0, 7); ov.stroke();
+      ov.fillStyle = '#fff'; ov.beginPath(); ov.arc(q[0], q[1], 2.6, 0, 7); ov.fill(); }
+    else if (q){ /* off the screen: a gold arrow at the edge points to it */ const cx = W/2, cy = Hh/2, dx = q[0] - cx, dy = q[1] - cy, s = Math.min((W/2 - 26)/Math.max(1e-3, Math.abs(dx)), (Hh/2 - 70)/Math.max(1e-3, Math.abs(dy))), ex = cx + dx*s, ey = cy + dy*s, a = Math.atan2(dy, dx);
+      ov.save(); ov.translate(ex, ey); ov.rotate(a); ov.fillStyle = '#ffe27a'; ov.strokeStyle = 'rgba(0,0,0,.45)'; ov.lineWidth = 3; ov.beginPath(); ov.moveTo(12, 0); ov.lineTo(-8, -9); ov.lineTo(-8, 9); ov.closePath(); ov.stroke(); ov.fill(); ov.restore(); } }
   if (mode === 'address' && SWG.pts.length > 1){ ov.lineWidth = 4; ov.lineCap = 'round'; for (let i=1;i<SWG.pts.length;i++){ const a = SWG.pts[i-1], b = SWG.pts[i]; ov.strokeStyle = b[2] ? 'rgba(255,226,122,.9)' : 'rgba(255,255,255,.6)'; ov.beginPath(); ov.moveTo(a[0], a[1]); ov.lineTo(b[0], b[1]); ov.stroke(); } }
   ov.font = '700 14px Barlow, sans-serif'; ov.textAlign = 'center';
   const tag = (p, txt, col = '#fff') => { if (!p) return; const w2 = ov.measureText(txt).width + 14; ov.fillStyle = '#000b'; ov.beginPath(); ov.roundRect ? ov.roundRect(p[0] - w2/2, p[1] - 30, w2, 22, 11) : ov.rect(p[0] - w2/2, p[1] - 30, w2, 22); ov.fill(); ov.fillStyle = col; ov.fillText(txt, p[0], p[1] - 14); };
