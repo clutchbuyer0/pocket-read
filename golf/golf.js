@@ -405,8 +405,8 @@ terrMat.onBeforeCompile = sh => {
     vec3 fair = s2l(vec3(.33,.52,.18))*(.9 + .14*n1 + .08*n2)*mix(.9, 1.09, stripe);
     vec3 fringe = s2l(vec3(.31,.5,.18))*(.92 + .1*n2);
     vec3 grn = s2l(vec3(.31,.56,.2))*(.94 + .08*n1 + .04*n2)*mix(.95, 1.05, stripe);
-    float nr2 = 1. - smoothstep(2., 16., dist), rk = sin(dot(vWp.xz, vec2(.83, .56))*24. + vn(vWp.xz*.35)*9.), gr = mix(.5, vn(vWp.xz*120.), 1. - smoothstep(.35, 1., length(fwidth(vWp.xz*120.))));
-    vec3 sand = s2l(uSand)*(.8 + .12*n2 + .06*n3)*(1. + rk*.07*nr2 + (gr - .5)*.1*near);
+    float nr2 = 1. - smoothstep(2., 16., dist), rkp = dot(vWp.xz, vec2(.83, .56))*24. + vn(vWp.xz*.35)*9., rk = sin(rkp)*(1. - smoothstep(.25, .9, fwidth(rkp))), gr = mix(.5, vn(vWp.xz*120.), 1. - smoothstep(.35, 1., length(fwidth(vWp.xz*120.))));
+    vec3 sand = s2l(uSand)*(.8 + .12*n2 + .06*n3)*(1. + rk*.04*nr2 + (gr - .5)*.1*near);
     float sEdge = smoothstep(.22, .4, K.b)*(1. - smoothstep(.48, .66, K.b));
     vec3 c = rough;
     float fw = smoothstep(.15, .9, K.r), fr = smoothstep(.45, .75, K.r)*(1. - smoothstep(.75, .95, K.r));
@@ -1134,7 +1134,7 @@ function rainSnd(on){ const a = typeof AC !== 'undefined' && AC; if (!a){ rainSn
 /* ======================= scenery =======================
    Course dressing that only looks, never plays: red rock and saguaro cactus in the desert, sea stacks, cliff rock
    and surf foam by the ocean. All instanced and low-poly, so it costs a handful of draw calls. */
-function rockGeo(seg, h, wob, seed){ const g = new THREE.CylinderGeometry(.82, 1, 1, seg, 6, false), P = g.attributes.position, N = mkNoise(seed), v = new THREE.Vector3();
+function rockGeo(seg, h, wob, seed){ const g = new THREE.CylinderGeometry(.82, 1, 1, seg, 12, false), P = g.attributes.position, N = mkNoise(seed), v = new THREE.Vector3();
   for (let i=0;i<P.count;i++){ v.fromBufferAttribute(P, i); const a = Math.atan2(v.z, v.x), y = v.y + .5, r = Math.hypot(v.x, v.z);
     if (r > .01){ const k = 1 + wob*(N(Math.cos(a)*2 + 3, y*3, 2) - .5) + .08*Math.sin(y*22 + a*3); v.x *= k; v.z *= k; }
     if (v.y > .49) v.y += (N(v.x*3, v.z*3, 2) - .5)*.08; v.y += .5; P.setXYZ(i, v.x, v.y*h, v.z); }
@@ -1149,8 +1149,9 @@ function mergeG(list){ const out = list.map(([g, m]) => { const n = (g.index ? g
 function cactusGeo(){ const M = new THREE.Matrix4(), T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
   const trunk = new THREE.CapsuleGeometry(.32, 6, 3, 10), arm = new THREE.CapsuleGeometry(.22, 2.2, 3, 8), elb = new THREE.CapsuleGeometry(.22, .9, 3, 8);
   return mergeG([[trunk, T(0, 3.3, 0)], [elb, T(.6, 3.0, 0).multiply(M.makeRotationZ(Math.PI/2))], [arm, T(1.05, 4.1, 0)], [elb, T(-.55, 3.9, 0).multiply(new THREE.Matrix4().makeRotationZ(Math.PI/2))], [arm, T(-.95, 4.8, 0).multiply(new THREE.Matrix4().makeScale(1, .7, 1))]]); }
-const MESA = rockGeo(11, 1, .28, 41), BUTTE = rockGeo(8, 1, .4, 77), BOULD = boulderGeo(13), CACT = cactusGeo();
+const MESA = rockGeo(30, 1, .28, 41), BUTTE = rockGeo(22, 1, .4, 77), BOULD = boulderGeo(13), CACT = cactusGeo();
 const rockMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.95, metalness:0, flatShading:true});
+const mesaMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.95, metalness:0});
 const cactMat = new THREE.MeshStandardMaterial({color:'#4f6b35', roughness:.8});
 const foamMat = new THREE.MeshBasicMaterial({color:'#ffffff', transparent:true, opacity:.5, depthWrite:false, fog:true});
 let sceneryObjs = [];
@@ -1164,7 +1165,7 @@ function buildScenery(H, cx, cz, rad){ for (const o of sceneryObjs){ holeObjs.re
     const red = () => { const t = r(); return [.55 + t*.2, .27 + t*.1, .16 + t*.06]; };
     const far = []; for (let i=0;i<26;i++){ const a = r()*Math.PI*2, d = rad + 30 + r()*200, x = cx + Math.cos(a)*d, z = cz + Math.sin(a)*d, big = r() < .5;
       far.push({x, y:gy - 2, z, sx:big ? 40 + r()*70 : 14 + r()*20, sy:big ? 22 + r()*30 : 30 + r()*40, ry:r()*6, c:red(), b:big}); }
-    inst(MESA, rockMat, far.filter(o => o.b)); inst(BUTTE, rockMat, far.filter(o => !o.b));
+    inst(MESA, mesaMat, far.filter(o => o.b)); inst(BUTTE, mesaMat, far.filter(o => !o.b));
     const bl = [], ca = []; for (let k=0;k<2600 && (bl.length < 90 || ca.length < 140);k++){ const x = H.x0 + r()*H.nx, z = H.z0 + r()*H.nz; if (!deepAround(H, x, z, 9)) continue;
       const y = H.height(x, z); if (r() < .4){ if (bl.length < 90){ const s = .8 + r()*2.6; bl.push({x, y:y - s*.2, z, sx:s*(1 + r()*.6), sy:s, sz:s*(1 + r()*.5), ry:r()*6, c:red()}); } }
       else if (ca.length < 140){ const s = .55 + r()*.6; ca.push({x, y:y - .1, z, sx:s, sy:s*(.8 + r()*.5), ry:r()*6, tz:(r() - .5)*.08, c:[.3 + r()*.08, .42 + r()*.1, .22]}); } }
@@ -2398,7 +2399,7 @@ function fpCam(dt){ const RP = REPLAY && shot, B = RP ? shot.start : S.ball, T =
     if (golferV){ /* over the ball: eyes on the ball, glancing to the target while you set up */
       const glance = mode === 'aim' ? 1 : 0, w = S.putt ? .5 : .62, far = Math.min(ad, S.putt ? ad : 160);
       fpV2.set(lerp(B[0], B[0] + T[0]*far, w*glance), lerp(by, ay + (S.putt ? 0 : 1), w*glance), lerp(B[2], B[2] + T[1]*far, w*glance));
-      if (!glance){ /* look a little up the shaft so your hands and the grip are in the picture, not just the ball */ const hL = golfer.B.L_hand.getWorldPosition(fpE.clone()), k = S.putt ? .3 : .5; fpV2.lerp(hL, k); } }
+      if (!glance){ /* look a little up the shaft so your hands and the grip are in the picture, not just the ball */ const hL = golfer.B.L_hand.getWorldPosition(fpE.clone()), k = S.putt ? .12 : .18; fpV2.lerp(hL, k); } }
     else { const far = Math.min(ad, S.putt ? ad : 140), w = S.putt ? .45 : .3; fpV2.set(lerp(B[0], B[0] + T[0]*far, w), lerp(by + .6, ay, w), lerp(B[2], B[2] + T[1]*far, w)); } }
   else { /* follow the ball like a person would: eyes lead it a little toward where it is going */
     const p = shot ? ballAt(Math.max(0, shot.t)) : B, L = shot && shot.sim.landed ? shot.sim.landed : [p[0], p[2]]; const lead = shot && !shot.putt ? .12 : .3;
