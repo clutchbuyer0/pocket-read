@@ -1330,8 +1330,8 @@ function startHole(i){
 const camT = {p:V3(0, 50, -40), l:V3(0, 0, 100)}, camC = {p:V3(), l:V3()};
 let introT = 0, introPath = null;
 function intro(){ mode = 'intro'; camMode = 'intro'; introT = 0; hideCard(); $('hud').classList.remove('hide');
-  const hc = $('holecard'); hc.innerHTML = `${ROUND.course ? `<small>${COURSES[ROUND.course].n}</small>` : ''}<div>HOLE ${H.num}</div><small>Par ${H.par} · ${H.yards} yds · ${ROUND.wx && ROUND.wx !== 'clear' ? WXS[ROUND.wx].n + ' · ' : ''}${windTxt(H.wind).short}</small>`; hc.classList.remove('hide'); $('skip').classList.remove('hide');
-  if (ROUND.career && ROUND.hole > 0) lbShow(5500);
+  const hc = $('holecard'); hc.innerHTML = `${ROUND.po ? `<small>Sudden-death playoff · hole ${ROUND.po.n + 1} · vs ${ROUND.po.rivals.join(', ')}</small>` : ROUND.course ? `<small>${COURSES[ROUND.course].n}</small>` : ''}<div>${ROUND.po ? 'PLAYOFF' : 'HOLE ' + H.num}</div><small>Par ${H.par} · ${H.yards} yds · ${ROUND.wx && ROUND.wx !== 'clear' ? WXS[ROUND.wx].n + ' · ' : ''}${windTxt(H.wind).short}</small>`; hc.classList.remove('hide'); $('skip').classList.remove('hide');
+  if (ROUND.career && ROUND.hole > 0 && !ROUND.po) lbShow(5500);
   ballM.visible = false; golfer.root.visible = false; caddieA.root.visible = false; for (const k in clubGs) clubGs[k].visible = false; bag.visible = false; tracer.visible = false; aimVis(false); setTimeout(() => { if (mode === 'intro' || mode === 'aim') TALK.hole(); }, 600); }
 function endIntro(){ $('lb').classList.add('hide'); $('holecard').classList.add('hide'); $('skip').classList.add('hide'); prepareShot(); }
 function introCam(t){ const u = smooth(0, 1, t/5.5), s = u*H.L, p = H.atS(Math.min(s, H.L), 0), q = H.atS(Math.min(s + 60, H.L), 0);
@@ -1412,7 +1412,7 @@ function prepareShot(){ REACT = null;
   else {
     const lf = lieFactor(S.lie, CLUBS[6], dPin);
     let best = null; for (const c of CLUBS) if (!c.putter && (S.lie !== 5 || true)){ if (S.lie !== 5 && c.k === 'Dr') continue; const cr = c.c/YD*lf.c; if (!best || Math.abs(cr - dPin) < Math.abs(best.c/YD*lf.c - dPin)) best = c; }
-    S.swing = SWINGS[0]; S.shape = SHAPES[0]; S.height = HEIGHTS[1]; S.windAim = diff !== 'pro'; { const rr = Math.random, gs = () => (rr() + rr() + rr() - 1.5)*1.15, k = diff === 'easy' ? 1 : 1.8; S.cadErr = {w:1 + gs()*.12*k, d:gs()*.012*k}; }
+    S.swing = SWINGS[0]; S.shape = SHAPES[0]; S.height = HEIGHTS[1]; S.windAim = diff !== 'pro'; { const rr = Math.random, gs = () => (rr() + rr() + rr() - 1.5)*1.15, k = diff === 'easy' ? 0 : 1.8; S.cadErr = {w:1 + gs()*.12*k, d:gs()*.012*k}; }
     if (dPin*YD < 60){ best = CLUBS.find(c => c.k === 'LW'); S.swing = dPin*YD < 25 ? SWINGS.find(s => s.k === 'chip') : SWINGS.find(s => s.k === 'half'); }
     if (S.lie === 3 && dPin*YD < 45){ best = CLUBS.find(c => c.k === 'SW'); S.swing = SWINGS.find(s => s.k === 'splash'); }
     if (best.c/YD*lf.c < dPin - 25 && H.par > 3 && S.tee) best = CLUBS[0];
@@ -1463,8 +1463,8 @@ function hit(M){
   const r = rngF((ROUND.seed ^ (ROUND.hole*977 + S.strokes*131 + 7)) >>> 0), B = S.ball, T = shotDir(), c = S.club, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
   const Gd = easeGrade(grade(M)), onMark = Math.abs(M.p - targetP()) <= .04, clean = Math.abs(M.path) < .03 && (Gd.tempo === 'Perfect' || Gd.tempo === 'Good');
   /* a clean swing should be rewarded: random scatter shrinks a lot when power, tempo and path are all good (the player's skill still matters, just less) */
-  const qS = clean && onMark ? .4 : clean || onMark ? .7 : 1, kS = (ROUND.kS || 1)*DF().kS*qS; let v, o;
-  const wv = H.wind.v, gust = 1 + gauss(r)*.12, wd = (gauss(r))*.12, cw = Math.cos(wd), sw2 = Math.sin(wd), wind = [(wv[0]*cw - wv[1]*sw2)*gust, (wv[0]*sw2 + wv[1]*cw)*gust];
+  const ezP = diff === 'easy' && clean && onMark, qS = ezP ? .12 : clean && onMark ? .4 : clean || onMark ? .7 : 1, kS = (ROUND.kS || 1)*DF().kS*qS; let v, o;
+  const wv = H.wind.v, wn = ezP ? .25 : 1, gust = 1 + gauss(r)*.12*wn, wd = (gauss(r))*.12*wn, cw = Math.cos(wd), sw2 = Math.sin(wd), wind = [(wv[0]*cw - wv[1]*sw2)*gust, (wv[0]*sw2 + wv[1]*cw)*gust];
   if (S.putt){
     const dec = SURF[H.lie(B[0], B[2])].dec;
     const dist = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]), rgt = [-T[1], T[0]], off = S.cups*.108; /* + = right of the hole as the golfer looks */
@@ -1566,7 +1566,7 @@ function finishShot(){
   mode = 'wait'; later(() => { if (dp < .46 && H.lie(S.ball[0], S.ball[2]) === 2){ S.strokes++; S.st && S.st.putts++; callout('TAP-IN', '', 'gold'); holeOut(); } else prepareShot(); }, 2100);
 }
 const SCN = d => d <= -3 ? 'ALBATROSS' : d === -2 ? 'EAGLE' : d === -1 ? 'BIRDIE' : d === 0 ? 'PAR' : d === 1 ? 'BOGEY' : d === 2 ? 'DOUBLE BOGEY' : d === 3 ? 'TRIPLE BOGEY' : '+' + d;
-function holeOut(pick){ mode = 'holed'; const d = S.strokes - H.par; react(pick ? 'slump' : d <= -2 || S.strokes === 1 ? 'arms' : d === -1 ? 'pump' : d === 0 ? 'tip' : 'slump'); ROUND.scores[ROUND.hole] = S.strokes; stHole(); hud();
+function holeOut(pick){ if (ROUND.po) return poHoleOut(pick); mode = 'holed'; const d = S.strokes - H.par; react(pick ? 'slump' : d <= -2 || S.strokes === 1 ? 'arms' : d === -1 ? 'pump' : d === 0 ? 'tip' : 'slump'); ROUND.scores[ROUND.hole] = S.strokes; stHole(); hud();
   if (!pick){ SND.cup(); if (d < 0 || S.strokes === 1) crowdReact('cheer', d <= -2 || S.strokes === 1 ? 1.3 : 1); else crowdReact('clap', d === 0 ? .7 : .35); }
   TALK.holed(d, S.strokes, pick); carHole(d); setTimeout(() => lbShow(5200), 1400);
   callout(pick ? 'PICKED UP' : S.strokes === 1 ? 'HOLE IN ONE!' : SCN(d), pick ? 'Max score: ' + S.strokes : (d < 0 ? 'Great read.' : d === 0 ? 'Solid.' : 'Shake it off.') + ` ${S.strokes} on the par ${H.par}.`, d < 0 ? 'good' : d === 0 ? 'gold' : 'bad');
@@ -1999,8 +1999,10 @@ function carStartEvent(){ const T = TIERS[CAR.tier], E = carEvent(), seed = hash
   $('career').classList.add('hide'); $('menu').classList.add('hide'); startHole(0); }
 /* end of an event: leaderboard, pay, trust, reputation, money list, offers, promotion */
 function carFinish(){ const C = ROUND.career, T = TIERS[CAR.tier], E = carEvent(); let you = 0; ROUND.scores.forEach((s, i) => you += s - ROUND.pars[i]);
-  const board = [...C.fs.map(f => ({n:f.n, s:f.s})), {n:CAR.player.name, s:you, me:1}].sort((a, b) => a.s - b.s || (b.me ? -1 : 0));
-  let i = 0; while (i < board.length){ let j = i; while (j + 1 < board.length && board[j + 1].s === board[i].s) j++; const sh = PAY.slice(i, j + 1).reduce((a, b) => a + (b || 0), 0)/(j - i + 1);
+  if (!C.poRes){ const low = Math.min(...C.fs.map(f => f.s)); if (you === low) return poStart(C.fs.filter(f => f.s === low).map(f => f.n)); }
+  const PR = C.poRes, rank = b => !PR ? 0 : b.n === PR.winner ? -2 : PR.inPO.includes(b.n) ? -1 : 0;
+  const board = [...C.fs.map(f => ({n:f.n, s:f.s})), {n:CAR.player.name, s:you, me:1}].sort((a, b) => a.s - b.s || rank(a) - rank(b) || (b.me ? -1 : 0));
+  let i = 0; while (i < board.length){ let j = i; while (j + 1 < board.length && board[j + 1].s === board[i].s && rank(board[j + 1]) === rank(board[i])) j++; const sh = PAY.slice(i, j + 1).reduce((a, b) => a + (b || 0), 0)/(j - i + 1);
     for (let k = i; k <= j; k++){ board[k].pos = i + 1; board[k].tied = j > i; board[k].prize = E.purse*sh/100; } i = j + 1; }
   const me = board.find(b => b.me), pos = me.pos, win = pos === 1 && !me.tied, cut = win ? .1 : pos <= 10 ? .07 : .05, earn = T.fee + me.prize*cut;
   for (const b of board) CAR.list[b.n] = (CAR.list[b.n] || 0) + b.prize;
@@ -2019,7 +2021,7 @@ function carFinish(){ const C = ROUND.career, T = TIERS[CAR.tier], E = carEvent(
   /* results screen */
   const rows = board.slice(0, 10); if (pos > 10) rows.push({gap:1}, me);
   $('crT').textContent = win ? 'Winner!' : (me.tied ? 'T' : '') + pos + (pos === 1 ? 'st' : pos === 2 ? 'nd' : pos === 3 ? 'rd' : 'th') + ' place';
-  $('crS').textContent = `${E.name} · ${T.s} · ${you === 0 ? 'E' : you > 0 ? '+' + you : you}`;
+  $('crS').textContent = `${E.name} · ${T.s} · ${you === 0 ? 'E' : you > 0 ? '+' + you : you}${PR ? ` · ${PR.winner === CAR.player.name ? 'won' : 'lost'} a ${PR.holes}-hole playoff` : ''}`;
   $('crBoard').innerHTML = '<tr><th>Pos</th><th style="text-align:left">Player</th><th>Score</th><th>Prize</th></tr>' + rows.map(b => b.gap ? '<tr><td colspan="4">···</td></tr>' : `<tr class="${b.me ? 'me' : ''}"><td>${b.tied ? 'T' : ''}${b.pos}</td><td style="text-align:left">${b.n}</td><td>${b.s === 0 ? 'E' : b.s > 0 ? '+' + b.s : b.s}</td><td>${b.prize ? money(b.prize) : '–'}</td></tr>`).join('');
   $('crPay').innerHTML = `<div><small>Your pay</small><b>${money(earn)}</b><em>${money(T.fee)} fee + ${Math.round(cut*100)}% of ${money(me.prize)}</em></div><div><small>Trust</small><b>${CAR.player.trust}</b><em>${CAR.player.trust - tr0 >= 0 ? '+' : ''}${CAR.player.trust - tr0} this week</em></div><div><small>Reputation</small><b>${CAR.rep}</b><em>${dRep ? '+' + dRep : 'no change'}</em></div>`;
   $('crNext').textContent = next || `Next: ${CAR.events[CAR.ev] || ''}`;
@@ -2058,6 +2060,25 @@ $('caBack').onclick = () => { $('career').classList.add('hide'); showMenu(); };
 $('caReset').onclick = () => { if (confirm('Start a new career? Your current one will be lost.')){ carNew(); carHub(); } };
 $('caOffers').onclick = e => { const b = e.target.closest('.take'); if (b) carTake(CAR.offers[+b.dataset.i]); };
 $('crGo').onclick = () => { $('cres').classList.add('hide'); carHub(); };
+
+/* ======================= sudden-death playoff =======================
+   Tied for the lead after the last hole: everyone tied goes back to the final hole. You play it for real; the others'
+   scores come from their skill. Lowest score wins; still tied, play it again. */
+function poStart(rivals){ const C = ROUND.career; ROUND.po = {rivals, n:0, seed:ROUND.seed ^ 0x5bd1e995};
+  hideCard(); aimVis(false); callout('PLAYOFF!', `Tied for the lead with ${rivals.join(', ')}. Sudden death on the ${ROUND.pars.length}th.`, 'gold'); TALK.pos(1, true, 2);
+  later(() => startHole(ROUND.pars.length - 1), 3600); }
+function poRival(name, par, k){ const f = ROUND.career.fs.find(f => f.n === name), r = rngF(hashS('po' + ROUND.po.seed + name + k)), sk = f ? f.sk : 70;
+  const x = r() + (sk - 70)*.006; return par + (x > .86 ? -1 : x > .26 ? 0 : x > .05 ? 1 : 2) - (par === 5 && r() < .25 ? 1 : 0); }
+function poHoleOut(pick){ const P = ROUND.po, me = S.strokes, par = H.par; mode = 'holed'; const d = me - par;
+  react(d < 0 ? 'pump' : d === 0 ? 'tip' : 'slump'); if (!pick) SND.cup();
+  const rs = P.rivals.map(n => ({n, s:poRival(n, par, P.n)})), low = Math.min(...rs.map(r => r.s)); P.n++;
+  const line = rs.map(r => `${r.n} ${SCN(r.s - par).toLowerCase()} (${r.s})`).join(', ');
+  const finish = res => { ROUND.career.poRes = res; delete ROUND.po; later(() => carFinish(), 4200); };
+  if (me < low){ crowdReact('cheer', 1.4); callout('PLAYOFF WON!', `Your ${me} beats ${line}.`, 'good'); finish({winner:CAR.player.name, inPO:[...P.rivals, CAR.player.name], holes:P.n}); }
+  else if (me > low){ const best = rs.filter(r => r.s === low), w = best[Math.floor(rngF(hashS('pw' + P.seed + P.n))()*best.length)].n; crowdReact('clap', .5);
+    callout('PLAYOFF LOST', `${w} wins it. You made ${me}; ${line}.`, 'bad'); finish({winner:w, inPO:[...P.rivals, CAR.player.name], holes:P.n}); }
+  else { P.rivals = rs.filter(r => r.s === low).map(r => r.n); crowdReact('clap', .8); callout('STILL TIED', `You made ${me}; ${line}. Back to the tee.`, 'gold'); later(() => startHole(ROUND.pars.length - 1), 4200); } }
+window.__po = {poStart, poHoleOut};
 
 /* ======================= swing styles and difficulty =======================
    swipe: pull down, push up (tempo and path from the finger).
@@ -2408,6 +2429,7 @@ function cadAdvice(){ if (!S || S.putt || !H || diff === 'pro' || S.lie === 3 &&
   const SHORT = ['half', 'chip', 'bump', 'flop', 'splash', 'punch'].includes(S.swing.k);
   const ok = c => !c.putter && !(c.k === 'Dr' && S.lie !== 5) && (!SHORT || c === S.club); let best = null, bf = null;
   for (const c of CLUBS){ if (!ok(c)) continue; const f = cadFly(c, spec, shp, el); if (!best || Math.abs(f.carry - tgt) < Math.abs(bf.carry - tgt)){ best = c; bf = f; } }
+  if (ezOn()){ const P = ezPlan(); if (P){ best = P.club; bf = cadFly(best, spec, shp, el); } }
   if (!best) return null;
   const cur = best === S.club ? bf : cadFly(S.club, spec, shp, el), aimOff = -cur.side, blocked = cadBlocked(cur);
   let alt = null; if (blocked){ for (const s of SHAPES){ if (s === shp) continue; const f = cadFly(S.club, spec, s, el); if (!cadBlocked(f)){ alt = s; break; } }
@@ -2419,6 +2441,10 @@ function cadShow(){ const el = $('cadTip'); if (!el) return; const mk = shortMar
   const parts = []; if (A.club === S.club) parts.push(mk ? `✓ ${clubWord(A.club)} for this ${what}` : `✓ ${clubWord(A.club)} for this ${what}, carries ${Math.round(A.curCarry*YD)}`); else parts.push(`Caddie: ${clubWord(A.club)} for this ${what}, carries ${Math.round(A.plays*YD)}${diff === 'easy' ? '' : ' · tap'}`);
   const off = Math.round(A.aimOff*YD); if (Math.abs(off) >= 3) parts.push(S.windAim ? `aiming ${Math.abs(off)} yds ${off > 0 ? 'right' : 'left'} for the wind ✓` : `aim ${Math.abs(off)} yds ${off > 0 ? 'right' : 'left'} for the wind${diff === 'easy' ? '' : ' · tap'}`);
   if (mk) parts.push(`the yellow mark is set for ${Math.round(Math.hypot((S.aim || H.pin)[0] - S.ball[0], (S.aim || H.pin)[1] - S.ball[2])*YD)} yds`);
+  if (ezOn()){ const P = ezPlan(), d = Math.round(Math.hypot((S.aim || H.pin)[0] - S.ball[0], (S.aim || H.pin)[1] - S.ball[2])*YD); parts.length = 0;
+    parts.push(A.club === S.club ? `✓ ${clubWord(A.club)} for this ${what}` : `Caddie: ${clubWord(A.club)} for this ${what}`);
+    parts.push(P && P.p ? `yellow mark set to finish at ${d} yds` : P && P.reach < P.tgt - 2 ? `out of reach: a full swing finishes about ${Math.round(P.reach*YD)} yds` : `full swing finishes about ${d} yds`);
+    if (P && Math.abs(P.yaw) > .004) parts.push(`aimed for the ${shp.t ? 'curve' : 'wind'}${shp.t && Math.abs(Math.round(A.aimOff*YD)) >= 3 ? ' and wind' : ''} ✓`); }
   if (A.blocked) parts.push(A.alt ? `trees in the way: try a ${A.alt.n.toLowerCase()}${A.alt.la != null && !A.alt.t ? ' shot' : ''}` : 'trees in the way: punch out');
   el.textContent = parts.join(' · '); $('aimTip').textContent = $('aimTip').textContent.replace(/: carries \d+ with no wind\./, '.'); el.dataset.k = A.club.k; el.dataset.off = Math.abs(off) >= 3 ? A.aimOff : 0; el.dataset.alt = A.alt ? (A.alt.t != null ? 's:' + A.alt.k : 'h:' + A.alt.k) : ''; }
 function cadApply(auto){ const A = cadAdvice(); if (!A) return false; if (A.club !== S.club){ S.club = A.club; placeGolfer(S.ball, shotDir(), S.club, S.putt); return true; } return false; }
@@ -2428,7 +2454,7 @@ $('cadTip').onclick = () => { const el = $('cadTip'); let ch = false; const c = 
   showCard(); };
 window.__cad = {cadFly, SHAPES, curSpec, lieFactor, speedFor, shotRpm, shapeAim, shotDir, simulate, BR};
 
-function windYaw(){ if (!S || S.putt || !S.windAim) return 0; const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]]; if (Math.hypot(a[0] - B[0], a[1] - B[2]) < 45) return 0; const el = H.height(a[0], a[1]) - (B[1] - BR); const f = cadFly(S.club, curSpec(), S.shape || SHAPES[0], el); return f.carry > 5 ? clamp(Math.atan2(-f.side, f.carry), -.25, .25) : 0; }
+function windYaw(){ if (ezOn()){ const P = ezPlan(); if (P) return P.yaw; } if (!S || S.putt || !S.windAim) return 0; const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]]; if (Math.hypot(a[0] - B[0], a[1] - B[2]) < 45) return 0; const el = H.height(a[0], a[1]) - (B[1] - BR); const f = cadFly(S.club, curSpec(), S.shape || SHAPES[0], el); return f.carry > 5 ? clamp(Math.atan2(-f.side, f.carry), -.25, .25) : 0; }
 window.__sc = () => showCard(); window.cadShow = cadShow; window.cadAdvice = cadAdvice;
 window.windYaw = windYaw;
 window.BK = BK;
@@ -2442,7 +2468,7 @@ function restAt(p){ const c = S.club, sw = curSpec(), shp = S.shape || SHAPES[0]
   const T = shotDir(), v = [T[0]*Math.cos(la)*sp, Math.sin(la)*sp, T[1]*Math.cos(la)*sp];
   const sim = simulate(H, [B[0], B[1], B[2]], v, {wind:H.wind.v || [0, 0], rpm:shotRpm(c, sw)*lf.sp, tilt:shp.t || 0, r:() => .5, noCup:true}), R = sim.res || {};
   const x = R.x ?? B[0], z = R.z ?? B[2]; return ((x - B[0])*T[0] + (z - B[2])*T[1]); }
-function shortMark(){ S.markP = null; if (!S || S.putt || diff === 'pro' || !SHORTK.includes(S.swing.k)) return null;
+function shortMark(){ S.markP = null; if (ezOn()){ const P = ezPlan(); S.markP = P && P.p; return S.markP; } if (!S || S.putt || diff === 'pro' || !SHORTK.includes(S.swing.k)) return null;
   const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]], tgt = Math.hypot(a[0] - B[0], a[1] - B[2])*(1 + ((S.cadErr && S.cadErr.d) || 0)), hi = S.swing.p;
   const key = [S.club.k, S.swing.k, (S.height || {}).k, (S.shape || {}).k, a[0].toFixed(1), a[1].toFixed(1), B[0].toFixed(1), B[2].toFixed(1)].join('|'); if (S.mkKey === key) return S.markP = S.mkVal;
   let lo = .08, top = hi; if (restAt(top) < tgt){ S.mkKey = key; S.mkVal = null; return null; }
@@ -2463,6 +2489,32 @@ window.__tp = () => targetP();
 window.__setQ = q => setQuality(q);
 window.__R = R;
 window.__fanInfo = () => fanClumps.map(k => [k.hi.visible, k.hi.geometry.index ? k.hi.geometry.index.count/3 : k.hi.geometry.attributes.position.count/3, k.hi.count, Math.round(Math.hypot(cam.position.x - k.x, cam.position.z - k.z) - k.rad)]);
+
+/* ======================= Easy: the perfect number =======================
+   On Easy, for full swings (any shape, height or stinger/knockdown), the caddie flies the actual shot with the real
+   ball physics: the club that gets there, the exact power for the yellow mark, and how far to aim off so draws, fades,
+   hooks, slices and the wind all finish on the target. Hit the mark and it ends up where you aimed. */
+const EZ_SHORT = ['half', 'chip', 'bump', 'flop', 'splash', 'punch'];
+const ezOn = () => S && H && !S.putt && diff === 'easy' && !EZ_SHORT.includes(S.swing.k) && !(S.lie === 3 && S.swing.k === 'splash');
+function ezFly(c, p, yw){ const sw = curSpec(), shp = S.shape || SHAPES[0], B = S.ball, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]), lf = lieFactor(S.lie, c, dPin);
+  const base = speedFor(c, sw)/Math.pow(sw.p, .82), sp = base*Math.pow(Math.max(.05, p), .82)*Math.pow(lf.c, .78), la = (c.la + (sw.la || 0) + lf.la + (1 - Math.min(1, p))*3)*Math.PI/180, rpm0 = shotRpm(c, sw)*lf.sp;
+  const shA = shp.t ? shapeAim(base*Math.pow(sw.p, .82)*Math.pow(lf.c, .78), (c.la + (sw.la || 0) + lf.la)*Math.PI/180, rpm0, shp.t)[0] : 0, T = shotDir(), y = shA + yw, cy = Math.cos(y), sy = Math.sin(y), dx = T[0]*cy - T[1]*sy, dz = T[0]*sy + T[1]*cy;
+  const sim = simulate(H, [B[0], B[1], B[2]], [dx*Math.cos(la)*sp, Math.sin(la)*sp, dz*Math.cos(la)*sp], {wind:H.wind.v || [0, 0], rpm:rpm0, tilt:shp.t || 0, r:() => .5, noCup:true}), R = sim.res || {};
+  const x = (R.x ?? B[0]) - B[0], z = (R.z ?? B[2]) - B[2], L = [-T[1], T[0]]; return {along:x*T[0] + z*T[1], side:x*L[0] + z*L[1]}; }
+function ezPlan(){ if (!ezOn()) return null; const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]], tgt = Math.hypot(a[0] - B[0], a[1] - B[2]);
+  const key = ['ez', S.club.k, S.swing.k, (S.height || {}).k, (S.shape || {}).k, S.lie, a[0].toFixed(1), a[1].toFixed(1), B[0].toFixed(1), B[2].toFixed(1)].join('|'); if (S.ezKey === key) return S.ezVal;
+  const hi = S.swing.p, ok = c => !c.putter && !(c.k === 'Dr' && S.lie !== 5);
+  /* the club: the shortest one that reaches the target at full power (so the mark is never past full) */
+  let pick = null, longest = null, lf = -1; for (const c of CLUBS){ if (!ok(c)) continue; const d = ezFly(c, hi, 0).along; if (d > lf){ lf = d; longest = c; } if (d >= tgt && (!pick || d < pick.d)) pick = {c, d}; }
+  const club = pick ? pick.c : longest;
+  /* the power for the current club (the one in his hands): finish on the target, not past it */
+  const c = S.club; let p = hi, yw = 0;
+  if (ezFly(c, hi, 0).along > tgt){ let lo = hi*.45, top = hi; for (let i = 0; i < 12; i++){ const m = (lo + top)/2; if (ezFly(c, m, 0).along < tgt) lo = m; else top = m; } p = (lo + top)/2; }
+  /* the aim: start it off line so the curve and the wind bring it back to the target */
+  for (let i = 0; i < 2; i++){ const f = ezFly(c, p, yw); if (f.along > 5) yw = clamp(yw + Math.atan2(-f.side, f.along), -.35, .35); }
+  const reach = ezFly(c, p, yw).along; S.ezKey = key; S.ezVal = {club, p: p < hi - .005 ? p : null, yaw:yw, reach, tgt}; return S.ezVal; }
+window.__ez = () => ezPlan();
+window.__car = {carNew, carStartEvent, endRound, holeOut, get ROUND(){ return ROUND; }, get S(){ return S; }, get mode(){ return mode; }};
 
 /* ======================= rangefinder =======================
    Hold it up to your eye from behind the ball: a zoomed view with a reticle. Drag to aim; it reads the distance to
