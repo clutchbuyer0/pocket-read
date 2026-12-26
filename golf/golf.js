@@ -430,7 +430,7 @@ function buildTerrain(H){
     for (let j=0;j<nz-1;j++) for (let i=0;i<nx-1;i++){ const a = j*nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     terrLo = new THREE.Mesh(g, terrMat); terrLo.visible = false; holeObjs.add(terrLo); }
-  const st = QL >= 2 ? 1 : 2, nx = Math.floor((H.nx - 1)/st) + 1, nz = Math.floor((H.nz - 1)/st) + 1, pos = new Float32Array(nx*nz*3), idx = [];
+  const st = QL >= 2 ? 1 : 2; H.meshSt = st; const nx = Math.floor((H.nx - 1)/st) + 1, nz = Math.floor((H.nz - 1)/st) + 1, pos = new Float32Array(nx*nz*3), idx = [];
   for (let j=0;j<nz;j++) for (let i=0;i<nx;i++){ const k = (j*nx + i)*3, x = H.x0 + i*st, z = H.z0 + j*st; pos[k] = x; pos[k+1] = H.h[(j*st)*H.nx + i*st]; pos[k+2] = z; }
   for (let j=0;j<nz-1;j++) for (let i=0;i<nx-1;i++){ const a = j*nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -2614,6 +2614,16 @@ function buildMountains(H){ if (mtnM){ holeObjs.remove(mtnM); mtnM.geometry.disp
   mtnM = new THREE.Mesh(g, new THREE.MeshLambertMaterial({vertexColors:true, side:THREE.DoubleSide})); mtnM.frustumCulled = false; holeObjs.add(mtnM); }
 window.__setClouds = v => { su.cloudOn.value = v; }; window.__setMtn = v => { if (mtnM) mtnM.visible = v; };
 
+/* the drawn ground is coarser than the physics on Medium and Low; lift the ball (and the cup ring) so it never sinks under the visible grass */
+function meshY(x, z){ const st = H.meshSt || 1, h = H.h, nx = H.nx, fx = (x - H.x0)/st, fz = (z - H.z0)/st, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+  const at = (a, b) => { const ii = clamp(a*st, 0, H.nx - 1), jj = clamp(b*st, 0, H.nz - 1); return h[jj*nx + ii]; };
+  const A = at(i, j), B = at(i + 1, j), C = at(i, j + 1), D = at(i + 1, j + 1);
+  return u + v <= 1 ? A + (B - A)*u + (C - A)*v : D + (C - D)*(1 - u) + (B - D)*(1 - v); }
+function ballOnMesh(){ if (!H || !H.h || !ballM.visible) return; const p = ballM.position, g = H.height(p.x, p.z); if (p.y - g > .25) return; const s = ballM.scale.x;
+  const m = Math.max(g, (H.meshSt || 1) > 1 ? meshY(p.x, p.z) : g) + BR*s; if (m > p.y) p.y = m; }
+window.__mesh = {meshY, ballOnMesh};
+window.__prep = () => prepareShot(); window.__ql = () => QL;
+
 /* ======================= rangefinder =======================
    Hold it up to your eye from behind the ball: a zoomed view with a reticle. Drag to aim; it reads the distance to
    whatever sits under the reticle (flag, green, bunker, water, trees, ground), how it plays with the elevation, and
@@ -2785,7 +2795,7 @@ function frame(now){
   { const L = ballM.userData.last || (ballM.userData.last = ballM.position.clone()), d = ballM.position.clone().sub(L); const m = d.length();
     if (m > 1e-4 && m < 3){ const ax = new THREE.Vector3(d.z, 0, -d.x); if (ax.lengthSq() > 1e-10){ ax.normalize(); ballM.rotateOnWorldAxis(ax, m/BR); } } L.copy(ballM.position); }
   /* ball size so it reads on screen, flag, shadows */
-  { const d = cam.position.distanceTo(ballM.position); ballM.scale.setScalar(Math.max(1, d/26)); }
+  { const d = cam.position.distanceTo(ballM.position); const nearG = H && S && (S.putt || (shot && shot.putt && mode === 'flight') || H.lie(ballM.position.x, ballM.position.z) === 2); ballM.scale.setScalar(Math.max(1, d/26, nearG ? Math.min(2, d/2.8) : 0)); }
   if (H){ const w = H.wind; pinG.getObjectByName('flag').rotation.y = Math.atan2(-Math.cos(w.dir), Math.sin(w.dir)); flagU.uWind.value.set(w.mph, 0); }
   const f = (mode === 'flight' && shot) ? ballM.position : S ? V3(S.ball[0], S.ball[1], S.ball[2]) : camC.l;
   const fx = lerp(f.x, camC.l.x, .3), fz = lerp(f.z, camC.l.z, .3); sun.target.position.set(fx, H ? H.height(fx, fz) : 0, fz); sun.position.copy(sun.target.position).addScaledVector(SUN, 200); sun.target.updateMatrixWorld();
@@ -2794,6 +2804,7 @@ function frame(now){
     if (VOFF > .5) cam.setViewOffset(W, Hh, 0, VOFF, W, Hh); else if (cam.view && cam.view.enabled) cam.clearViewOffset(); }
   reflTick();
   /* low graphics: draw straight to the screen (no post effects, no extra anti-alias buffer) and refresh shadows every third frame */
+  ballOnMesh();
   if (QL <= 1){ if (QL === 0){ R.shadowMap.autoUpdate = false; if (RF.f % 3 === 0) R.shadowMap.needsUpdate = true; } else R.shadowMap.autoUpdate = true; R.setRenderTarget(null); R.render(scene, cam); } else { R.shadowMap.autoUpdate = true; composer.render(); }
   overlay();
   requestAnimationFrame(frame);
