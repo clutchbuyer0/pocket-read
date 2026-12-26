@@ -1,6 +1,6 @@
 /* Pocket Read: Caddie. You carry the bag; the golfer hits what you hand him. Three.js, procedural course. */
 import * as THREE from '../vendor/three.bundle.js';
-import {Athlete, primeBodies} from '../shared/athlete.js?v=cef8819d';
+import {Athlete, primeBodies} from '../shared/athlete.js?v=122e14e8';
 await primeBodies();
 
 const $ = id => document.getElementById(id);
@@ -2631,6 +2631,43 @@ window.__fpdbg = () => { const e = eyeOf(golfer, .07), h = golfer.B.L_hand.getWo
    The body's hands are simple mitts. While he holds the club, two proper hands ride on the grip instead: four
    curled fingers with knuckles wrapped round the shaft, the thumb down the shaft, a white glove on the lead hand.
    The mitts are switched off in the shader only for those frames, so walks and reactions keep their hands. */
+/* ======================= real shoes and a polo collar =======================
+   The body is one smooth skinned shape, too soft for laces, soles or a crisp collar. These are separate small
+   pieces riding on the foot and neck bones (only for the golfer and the caddie), and the body's own blurry shoes
+   are switched off in its shader. */
+function shoeGeo(s){ const sh = new THREE.Shape(); /* footprint, x across, y = heel (-) to toe (+) */
+  const P = [[0,-.095],[.036,-.088],[.044,-.05],[.046,.0],[.05,.07],[.047,.13],[.034,.172],[.012,.186],[-.014,.183],[-.033,.166],[-.042,.125],[-.041,.06],[-.038,.0],[-.04,-.05],[-.035,-.088]];
+  sh.moveTo(P[0][0]*s, P[0][1]); for (let i=1;i<=P.length;i++){ const p = P[i % P.length], q = P[(i - 1) % P.length]; sh.quadraticCurveTo(q[0]*s, q[1], (p[0]*s + q[0]*s)/2, (p[1] + q[1])/2); }
+  const flat = (h, bev, scale, lift) => { const g = new THREE.ExtrudeGeometry(sh, {depth:h, bevelEnabled:true, bevelThickness:bev, bevelSize:bev, bevelSegments:3, curveSegments:6, steps:1});
+    g.rotateX(-Math.PI/2); g.scale(scale, 1, scale); g.translate(0, lift + bev, 0); /* now y up, toe toward -z: flip to +z */ g.scale(1, 1, -1); return g; };
+  const sole = flat(.008, .006, 1.02, 0), up = flat(.032, .03, .94, .012), p = up.attributes.position;
+  for (let i=0;i<p.count;i++){ const z = p.getZ(i), y = p.getY(i), t = clamp((z - .02)/.15, 0, 1), top = y - .012; p.setY(i, .012 + top*(1 - .52*t*t)); }
+  up.computeVertexNormals(); sole.computeVertexNormals();
+  const ex = [], hz = (z) => .012 + (.032 + .06)*(1 - .52*Math.pow(clamp((z - .02)/.15, 0, 1), 2));
+  for (let i=0;i<4;i++){ const z = .03 + i*.022, l = new THREE.BoxGeometry(.044, .0035, .0055); l.translate(0, hz(z) - .004, z); ex.push(l); }
+  const heel = new THREE.BoxGeometry(.03, .03, .012); heel.translate(0, .085, -.098); ex.push(heel);
+  const tongue = new THREE.BoxGeometry(.036, .012, .05); tongue.rotateX(.35); tongue.translate(0, .1, -.005); ex.push(tongue);
+  return {sole, up, laces:THREE.BufferGeometryUtils.mergeGeometries(ex.slice(0, 4).map(g => g.toNonIndexed())), heel:THREE.BufferGeometryUtils.mergeGeometries(ex.slice(4).map(g => g.toNonIndexed()))}; }
+function collarGeo(){ const parts = [], band = new THREE.CylinderGeometry(.062, .078, .042, 28, 1, true, .55, Math.PI*2 - 1.1); band.rotateX(.22); band.translate(0, .022, -.012); parts.push(band.toNonIndexed());
+  for (const s of [-1, 1]){ const f = new THREE.PlaneGeometry(.04, .034, 2, 2); f.rotateX(-1.15); f.rotateY(s*.55); f.translate(s*.03, -.018, .046); parts.push(f.toNonIndexed()); }
+  const g = THREE.BufferGeometryUtils.mergeGeometries(parts); g.computeVertexNormals(); return g; }
+function dressUp(A, c){
+  const base = A.mesh.material, mat = base.clone(), ob = base.onBeforeCompile, uHide = {value:0};
+  mat.onBeforeCompile = (sh, r) => { ob.call(base, sh, r); sh.uniforms.uHideHands = uHide;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHandW;\nvarying float vFootW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHandW = dot(skinWeight, vec4(equal(skinIndex, vec4(7.))) + vec4(equal(skinIndex, vec4(10.))));\nvFootW = dot(skinWeight, vec4(equal(skinIndex, vec4(13.))) + vec4(equal(skinIndex, vec4(16.))));');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uHideHands;\nvarying float vHandW;\nvarying float vFootW;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif ((uHideHands > .5 && vHandW > .42) || vFootW > .6) discard;'); };
+  mat.customProgramCacheKey = () => 'dressed-' + A.o.h; A.mesh.material = mat;
+  const M = (col, rough, o = {}) => new THREE.MeshPhysicalMaterial({color:col, roughness:rough, clearcoat:o.coat || 0, clearcoatRoughness:.4, sheen:o.sheen || 0, sheenColor:new THREE.Color('#ffffff'), side:o.side || THREE.FrontSide});
+  const mShoe = new THREE.MeshPhysicalMaterial({vertexColors:true, roughness:.5, clearcoat:.3, clearcoatRoughness:.4, side:THREE.DoubleSide}), mC = M(c.collar, .78, {sheen:.4, side:THREE.DoubleSide});
+  const J = A.T.J, b = A.o.build || 1;
+  for (const k of ['L', 'R']){ const g = shoeGeo(k === 'R' ? -1 : 1), foot = A.B[k + '_foot'], fj = J[k + '_foot'], grp = new THREE.Group();
+    /* one mesh per shoe: the parts carry their colour in the vertices */
+    const parts = [[g.sole, c.sole], [g.up, c.upper], [g.laces, c.lace], [g.heel, c.accent]].map(([geo, col]) => { const q = (geo.index ? geo.toNonIndexed() : geo); for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k);
+      const cc = new THREE.Color(col).convertSRGBToLinear(), n = q.attributes.position.count, ca = new Float32Array(n*3); for (let i=0;i<n;i++){ ca[i*3] = cc.r; ca[i*3+1] = cc.g; ca[i*3+2] = cc.b; } q.setAttribute('color', new THREE.BufferAttribute(ca, 3)); return q; });
+    const me = new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(parts), mShoe); me.castShadow = true; grp.add(me);
+    grp.position.set((k === 'R' ? -1 : 1)*.113*b - fj[0], -fj[1], -fj[2]); foot.add(grp); }
+  { const nk = A.B.neck, nj = J.neck, me = new THREE.Mesh(collarGeo(), mC); me.position.set(-nj[0], 1.508 - nj[1], -nj[2]); me.castShadow = true; nk.add(me); }
+  return uHide; }
 const HANDS = (() => {
   const U = THREE.BufferGeometryUtils, GR = .0118;
   function build(lead){ const parts = [], sgn = lead ? 1 : -1;
@@ -2647,12 +2684,8 @@ const HANDS = (() => {
   const glove = new THREE.MeshPhysicalMaterial({color:'#f4f2ea', roughness:.62, sheen:.5, sheenRoughness:.6, sheenColor:new THREE.Color('#ffffff')});
   const skin = new THREE.MeshPhysicalMaterial({color:'#d9a066', roughness:.5, sheen:.35, sheenRoughness:.5, sheenColor:new THREE.Color('#ff9a7a'), clearcoat:.1, clearcoatRoughness:.5});
   const L = new THREE.Mesh(build(true), glove), R = new THREE.Mesh(build(false), skin); for (const m of [L, R]){ m.castShadow = true; m.visible = false; }
-  /* the body's own mitts: hidden in the shader while the detailed hands are on the grip */
-  const base = golfer.mesh.material, mat = base.clone(), ob = base.onBeforeCompile, uHide = {value:0};
-  mat.onBeforeCompile = (sh, r) => { ob.call(base, sh, r); sh.uniforms.uHideHands = uHide;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHandW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHandW = dot(skinWeight, vec4(equal(skinIndex, vec4(7.))) + vec4(equal(skinIndex, vec4(10.))));');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uHideHands;\nvarying float vHandW;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uHideHands > .5 && vHandW > .42) discard;'); };
-  mat.customProgramCacheKey = () => 'golfer-hands'; golfer.mesh.material = mat;
+  const uHide = dressUp(golfer, {upper:'#f4f4f2', sole:'#33363c', lace:'#1f3d66', accent:'#1f3d66', collar:'#1f3d66'});
+  dressUp(caddieA, {upper:'#3b3934', sole:'#17171a', lace:'#26251f', accent:'#1f5a33', collar:'#1f5a33'});
   return {L, R, uHide, on:false}; })();
 const hV = new THREE.Vector3(), hV2 = new THREE.Vector3();
 function handsTick(){ const cg = GS && GS.club && clubGs[GS.club.k]; let on = !!(cg && cg.visible && golfer.root.visible && golfer.mesh.visible);

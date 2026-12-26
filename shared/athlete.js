@@ -137,6 +137,8 @@ function outfitPrims(o, P, J){
     for (const s of [-1,1]){ const k = s < 0 ? 'R' : 'L', S = J[k+'_up'], d = dA(s), up = s < 0 ? 8 : 5;
       C([S[0], S[1]+.004, 0], [S[0]+d[0]*.16, S[1]+d[1]*.16, .008], .064*b, .051*b, 'sleeve', up, .025);
       C([S[0]+d[0]*.15, S[1]+d[1]*.15, .008], [S[0]+d[0]*.168, S[1]+d[1]*.168, .008], .053*b, .053*b, 'sleeve', up, .006); }
+    /* the shirt covers the tops of the shoulders (traps) right up to the collar */
+    for (const s of [-1,1]) C([0,1.512,-.025], [s*.16*b,1.465,-.012], .052, .044, 'top', 2, .03);
     /* polo collar: a thin band round the back of the neck, folded points at the front, a short placket */
     C([-.05,1.512,-.03], [.05,1.512,-.03], .04, .04, 'collar', 3, .012);
     for (const s of [-1,1]){ C([s*.055,1.505,-.012], [s*.036,1.49,.052], .022, .014, 'collar', 3, .012); E([s*.026,1.478,.075], [.026,.018,.008], 'collar', 2, .008, s*.5); }
