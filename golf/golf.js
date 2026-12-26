@@ -366,7 +366,7 @@ const FOGC = new THREE.Color('#9fb6c4');
 scene.fog = new THREE.FogExp2(FOGC, .00042);
 const sky = new THREE.Sky(); sky.scale.setScalar(5000); sky.material.fragmentShader = sky.material.fragmentShader.replace('760.0 * sundisc', '22.0 * sundisc');
 const su = sky.material.uniforms; su.turbidity.value = 2.8; su.rayleigh.value = 1.4; su.mieCoefficient.value = .0028; su.mieDirectionalG.value = .8; su.sunPosition.value.copy(SUN);
-su.cloudCoverage.value = .55; su.cloudDensity.value = .55; su.cloudElevation.value = .55; su.cloudScale.value = .00016;
+su.cloudOn = {value:1}; sky.material.fragmentShader = 'uniform float cloudOn;\n' + sky.material.fragmentShader.replace('cloudCoverage > 0.0 )', 'cloudCoverage > 0.0 && cloudOn > 0.5 )'); su.cloudCoverage.value = .55; su.cloudDensity.value = .55; su.cloudElevation.value = .55; su.cloudScale.value = .00016;
 scene.add(sky);
 function buildEnv(){ const pm = new THREE.PMREMGenerator(R), es = new THREE.Scene(), sk = new THREE.Sky(); sk.scale.setScalar(5000); for (const k in su) if (sk.material.uniforms[k]) sk.material.uniforms[k].value = su[k].value; sk.material.uniforms.showSunDisc.value = 0; es.add(sk);
   const gnd = new THREE.Mesh(new THREE.CircleGeometry(4000, 32), new THREE.MeshBasicMaterial({color:'#2e4a22'})); gnd.rotation.x = -Math.PI/2; gnd.position.y = -2; es.add(gnd);
@@ -844,7 +844,7 @@ function resize(){ W = innerWidth; Hh = innerHeight; const dpr = Math.min(device
   R.setPixelRatio(pr); R.setSize(W, Hh, false); composer.setPixelRatio(pr); composer.setSize(W, Hh); if (sharpP){ sharpP.uniforms.uPx.value.set(1/(W*pr), 1/(Hh*pr)); sharpP.enabled = QL >= 1; } cam.aspect = W/Hh; cam.fov = W < Hh ? 62 : 46; cam.updateProjectionMatrix();
   const cv = $('cv'); cv.width = W*pr; cv.height = Hh*pr; lastPR = pr; }
 addEventListener('resize', resize);
-function setQuality(q){ QL = clamp(q, 0, 2); const e = QL >= 2 ? 40 : 55; shc.left = shc.bottom = -e; shc.right = shc.top = e; shc.updateProjectionMatrix(); { const ms = QL >= 2 ? (COARSE ? 2048 : 4096) : QL === 1 ? (COARSE ? 1536 : 2048) : 1024; sun.shadow.mapSize.set(ms, ms); } if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } R.shadowMap.autoUpdate = true; R.shadowMap.needsUpdate = true; if (bloomP) bloomP.enabled = QL >= 2 && !COARSE; resize(); }
+function setQuality(q){ QL = clamp(q, 0, 2); su.cloudOn.value = QL > 0 ? 1 : 0; const e = QL >= 2 ? 40 : 55; shc.left = shc.bottom = -e; shc.right = shc.top = e; shc.updateProjectionMatrix(); { const ms = QL >= 2 ? (COARSE ? 2048 : 4096) : QL === 1 ? (COARSE ? 1536 : 2048) : 1024; sun.shadow.mapSize.set(ms, ms); } if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } R.shadowMap.autoUpdate = true; R.shadowMap.needsUpdate = true; if (bloomP) bloomP.enabled = QL >= 2 && !COARSE; resize(); }
 
 /* ======================= gallery: spectators, ropes, grandstand, TV tower ======================= */
 /* one merged low-poly spectator, origin at the feet, facing +z. aPart picks the colour (0 skin, 1 shirt, 2 pants, 3 hat, 4 shoes), aArm marks the arms (+1 left, -1 right) */
@@ -2611,6 +2611,7 @@ function buildMountains(H){ if (mtnM){ holeObjs.remove(mtnM); mtnM.geometry.disp
   for (let i = 0; i < SEG; i++) for (let j = 0; j < ROWS - 1; j++){ const a = i*ROWS + j, b = a + ROWS; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   mtnM = new THREE.Mesh(g, new THREE.MeshLambertMaterial({vertexColors:true, side:THREE.DoubleSide})); mtnM.frustumCulled = false; holeObjs.add(mtnM); }
+window.__setClouds = v => { su.cloudOn.value = v; }; window.__setMtn = v => { if (mtnM) mtnM.visible = v; };
 
 /* ======================= rangefinder =======================
    Hold it up to your eye from behind the ball: a zoomed view with a reticle. Drag to aim; it reads the distance to
