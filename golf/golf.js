@@ -1385,7 +1385,10 @@ function flightCam(t){
   /* landing camera: frame the landing spot and let the ball drop into the picture, instead of staring up into the sky */
   { const ly = H.height(L[0], L[1]), up = Math.max(0, p[1] - ly), w = clamp((up - 4)/30, 0, .75); camT.p.copy(e); camT.l.set(lerp(p[0], L[0], w), lerp(p[1], ly + 1, w), lerp(p[2], L[1], w));
     /* once the ball is down, keep some of the hole ahead in the picture instead of staring at the grass */
-    { const k = .3*(1 - w/.75); camT.l.x = lerp(camT.l.x, H.pin[0], k); camT.l.z = lerp(camT.l.z, H.pin[1], k); camT.l.y = lerp(camT.l.y, H.height(H.pin[0], H.pin[1]) + 2, k); } }
+    { const k = .3*(1 - w/.75); camT.l.x = lerp(camT.l.x, H.pin[0], k); camT.l.z = lerp(camT.l.z, H.pin[1], k); camT.l.y = lerp(camT.l.y, H.height(H.pin[0], H.pin[1]) + 2, k); }
+    /* but the ball always stays in the picture */
+    { const P = camT.p, bd = V3(p[0] - P.x, p[1] - P.y, p[2] - P.z), bl = bd.length(); if (bl > 1){ bd.divideScalar(bl); const ld = camT.l.clone().sub(P), ll = ld.length(); ld.divideScalar(ll);
+        const lim = (cam.fov*Math.PI/180)*.5*.7, ang = Math.acos(clamp(bd.dot(ld), -1, 1)); if (ang > lim){ ld.lerp(bd, 1 - lim/ang).normalize(); camT.l.copy(P).addScaledVector(ld, ll); } } } }
   if (!sh.cutDone){ sh.cutDone = 1; setTreeLOD([[L[0], L[1], 65], [H.pin[0], H.pin[1], 45]]); camC.p.copy(camT.p); camC.l.copy(camT.l); }
 }
 function ballAt(t){ const P = shot.sim.pts; let lo = 0, hi = P.length - 1; if (t >= P[hi][3]) return P[hi]; while (hi - lo > 1){ const m = (lo + hi) >> 1; if (P[m][3] <= t) lo = m; else hi = m; }
@@ -1570,7 +1573,8 @@ function holeOut(pick){ if (ROUND.po) return poHoleOut(pick); mode = 'holed'; co
   if (!pick){ SND.cup(); if (d < 0 || S.strokes === 1) crowdReact('cheer', d <= -2 || S.strokes === 1 ? 1.3 : 1); else crowdReact('clap', d === 0 ? .7 : .35); }
   TALK.holed(d, S.strokes, pick); carHole(d); setTimeout(() => lbShow(5200), 1400);
   callout(pick ? 'PICKED UP' : S.strokes === 1 ? 'HOLE IN ONE!' : SCN(d), pick ? 'Max score: ' + S.strokes : (d < 0 ? 'Great read.' : d === 0 ? 'Solid.' : 'Shake it off.') + ` ${S.strokes} on the par ${H.par}.`, d < 0 ? 'good' : d === 0 ? 'gold' : 'bad');
-  later(() => { if (ROUND.hole + 1 < ROUND.pars.length) startHole(ROUND.hole + 1); else endRound(); }, 3000); }
+  const big = !pick && (S.strokes === 1 || d <= -2); if (big) later(() => celebrate(S.strokes === 1 ? 3 : 2), 1600);
+  later(() => { if (ROUND.hole + 1 < ROUND.pars.length) startHole(ROUND.hole + 1); else endRound(); }, big ? 9800 : 3000); }
 function toPar(){ let t = 0, n = 0; ROUND.scores.forEach((s, i) => { if (s != null){ t += s - ROUND.pars[i]; n++; } }); return {t, n}; }
 const parTxt = t => t === 0 ? 'E' : t > 0 ? '+' + t : String(t);
 function endRound(){ clearSaved(); stRecord(); if (ROUND.career) return carFinish(); mode = 'over'; camMode = 'menu'; const {t} = toPar(), tot = ROUND.scores.reduce((a, b) => a + b, 0), par = ROUND.pars.reduce((a, b) => a + b, 0);
@@ -2217,12 +2221,14 @@ function reactPose(k, t){
   if (k === 'pump'){ const p = Math.max(0, Math.sin(clamp(t - .85, 0, 1.6)*7.5))*(t < 2.6 ? 1 : 0);
     arms = [[-.16, .02 - .2*p, .3 - .05*p], L0]; poles = [[-.3, -.9, -.2], [.6, -.3, -.7]]; spine = [.12 + .1*p, 0, 0]; head = [-.05, 0, 0]; legs = [{th:-.12, kb:.3, ab:.08}, {th:-.06, kb:.22, ab:.08}]; hipY = -.04; }
   else if (k === 'arms'){ arms = [[-.26, .6 + .04*osc(9), .08], [.26, .62 + .04*osc(9), .08]]; poles = [[-.9, -.2, -.2], [.9, -.2, -.2]]; club = [.1, 1, .05]; head = [-.35, 0, 0]; spine = [-.05, 0, 0]; }
+  else if (k === 'ace'){ const j = Math.max(0, Math.sin(clamp(t - .9, 0, 9)*6.5)), pm = Math.sin(clamp(t - .9, 0, 9)*6.5);
+    arms = [[-.24, .64 + .07*pm, .1], [.24, .66 + .07*pm, .1]]; poles = [[-.9, -.2, -.2], [.9, -.2, -.2]]; club = [.1, 1, .05]; head = [-.42, .2*Math.sin(t*1.3), 0]; spine = [-.08, 0, 0]; hipY = .1*j; legs = [{th:-.05 - .12*j, kb:.12 + .3*j, ab:.08}, {th:.02 - .12*j, kb:.1 + .3*j, ab:.08}]; }
   else if (k === 'tip'){ const c = clamp((t - .7)/.35, 0, 1)*(1 - clamp((t - 2.1)/.4, 0, 1)); arms = [mixA(R0, [-.04, .46, .16], c), L0]; poles = [[-.9, -.1, -.3], [.6, -.3, -.7]]; head = [.12 - .15*c, 0, 0]; }
   else if (k === 'slump'){ arms = [[-.25, -.24, -.06], L0]; poles = [[-1, -.1, .4], [.6, -.3, -.7]]; head = [.62, .1, 0]; spine = [.22, 0, 0]; chest = [.12, 0, 0]; club = [Math.sin(yaw)*.5 + .2, -1, Math.cos(yaw)*.5]; }
   else if (k === 'hands'){ const c = clamp((t - .55)/.3, 0, 1); arms = [mixA(R0, [-.09, .58, -.02], c), mixA(L0, [.1, .58, -.02], c)]; poles = [[-1, .4, .2], [1, .4, .2]]; head = [-.3*c, 0, 0]; club = [-Math.sin(yaw)*.6, -.6, -Math.cos(yaw)*.6]; }
   /* ease out of the address grip */
   arms = arms.map((a, i) => mixA(grip[i], a, w)); spine = mixA([.45, 0, 0], spine, w); chest = mixA([.1, 0, 0], chest, w); head = mixA([.5, 0, 0], head, u);
-  freePose({root, yaw, arms, poles, club, head, spine, chest, hipY: hipY*w, legs}); }
+  freePose({root, yaw, arms, poles, club, head, spine, chest, hipY: k === 'ace' ? hipY : hipY*w, legs}); }
 /* reading the putt: crouched behind the ball, off the line so the camera still sees it */
 function readPose(t){
   const T = GS.T, B = S.ball, rx = -T[1], rz = T[0], x = B[0] - T[0]*1.6 + rx*.25, z = B[2] - T[1]*1.6 + rz*.25, yaw = Math.atan2(H.pin[0] - x, H.pin[1] - z); /* crouched on the line behind the ball, reading it to the hole */
@@ -2516,6 +2522,41 @@ function ezPlan(){ if (!ezOn()) return null; const B = S.ball, a = S.aim || [H.p
 window.__ez = () => ezPlan();
 window.__car = {carNew, carStartEvent, endRound, holeOut, get ROUND(){ return ROUND; }, get S(){ return S; }, get mode(){ return mode; }};
 
+/* ======================= celebrations =======================
+   A hole in one or an eagle: cut to the golfer, both arms up and jumping, the caddie (you) going wild beside him,
+   the crowd roaring, confetti, and a buzz on phones that have one. */
+let CELE = null;
+function celebrate(lvl){ if (!H || !S || mode !== 'holed') return; const T = GS.T || shotDir(), rx = -T[1], rz = T[0], R0 = GS.root;
+  const side = 1.7, cx = R0[0] + rx*side + T[0]*.6, cz = R0[2] + rz*side + T[1]*.6;
+  CELE = {t0:performance.now(), lvl, cx, cz, T}; react('ace'); camMode = 'cele'; caddieA.root.visible = true; bag.visible = false; ballM.visible = false; tracer.visible = false;
+  crowdReact('cheer', lvl >= 3 ? 1.8 : 1.4); setTimeout(() => CELE && crowdReact('cheer', lvl >= 3 ? 1.5 : 1.1), 2300); if (lvl >= 3) setTimeout(() => CELE && SND.roar(1.2), 4300);
+  try { navigator.vibrate && navigator.vibrate(lvl >= 3 ? [90, 60, 140, 60, 260] : [80, 60, 160]); } catch(e){}
+  const nm = ROUND.career ? CAR.player.name.split(' ')[1] : 'He';
+  callout(lvl >= 3 ? 'HOLE IN ONE!' : 'EAGLE!', lvl >= 3 ? `${nm} aces the ${H.num}${H.num === 1 ? 'st' : H.num === 2 ? 'nd' : H.num === 3 ? 'rd' : 'th'}! The caddie earned his pay.` : `${nm} makes ${S.strokes} on the par ${H.par}!`, 'gold');
+  confetti(lvl >= 3 ? 260 : 140, lvl >= 3 ? 5.5 : 4);
+  setTimeout(() => { CELE = null; }, 7600); }
+function celeTick(now){ const C = CELE, t = (now - C.t0)/1000, R0 = GS.root, j = Math.max(0, Math.sin(t*7.2 + 1)), pm = Math.sin(t*7.2 + 1);
+  const T = C.T, yaw = Math.atan2(T[0] + T[1]*.5, T[1] - T[0]*.5) + .25*Math.sin(t*2.1), y = H.height(C.cx, C.cz);
+  caddieA.root.visible = true;
+  caddieA.pose({x:C.cx, y, z:C.cz, yaw, hipY:.13*j, hips:[.02, 0, 0], spine:[-.06, 0, 0], chest:[-.02, 0, 0], head:[-.35, .15*Math.sin(t*1.7), 0],
+    legs:[{th:-.08 - .14*j, kb:.14 + .34*j, ab:.08}, {th:.02 - .14*j, kb:.12 + .34*j, ab:.08}],
+    arms:[{t:[-.25, .62 + .08*pm, .12], pole:[-.9, -.2, -.2]}, {t:[.25, .64 + .08*pm, .12], pole:[.9, -.2, -.2]}]}); }
+function celeCam(now){ const C = CELE; if (!C){ return; } const t = (now - C.t0)/1000, R0 = GS.root, T = C.T, rx = -T[1], rz = T[0];
+  /* in front of the pair, slowly swinging round them */
+  const a = -.5 + t*.09, fx = T[0]*Math.cos(a) + rx*Math.sin(a), fz = T[1]*Math.cos(a) + rz*Math.sin(a), mx = (R0[0] + C.cx)/2, mz = (R0[2] + C.cz)/2, d = 5.2 - Math.min(1.2, t*.25);
+  const x = mx + fx*d, z = mz + fz*d; camT.p.set(x, Math.max(H.height(x, z), R0[1]) + 1.5, z); camT.l.set(mx, R0[1] + 1.15, mz);
+  if (!C.cut){ C.cut = 1; camC.p.copy(camT.p); camC.l.copy(camT.l); } }
+function confetti(n, secs){ let cv = document.getElementById('confetti'); if (!cv){ cv = document.createElement('canvas'); cv.id = 'confetti'; cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40'; document.body.appendChild(cv); }
+  const dpr = Math.min(2, devicePixelRatio || 1), W = cv.width = innerWidth*dpr, Hh = cv.height = innerHeight*dpr, g = cv.getContext('2d'), cols = ['#f5c542', '#ffffff', '#3ec46d', '#e8453c', '#3a8ee6', '#f08bd0'];
+  const P = Array.from({length:n}, () => ({x:Math.random()*W, y:-Math.random()*Hh*.6, vx:(Math.random() - .5)*60*dpr, vy:(80 + Math.random()*140)*dpr, r:Math.random()*6.3, vr:(Math.random() - .5)*9, s:(5 + Math.random()*6)*dpr, c:cols[(Math.random()*cols.length) | 0], w:Math.random()*6.3}));
+  const t0 = performance.now(); let last = t0;
+  const step = now => { const dt = Math.min(.05, (now - last)/1000), t = (now - t0)/1000; last = now; g.clearRect(0, 0, W, Hh); const fade = clamp((secs - t)/1, 0, 1);
+    for (const p of P){ p.w += dt*4; p.x += (p.vx + Math.sin(p.w)*40*dpr)*dt; p.y += p.vy*dt; p.r += p.vr*dt; if (p.y > Hh + 20 && t < secs - 1.5){ p.y = -20; p.x = Math.random()*W; }
+      g.save(); g.globalAlpha = fade; g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s/2, -p.s/4, p.s, p.s/2*Math.abs(Math.cos(p.w))); g.restore(); }
+    if (t < secs) requestAnimationFrame(step); else g.clearRect(0, 0, W, Hh); };
+  requestAnimationFrame(step); }
+window.__cele = celebrate;
+
 /* ======================= rangefinder =======================
    Hold it up to your eye from behind the ball: a zoomed view with a reticle. Drag to aim; it reads the distance to
    whatever sits under the reticle (flag, green, bunker, water, trees, ground), how it plays with the elevation, and
@@ -2654,6 +2695,7 @@ function frame(now){
     if (shot.t > shot.sim.T + .7 && !shot.done){ shot.done = 1; finishShot(); }
   } else if (mode === 'aim' && S){ if (S.putt) readPose(now/1000); else golferPose(ADDR); }
   if (!REPLAY && (mode === 'wait' || mode === 'holed') && REACT && REACT.k !== 'none' && S){ reactPose(REACT.k, (now - REACT.t0)/1000); }
+  if (CELE) celeTick(now);
   if (!REPLAY && mode === 'wait' && shot && !shot.putt) drawTracer(shot.sim.pts, 1e9);
   crowdTick(dt); rainTick();
   if (window.__ph && S) golferPose(window.__ph);
@@ -2665,6 +2707,7 @@ function frame(now){
   else if (camMode === 'intro') k = 1 - Math.exp(-dt*3);
   else if (camMode === 'rf'){ rfCam(); k = 1; if (RFD.on) rfRead(); }
   else if (camMode === 'caddie') caddieCam();
+  else if (camMode === 'cele') celeCam(now);
   else if (camMode === 'flight' && shot){ const pre = shot.cutDone; flightCam(Math.max(0, shot.t)); k = shot.cutDone && !pre ? 1 : 1 - Math.exp(-dt*(shot.putt ? 3 : 2.2)); }
   const fpNow = fpActive(); if (fpNow){ FP.on = true; fpCam(dt); } else fpOff();
   if (camMode === 'replay') k = 1;
