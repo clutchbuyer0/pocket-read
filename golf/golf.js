@@ -2627,6 +2627,43 @@ window.__prep = () => prepareShot(); window.__ql = () => QL;
 window.__addr = () => enterAddress();
 window.__fpdbg = () => { const e = eyeOf(golfer, .07), h = golfer.B.L_hand.getWorldPosition(new THREE.Vector3()), b = S.ball; return JSON.stringify({eye:[e.x,e.y,e.z].map(v=>+v.toFixed(2)), hand:[h.x,h.y,h.z].map(v=>+v.toFixed(2)), ball:b.map(v=>+v.toFixed(2)), fov:cam.fov.toFixed(0), look:[camC.l.x,camC.l.y,camC.l.z].map(v=>+v.toFixed(2)), T:shotDir()}); };
 
+/* ======================= detailed gripping hands =======================
+   The body's hands are simple mitts. While he holds the club, two proper hands ride on the grip instead: four
+   curled fingers with knuckles wrapped round the shaft, the thumb down the shaft, a white glove on the lead hand.
+   The mitts are switched off in the shader only for those frames, so walks and reactions keep their hands. */
+const HANDS = (() => {
+  const U = THREE.BufferGeometryUtils, GR = .0118;
+  function build(lead){ const parts = [], sgn = lead ? 1 : -1;
+    const fing = [[.0084, .029], [.0089, .01], [.0085, -.0095], [.0074, -.027]]; /* tube radius, height on the grip */
+    for (const [fr, y] of fing){ const R = GR + fr*.95, arc = 4.95, g = new THREE.TorusGeometry(R, fr, 7, 18, arc); g.rotateX(Math.PI/2); g.rotateY(-(Math.PI*2 - arc)/2 + Math.PI); g.rotateY(Math.PI); g.translate(0, y, 0); parts.push(g);
+      for (const a of [(Math.PI*2 - arc)/2, -(Math.PI*2 - arc)/2]){ const k = new THREE.SphereGeometry(fr*1.02, 8, 6); k.translate(Math.cos(a)*R, y, -Math.sin(a)*R); parts.push(k); }
+      /* the knuckle ridge on the back of the fingers */
+      const kn = new THREE.SphereGeometry(fr*1.12, 8, 6); kn.translate(-R*.92, y, 0); parts.push(kn); }
+    const palm = new THREE.SphereGeometry(1, 14, 10); palm.scale(.021, .047, .03); palm.translate(.03, 0, 0); parts.push(palm);
+    const heel = new THREE.SphereGeometry(1, 10, 8); heel.scale(.022, .026, .026); heel.translate(.048, -.022, -.004); parts.push(heel);
+    const th = new THREE.CapsuleGeometry(.0092, .038, 4, 8); th.rotateZ(.12*sgn); th.translate(.004, .02, .021*sgn); parts.push(th);
+    const tt = new THREE.SphereGeometry(.0094, 8, 6); tt.translate(.002, .046, .02*sgn); parts.push(tt);
+    const g = U.mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p).map(p => { p.deleteAttribute('uv'); return p; }), false); g.computeVertexNormals(); return g; }
+  const glove = new THREE.MeshPhysicalMaterial({color:'#f4f2ea', roughness:.62, sheen:.5, sheenRoughness:.6, sheenColor:new THREE.Color('#ffffff')});
+  const skin = new THREE.MeshPhysicalMaterial({color:'#d9a066', roughness:.5, sheen:.35, sheenRoughness:.5, sheenColor:new THREE.Color('#ff9a7a'), clearcoat:.1, clearcoatRoughness:.5});
+  const L = new THREE.Mesh(build(true), glove), R = new THREE.Mesh(build(false), skin); for (const m of [L, R]){ m.castShadow = true; m.visible = false; }
+  /* the body's own mitts: hidden in the shader while the detailed hands are on the grip */
+  const base = golfer.mesh.material, mat = base.clone(), ob = base.onBeforeCompile, uHide = {value:0};
+  mat.onBeforeCompile = (sh, r) => { ob.call(base, sh, r); sh.uniforms.uHideHands = uHide;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHandW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHandW = dot(skinWeight, vec4(equal(skinIndex, vec4(7.))) + vec4(equal(skinIndex, vec4(10.))));');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uHideHands;\nvarying float vHandW;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uHideHands > .5 && vHandW > .42) discard;'); };
+  mat.customProgramCacheKey = () => 'golfer-hands'; golfer.mesh.material = mat;
+  return {L, R, uHide, on:false}; })();
+const hV = new THREE.Vector3(), hV2 = new THREE.Vector3();
+function handsTick(){ const cg = GS && GS.club && clubGs[GS.club.k]; let on = !!(cg && cg.visible && golfer.root.visible && golfer.mesh.visible);
+  if (on){ cg.updateMatrixWorld(); const gl = cg.position, d = golfer.handWorld('L').distanceTo(gl); if (d > .13) on = false; }
+  HANDS.on = on; HANDS.uHide.value = on ? 1 : 0; HANDS.L.visible = HANDS.R.visible = on; if (!on) return;
+  /* each hand sits on the shaft where that arm's grip point actually is, so the wrist and the hand stay joined */
+  const yL = clamp(cg.worldToLocal(golfer.handWorld('L')).y + .03, .03, .1), yR = clamp(cg.worldToLocal(golfer.handWorld('R')).y + .03, yL + .078, yL + .1);
+  for (const [m, k, y] of [[HANDS.L, 'L', yL], [HANDS.R, 'R', yR]]){ if (m.parent !== cg) cg.add(m);
+    const w = cg.worldToLocal(golfer.B[k + '_hand'].getWorldPosition(hV)); m.position.set(0, y, 0); m.rotation.set(0, Math.atan2(-w.z, w.x), 0); } }
+window.__hands = HANDS; window.__hd = () => { const cg = clubGs[GS.club.k]; cg.updateMatrixWorld(); return [golfer.handWorld('L').distanceTo(cg.position), golfer.handWorld('R').distanceTo(cg.localToWorld(new THREE.Vector3(0, .085, 0)))].map(v => +v.toFixed(3)); };
+
 /* ======================= rangefinder =======================
    Hold it up to your eye from behind the ball: a zoomed view with a reticle. Drag to aim; it reads the distance to
    whatever sits under the reticle (flag, green, bunker, water, trees, ground), how it plays with the elevation, and
@@ -2813,7 +2850,7 @@ function frame(now){
     if (VOFF > .5) cam.setViewOffset(W, Hh, 0, VOFF, W, Hh); else if (cam.view && cam.view.enabled) cam.clearViewOffset(); }
   reflTick();
   /* low graphics: draw straight to the screen (no post effects, no extra anti-alias buffer) and refresh shadows every third frame */
-  ballOnMesh();
+  ballOnMesh(); handsTick();
   if (QL <= 1){ if (QL === 0){ R.shadowMap.autoUpdate = false; if (RF.f % 3 === 0) R.shadowMap.needsUpdate = true; } else R.shadowMap.autoUpdate = true; R.setRenderTarget(null); R.render(scene, cam); } else { R.shadowMap.autoUpdate = true; composer.render(); }
   overlay();
   requestAnimationFrame(frame);
