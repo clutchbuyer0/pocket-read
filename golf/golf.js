@@ -1,6 +1,6 @@
 /* Pocket Read: Caddie. You carry the bag; the golfer hits what you hand him. Three.js, procedural course. */
 import * as THREE from '../vendor/three.bundle.js';
-import {Athlete, primeBodies} from '../shared/athlete.js?v=122e14e8';
+import {Athlete, primeBodies} from '../shared/athlete.js?v=f8419b37';
 await primeBodies();
 
 const $ = id => document.getElementById(id);
@@ -343,7 +343,12 @@ function simulate(H, start, v, o){
       if (sp < .04 && Math.hypot(vx, vz) > sp + .02 && Math.hypot(gx, gz) < S.st){ vx = vz = 0; }
       x += vx*dt; z += vz*dt; y = H.height(x, z) + BR; t += dt;
       const pd = Math.hypot(x - H.pin[0], z - H.pin[1]);
-      if (pd < CUP && !o.noCup){ const s2 = Math.hypot(vx, vz); if (s2 < 1.55){ x = H.pin[0]; z = H.pin[1]; y = H.height(x, z) - .06; push(); ev.push({t, type:'cup'}); res = {type:'holed', x, z, y}; break; }
+      if (pd < CUP && !o.noCup){ const s2 = Math.hypot(vx, vz); if (s2 < 1.55){ ev.push({t, type:'cup'}); const cx = H.pin[0], cz = H.pin[1], top = H.height(cx, cz), floor = top - .102 + BR, Rin = CUP - BR*.98; let vy2 = 0, settle = 0;
+          for (let k = 0; k < 480 && settle < 30; k++){ vy2 -= 9.81*dt; x += vx*dt; z += vz*dt; y = Math.min(y + vy2*dt, top + BR);
+            const ox = x - cx, oz = z - cz, rr = Math.hypot(ox, oz); if (rr > Rin){ const nx = ox/rr, nz = oz/rr, vn = vx*nx + vz*nz; if (vn > 0){ vx -= 1.35*vn*nx; vz -= 1.35*vn*nz; vx *= .8; vz *= .8; } x = cx + nx*Rin; z = cz + nz*Rin; }
+            if (y < floor){ y = floor; if (vy2 < -.12) vy2 = -vy2*.28; else vy2 = 0; vx *= .9; vz *= .9; }
+            if (y <= floor + 1e-4 && Math.abs(vy2) < .01 && Math.hypot(vx, vz) < .03) settle++; t += dt; if (k % 2 === 0) push(); }
+          push(); res = {type:'holed', x, z, y}; break; }
         else if (!o.lipped){ o.lipped = 1; ev.push({t, type:'lip'}); const a = (o.r() - .5)*.6, c = Math.cos(a), s3 = Math.sin(a); const nvx = (vx*c - vz*s3)*.8, nvz = (vx*s3 + vz*c)*.8; vx = nvx; vz = nvz; } }
     }
     if (t >= rec){ push(); rec += 1/60; }
@@ -387,14 +392,15 @@ const GLN = `
   vec3 s2l(vec3 c){ return pow(c, vec3(2.2)); }`;
 
 /* ---------- terrain ---------- */
-const TU = {uCls:{value:null}, uBox:{value:new THREE.Vector4()}, uTime:{value:0}, uRough:{value:new THREE.Vector3(.25,.37,.13)}, uDeep:{value:new THREE.Vector3(.29,.33,.14)}, uSand:{value:new THREE.Vector3(.76,.67,.5)}};
+const TU = {uCls:{value:null}, uBox:{value:new THREE.Vector4()}, uTime:{value:0}, uRough:{value:new THREE.Vector3(.25,.37,.13)}, uDeep:{value:new THREE.Vector3(.29,.33,.14)}, uSand:{value:new THREE.Vector3(.76,.67,.5)}, uCup:{value:new THREE.Vector3(0, -1e4, 0)}};
 const terrMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.95, metalness:0});
 terrMat.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, TU);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix*vec4(transformed,1.)).xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    varying vec3 vWp; uniform sampler2D uCls; uniform vec4 uBox; uniform float uTime; uniform vec3 uRough; uniform vec3 uDeep; uniform vec3 uSand; uniform float uWet;` + GLN)
+    varying vec3 vWp; uniform sampler2D uCls; uniform vec4 uBox; uniform float uTime; uniform vec3 uRough; uniform vec3 uDeep; uniform vec3 uSand; uniform float uWet; uniform vec3 uCup;` + GLN)
   .replace('#include <map_fragment>', `
+    if (length(vWp.xz - uCup.xz) < ${CUP.toFixed(4)} && abs(vWp.y - uCup.y) < .4) discard;
     vec2 cuv = (vWp.xz - uBox.xy + .5)/uBox.zw; vec4 K = texture2D(uCls, cuv);
     float dist = length(vWp - cameraPosition), near = 1. - smoothstep(3., 40., dist);
     float n1 = fbm(vWp.xz*.06), n2 = fbm(vWp.xz*.45), n3 = vn(vWp.xz*3.1), bAA = 1. - smoothstep(.35, 1., max(length(fwidth(vWp.xz*55.)), 0.)), blade = mix(.5, vn(vWp.xz*vec2(48., 17.))*.6 + vn(vWp.xz*vec2(17., 52.) + 5.)*.4, bAA);
@@ -667,7 +673,12 @@ flagMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, flagU); sh.vertexSh
 const pinG = new THREE.Group();
 { const pole = new THREE.Mesh(new THREE.CylinderGeometry(.0125, .0125, 2.15, 10), new THREE.MeshStandardMaterial({color:'#f4f4f4', roughness:.3})); pole.position.y = 1.075; pole.castShadow = true; pinG.add(pole);
   const fg = new THREE.PlaneGeometry(.5, .34, 12, 4); fg.translate(.25, 0, 0); const flag = new THREE.Mesh(fg, flagMat); flag.position.y = 1.97; flag.castShadow = true; flag.name = 'flag'; pinG.add(flag);
-  const cup = new THREE.Mesh(new THREE.CircleGeometry(CUP, 24), new THREE.MeshBasicMaterial({color:'#0b0b0b'})); cup.rotation.x = -Math.PI/2; cup.position.y = .004; pinG.add(cup);
+  const cup = new THREE.Mesh(new THREE.RingGeometry(CUP, CUP + .008, 32), new THREE.MeshBasicMaterial({color:'#2a2218', transparent:true, opacity:.55, depthWrite:false})); cup.rotation.x = -Math.PI/2; cup.position.y = .003; pinG.add(cup);
+  { /* liner: white plastic for the top inch, then the dark hole; lit from above so the bottom is in shadow */
+    const [cv2, cx2] = mkC(16, 128), lg = cx2.createLinearGradient(0, 0, 0, 128); lg.addColorStop(0, '#f2f2ee'); lg.addColorStop(.22, '#e4e4de'); lg.addColorStop(.3, '#4a463e'); lg.addColorStop(.6, '#1a1712'); lg.addColorStop(1, '#0d0b08');
+    cx2.fillStyle = lg; cx2.fillRect(0, 0, 16, 128); const lt = new THREE.CanvasTexture(cv2); lt.colorSpace = THREE.SRGBColorSpace;
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(CUP, CUP, .11, 32, 1, true), new THREE.MeshBasicMaterial({map:lt, side:THREE.BackSide})); wall.position.y = -.055 + .004; pinG.add(wall);
+    const bot = new THREE.Mesh(new THREE.CircleGeometry(CUP, 24), new THREE.MeshBasicMaterial({color:'#0e0c09'})); bot.rotation.x = -Math.PI/2; bot.position.y = -.106; pinG.add(bot); }
   const lip = new THREE.Mesh(new THREE.RingGeometry(CUP, CUP + .008, 24), new THREE.MeshStandardMaterial({color:'#e8e8e8', roughness:.4})); lip.rotation.x = -Math.PI/2; lip.position.y = .005; pinG.add(lip);
   /* the cup reads as a hole: a white liner just inside the rim, then dark soil falling away */
   { const [cv, cx] = mkC(128, 128), gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, '#050505'); gr.addColorStop(.62, '#0b0a08'); gr.addColorStop(.8, '#2a2218'); gr.addColorStop(.86, '#d9d9d4'); gr.addColorStop(.95, '#f4f4f0'); gr.addColorStop(1, '#3a3426');
@@ -1295,24 +1306,20 @@ function ac(){ if (!AC){ try { AC = new (window.AudioContext || window.webkitAud
 function noise(dur, f0, q, vol, type = 'bandpass'){ const a = ac(); if (!a || muted) return; const n = Math.floor(a.sampleRate*dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i=0;i<n;i++) d[i] = (Math.random()*2 - 1)*Math.pow(1 - i/n, 3);
   const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = type; f.frequency.value = f0; f.Q.value = q; const g = a.createGain(); g.gain.value = vol; s.connect(f); f.connect(g); g.connect(a.destination); s.start(); }
 function tone(f, dur, vol, type = 'sine', f2){ const a = ac(); if (!a || muted) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; if (f2) o.frequency.exponentialRampToValueAtTime(f2, a.currentTime + dur); g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + dur); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + dur); }
-/* the ball dropping into the cup. Built like a real one: every contact is a sharp click that rings the cup's own
-   resonances (a plastic liner sitting in the ground: a woody "tock" low down and a hollow ring above it), and the
-   ball bounces on the bottom with the gaps shrinking each time, then rattles round and settles. */
-function cupSound(){ const a = ac(); if (!a || muted) return; const t0 = a.currentTime + .01, out = a.createGain(); out.gain.value = 2.6;
-  /* the cup cavity: a very short feedback echo gives the hollow, boxed-in colour */
-  const dl = a.createDelay(.05), fb = a.createGain(), dry = a.createGain(), wet = a.createGain(); dl.delayTime.value = .0023; fb.gain.value = .42; wet.gain.value = .55; dry.gain.value = 1;
-  const bus = a.createGain(); bus.connect(dry); bus.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); dry.connect(out); wet.connect(out); out.connect(a.destination);
-  const modes = [[430, 18, 1], [980, 22, .8], [1610, 26, .55], [2380, 30, .35], [3550, 34, .2]].map(([f, q, g]) => { const b = a.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const gg = a.createGain(); gg.gain.value = g*3.2; b.connect(gg); gg.connect(bus); return b; });
-  const thump = a.createBiquadFilter(); thump.type = 'lowpass'; thump.frequency.value = 260; const tg = a.createGain(); tg.gain.value = 1.2; thump.connect(tg); tg.connect(bus);
+/* the ball dropping into the cup, timed like the real fall (about an eighth of a second for 4 inches): a light
+   tick as it tips over the edge, a hollow plastic "thunk" when it lands on the bottom, one or two quick small
+   bounces and a short rattle as it settles. Each contact is a click that rings the liner's resonances. */
+function cupSound(){ const a = ac(); if (!a || muted) return; const t0 = a.currentTime + .01, out = a.createGain(); out.gain.value = 2.2; out.connect(a.destination);
+  const modes = [[640, 14, .9], [1380, 18, 1], [2250, 22, .6], [3300, 26, .35], [4700, 30, .18]].map(([f, q, g]) => { const b = a.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const gg = a.createGain(); gg.gain.value = g*3; b.connect(gg); gg.connect(out); return b; });
+  const body = a.createBiquadFilter(); body.type = 'lowpass'; body.frequency.value = 380; const bgn = a.createGain(); bgn.gain.value = .9; body.connect(bgn); bgn.connect(out);
   const nb = dur => { const n = Math.max(8, Math.floor(a.sampleRate*dur)), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i=0;i<n;i++) d[i] = (Math.random()*2 - 1)*Math.pow(1 - i/n, 2); return b; };
-  const hit = (t, v, low) => { const src = a.createBufferSource(); src.buffer = nb(.004 + .004*v); const g = a.createGain(); g.gain.value = v; src.connect(g);
-    for (const m of modes) g.connect(m); if (low) g.connect(thump);
-    const ck = a.createBiquadFilter(); ck.type = 'highpass'; ck.frequency.value = 3800; const cg = a.createGain(); cg.gain.value = v*.35; g.connect(ck); ck.connect(cg); cg.connect(out); src.start(t); };
-  /* the drop: it catches the far wall of the liner, falls to the bottom, then bounces with shrinking gaps */
-  hit(t0, .9, false); let t = t0 + .045, gap = .085, v = 1;
-  for (let k = 0; k < 7; k++){ hit(t, v, true); t += gap; gap *= .66; v *= .58; }
-  /* rattling round the bottom as it settles */
-  for (let k = 0; k < 5; k++) hit(t + k*.018 + Math.random()*.006, .08*(1 - k/6), false); }
+  const hit = (t, v, low) => { const src = a.createBufferSource(); src.buffer = nb(.003 + .005*v); const g = a.createGain(); g.gain.value = v; src.connect(g);
+    for (const m of modes) g.connect(m); if (low) g.connect(body);
+    const ck = a.createBiquadFilter(); ck.type = 'highpass'; ck.frequency.value = 4500; const cg = a.createGain(); cg.gain.value = v*.3; g.connect(ck); ck.connect(cg); cg.connect(out); src.start(t); };
+  hit(t0, .28, false);                       /* tipping over the edge */
+  hit(t0 + .13, 1, true);                    /* the thunk on the bottom */
+  hit(t0 + .175, .32, true); hit(t0 + .2, .14, false);   /* small bounces */
+  for (let k = 0; k < 4; k++) hit(t0 + .225 + k*.022 + Math.random()*.006, .07*(1 - k/5), false); }   /* settling rattle */
 const SND = {hit(c){ if (c.putter){ tone(1800, .05, .15, 'triangle'); noise(.03, 3000, 2, .3); } else { noise(.07, c.wood ? 1400 : 2600, 1.2, .9); tone(c.wood ? 520 : 900, .06, .2, 'triangle'); } },
   land(){ noise(.08, 500, .8, .25); }, cup(){ cupSound(); }, splash(){ noise(.6, 900, .5, .6, 'lowpass'); }, tree(){ noise(.35, 2600, .6, .35); },
   clap(){ for (let i=0;i<40;i++) setTimeout(() => noise(.03, 1800 + Math.random()*1500, 1, .12), Math.random()*1400); }};
@@ -1338,7 +1345,7 @@ function newRound(daily){
 function holeWind(r){ const sp = clamp(ROUND.windBase + (r() - .5)*8, 0, 24), dir = ROUND.windDir + (r() - .5)*1.2; return {mph:sp, dir, v:[Math.sin(dir)*sp*.447, Math.cos(dir)*sp*.447]}; }
 function loadHole(i){ const C = ROUND.course && COURSES[ROUND.course], hi = C ? ROUND.holeIdx[i] : i;
   H = ROUND.range ? makeHole(hashS('range-v1'), 4, 1, 1, RANGE_SP, RANGE_TH) : C ? makeHole(hashS(ROUND.course + '#' + hi), ROUND.pars[i], hi + 1, ROUND.lenMul || 1, C.holes[hi], C.th) : makeHole(ROUND.seed + i*7919, ROUND.pars[i], i + 1, ROUND.lenMul || 1); H.wind = holeWind(rngF(ROUND.seed + i*31)); buildTerrain(H); planGallery(H, QL); if (ROUND.range){ H.gallery.fans = []; H.gallery.ropes = []; } buildTrees(H); buildWater(H); buildGallery(H); if (ROUND.range) for (const o of galleryObjs) o.visible = false;
-  pinG.position.set(H.pin[0], H.height(H.pin[0], H.pin[1]), H.pin[1]); flagTex.draw(ROUND && ROUND.hole != null ? ROUND.hole + 1 : 1); rangeDress(H); buildMountains(H); }
+  pinG.position.set(H.pin[0], H.height(H.pin[0], H.pin[1]), H.pin[1]); TU.uCup.value.copy(pinG.position); flagTex.draw(ROUND && ROUND.hole != null ? ROUND.hole + 1 : 1); rangeDress(H); buildMountains(H); }
 function startHole(i){
   if (!ROUND.wx) ROUND.wx = pickWx(ROUND.seed); applyWx(ROUND.wx);
   ROUND.hole = i; loadHole(i); warmShaders();
@@ -1553,7 +1560,7 @@ function finishShot(){
   if (ROUND && ROUND.range) return rangeFinish(shot.sim.res);
   const res = shot.sim.res; let msg = '', sub = '', cls = '';
   const yToPin = m => yd(m);
-  if (res.type === 'holed'){ ballM.visible = false; stShot(2, !!shot.putt, S.prevLie === 5); if (replayWorthy(res)) setTimeout(replayStart, 2300); return holeOut(); }
+  if (res.type === 'holed'){ stShot(2, !!shot.putt, S.prevLie === 5); if (replayWorthy(res)) setTimeout(replayStart, 2300); return holeOut(); }
   if (res.type === 'water'){ S.strokes++; const L = res.landed || [res.x, res.z]; let x = L[0], z = L[1]; const dx = S.prev[0] - x, dz = S.prev[2] - z, l = Math.hypot(dx, dz) || 1;
     for (let k=0;k<200;k++){ x += dx/l; z += dz/l; if (H.lie(x, z) !== 4 && !H.water.some(w => H.ell(w, x, z) < 1.08)){ x += dx/l*2; z += dz/l*2; break; } }
     S.ball = [x, H.height(x, z) + BR, z]; msg = 'WET'; sub = 'Penalty stroke. Drop where it crossed.'; cls = 'bad'; }
@@ -1591,7 +1598,7 @@ function finishShot(){
 }
 const SCN = d => d <= -3 ? 'ALBATROSS' : d === -2 ? 'EAGLE' : d === -1 ? 'BIRDIE' : d === 0 ? 'PAR' : d === 1 ? 'BOGEY' : d === 2 ? 'DOUBLE BOGEY' : d === 3 ? 'TRIPLE BOGEY' : '+' + d;
 function holeOut(pick){ if (ROUND.range) return; if (ROUND.po) return poHoleOut(pick); mode = 'holed'; const d = S.strokes - H.par; react(pick ? 'slump' : d <= -2 || S.strokes === 1 ? 'arms' : d === -1 ? 'pump' : d === 0 ? 'tip' : 'slump'); ROUND.scores[ROUND.hole] = S.strokes; stHole(); hud();
-  if (!pick){ SND.cup(); if (d < 0 || S.strokes === 1) crowdReact('cheer', d <= -2 || S.strokes === 1 ? 1.3 : 1); else crowdReact('clap', d === 0 ? .7 : .35); }
+  if (!pick){ if (d < 0 || S.strokes === 1) crowdReact('cheer', d <= -2 || S.strokes === 1 ? 1.3 : 1); else crowdReact('clap', d === 0 ? .7 : .35); }
   TALK.holed(d, S.strokes, pick); carHole(d); setTimeout(() => lbShow(5200), 1400);
   callout(pick ? 'PICKED UP' : S.strokes === 1 ? 'HOLE IN ONE!' : SCN(d), pick ? 'Max score: ' + S.strokes : (d < 0 ? 'Great read.' : d === 0 ? 'Solid.' : 'Shake it off.') + ` ${S.strokes} on the par ${H.par}.`, d < 0 ? 'good' : d === 0 ? 'gold' : 'bad');
   const big = !pick && (S.strokes === 1 || d <= -2); if (big) later(() => celebrate(S.strokes === 1 ? 3 : 2), 1600);
@@ -2096,7 +2103,7 @@ function poStart(rivals){ const C = ROUND.career; ROUND.po = {rivals, n:0, seed:
 function poRival(name, par, k){ const f = ROUND.career.fs.find(f => f.n === name), r = rngF(hashS('po' + ROUND.po.seed + name + k)), sk = f ? f.sk : 70;
   const x = r() + (sk - 70)*.006; return par + (x > .86 ? -1 : x > .26 ? 0 : x > .05 ? 1 : 2) - (par === 5 && r() < .25 ? 1 : 0); }
 function poHoleOut(pick){ const P = ROUND.po, me = S.strokes, par = H.par; mode = 'holed'; const d = me - par;
-  react(d < 0 ? 'pump' : d === 0 ? 'tip' : 'slump'); if (!pick) SND.cup();
+  react(d < 0 ? 'pump' : d === 0 ? 'tip' : 'slump'); 
   const rs = P.rivals.map(n => ({n, s:poRival(n, par, P.n)})), low = Math.min(...rs.map(r => r.s)); P.n++;
   const line = rs.map(r => `${r.n} ${SCN(r.s - par).toLowerCase()} (${r.s})`).join(', ');
   const finish = res => { ROUND.career.poRes = res; delete ROUND.po; later(() => carFinish(), 4200); };
@@ -2315,7 +2322,7 @@ function replayTick(dt){ const R = REPLAY, sh = shot; R.t += dt*(sh.putt ? .8 : 
   const p = R.t < 0 ? sh.start : ballAt(tt); ballM.position.set(p[0], p[1], p[2]); if (!sh.putt) drawTracer(sh.sim.pts, tt);
   if (R.t > R.end) replayEnd(); }
 function replayEnd(){ const R = REPLAY; if (!R) return; REPLAY = null; $('replayTag').classList.add('hide'); $('skip').classList.add('hide');
-  const L = shot.sim.pts[shot.sim.pts.length - 1]; ballM.position.set(L[0], L[1], L[2]); if (shot.sim.res.type === 'holed') ballM.visible = false;
+  const L = shot.sim.pts[shot.sim.pts.length - 1]; ballM.position.set(L[0], L[1], L[2]); 
   shot.t = R.t0; shot.cutDone = R.cut; camMode = 'caddie'; if (R.after) R.after(); }
 $('skip').addEventListener('click', () => { if (REPLAY) replayEnd(); });
 
@@ -2611,7 +2618,7 @@ function rangeFinish(res){ const B0 = shot.start, T = shot.T, L = [-T[1], T[0]],
   const fx = res.type === 'holed' ? H.pin[0] : res.x, fz = res.type === 'holed' ? H.pin[1] : res.z, side = (fx - B0[0])*L[0] + (fz - B0[2])*L[1], miss = Math.hypot(fx - a[0], fz - a[1])*YD;
   const sd = Math.round(Math.abs(side)*YD), dir = sd < 1 ? 'on line' : `${sd} yds ${side > 0 ? 'right' : 'left'}`, shp = S.shape && S.shape.t ? ' · ' + S.shape.n : '';
   callout(res.type === 'holed' ? 'IN THE HOLE!' : `${Math.round(carry*YD)} CARRY`, `Total ${Math.round(tot*YD)} · ${dir}${shp} · ${miss < 1.5 ? 'right on target!' : Math.round(miss) + ' yds from target'}`, miss < 5 ? 'good' : miss < 15 ? 'gold' : 'bad');
-  if (res.type === 'holed'){ SND.cup(); crowdReact('cheer', .8); } else if (miss < 5) SND.roar(.3);
+  if (res.type === 'holed'){ crowdReact('cheer', .8); } else if (miss < 5) SND.roar(.3);
   ROUND.balls = (ROUND.balls || 0) + 1; mode = 'wait';
   later(() => { if (!ROUND || !ROUND.range) return; S.ball = [H.tee[0], H.height(H.tee[0], H.tee[1]) + BR + .03, H.tee[1]]; S.strokes = 0; S.tee = true; S.lie = 5; S.prev = null; ballM.visible = true; tracer.visible = false; hud(); callout('Fresh ball', '', 'gold'); prepareShot(); }, 2600); }
 window.startRange = startRange;
@@ -2639,7 +2646,7 @@ function meshY(x, z){ const st = H.meshSt || 1, h = H.h, nx = H.nx, fx = (x - H.
   const at = (a, b) => { const ii = clamp(a*st, 0, H.nx - 1), jj = clamp(b*st, 0, H.nz - 1); return h[jj*nx + ii]; };
   const A = at(i, j), B = at(i + 1, j), C = at(i, j + 1), D = at(i + 1, j + 1);
   return u + v <= 1 ? A + (B - A)*u + (C - A)*v : D + (C - D)*(1 - u) + (B - D)*(1 - v); }
-function ballOnMesh(){ if (!H || !H.h || !ballM.visible) return; const p = ballM.position, g = H.height(p.x, p.z); if (p.y - g > .25) return; const s = ballM.scale.x;
+function ballOnMesh(){ if (!H || !H.h || !ballM.visible) return; const p = ballM.position; if (Math.hypot(p.x - H.pin[0], p.z - H.pin[1]) < CUP + .01) return; const g = H.height(p.x, p.z); if (p.y - g > .25) return; const s = ballM.scale.x;
   const m = Math.max(g, (H.meshSt || 1) > 1 ? meshY(p.x, p.z) : g) + BR*s; if (m > p.y) p.y = m; }
 window.__mesh = {meshY, ballOnMesh};
 window.__prep = () => prepareShot(); window.__ql = () => QL;
@@ -2685,6 +2692,10 @@ function dressUp(A, c){
       const cc = new THREE.Color(col).convertSRGBToLinear(), n = q.attributes.position.count, ca = new Float32Array(n*3); for (let i=0;i<n;i++){ ca[i*3] = cc.r; ca[i*3+1] = cc.g; ca[i*3+2] = cc.b; } q.setAttribute('color', new THREE.BufferAttribute(ca, 3)); return q; });
     const me = new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(parts), mShoe); me.castShadow = true; grp.add(me);
     grp.position.set((k === 'R' ? -1 : 1)*.113*b - fj[0], -fj[1], -fj[2]); foot.add(grp); }
+  { /* a crisp belt and buckle at the waist, instead of the body's soft painted band */
+    const hp = A.bones[0], hj = J.hips, bg = new THREE.CylinderGeometry(1, 1, .03, 44, 1, true); bg.scale(.177*b, 1, .128*b);
+    const belt = new THREE.Mesh(bg, new THREE.MeshPhysicalMaterial({color:c.belt, roughness:.42, clearcoat:.3, side:THREE.DoubleSide})); belt.position.set(-hj[0], 1.0 - hj[1], -.004 - hj[2]); belt.castShadow = true; hp.add(belt);
+    const bk = new THREE.Mesh(new THREE.BoxGeometry(.036, .026, .006), new THREE.MeshStandardMaterial({color:'#c9ccd1', metalness:1, roughness:.25})); bk.position.set(-hj[0], 1.0 - hj[1], .126*b - hj[2]); hp.add(bk); }
   { const nk = A.B.neck, nj = J.neck, me = new THREE.Mesh(collarGeo(), mC); me.position.set(-nj[0], 1.508 - nj[1], -nj[2]); me.castShadow = true; nk.add(me); }
   return uHide; }
 const HANDS = (() => {
@@ -2703,8 +2714,8 @@ const HANDS = (() => {
   const glove = new THREE.MeshPhysicalMaterial({color:'#f4f2ea', emissive:'#2a2a26', roughness:.62, sheen:.5, sheenRoughness:.6, sheenColor:new THREE.Color('#ffffff')});
   const skin = new THREE.MeshPhysicalMaterial({color:'#dfa872', emissive:'#3a2010', roughness:.5, sheen:.35, sheenRoughness:.5, sheenColor:new THREE.Color('#ff9a7a'), clearcoat:.1, clearcoatRoughness:.5});
   const L = new THREE.Mesh(build(true), glove), R = new THREE.Mesh(build(false), skin); for (const m of [L, R]){ m.castShadow = true; m.visible = false; }
-  const uHide = dressUp(golfer, {upper:'#f4f4f2', sole:'#33363c', lace:'#1f3d66', accent:'#1f3d66', collar:'#1f3d66'});
-  dressUp(caddieA, {upper:'#3b3934', sole:'#17171a', lace:'#26251f', accent:'#1f5a33', collar:'#1f5a33'});
+  const uHide = dressUp(golfer, {belt:'#202024', upper:'#f4f4f2', sole:'#33363c', lace:'#1f3d66', accent:'#1f3d66', collar:'#1f3d66'});
+  dressUp(caddieA, {belt:'#4a3424', upper:'#3b3934', sole:'#17171a', lace:'#26251f', accent:'#1f5a33', collar:'#1f5a33'});
   /* wrists: a short tapered piece from the end of each forearm to the heel of its hand, so the two always meet */
   const wg = new THREE.CylinderGeometry(.019, .024, 1, 12, 1); wg.translate(0, .5, 0);
   const WL = new THREE.Mesh(wg, glove), WR = new THREE.Mesh(wg, skin); for (const m of [WL, WR]){ m.castShadow = true; m.visible = false; scene.add(m); }
@@ -2903,7 +2914,7 @@ function frame(now){
   { const L = ballM.userData.last || (ballM.userData.last = ballM.position.clone()), d = ballM.position.clone().sub(L); const m = d.length();
     if (m > 1e-4 && m < 3){ const ax = new THREE.Vector3(d.z, 0, -d.x); if (ax.lengthSq() > 1e-10){ ax.normalize(); ballM.rotateOnWorldAxis(ax, m/BR); } } L.copy(ballM.position); }
   /* ball size so it reads on screen, flag, shadows */
-  { const d = cam.position.distanceTo(ballM.position); const nearG = H && S && (S.putt || (shot && shot.putt && mode === 'flight') || H.lie(ballM.position.x, ballM.position.z) === 2); ballM.scale.setScalar(Math.max(1, d/40, nearG ? Math.min(1.35, d/4.5) : 0)); }
+  { const d = cam.position.distanceTo(ballM.position); const nearG = H && S && (S.putt || (shot && shot.putt && mode === 'flight') || H.lie(ballM.position.x, ballM.position.z) === 2); ballM.scale.setScalar(Math.hypot(ballM.position.x - H.pin[0], ballM.position.z - H.pin[1]) < CUP + .03 ? 1 : Math.max(1, d/40, nearG ? Math.min(1.35, d/4.5) : 0)); }
   if (H){ const w = H.wind; pinG.getObjectByName('flag').rotation.y = Math.atan2(-Math.cos(w.dir), Math.sin(w.dir)); flagU.uWind.value.set(w.mph, 0); }
   const f = (mode === 'flight' && shot) ? ballM.position : S ? V3(S.ball[0], S.ball[1], S.ball[2]) : camC.l;
   const fx = lerp(f.x, camC.l.x, .3), fz = lerp(f.z, camC.l.z, .3); sun.target.position.set(fx, H ? H.height(fx, fz) : 0, fz); sun.position.copy(sun.target.position).addScaledVector(SUN, 200); sun.target.updateMatrixWorld();

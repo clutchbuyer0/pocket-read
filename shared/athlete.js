@@ -67,7 +67,6 @@ function bodyPrims(o){
   for (const s of [-1,1]) C([0,1.515,-.025], [s*.155*b,1.47,-.012], .045*mu, .036, 'skin', 2, .045);
   /* torso */
   E([0,1.335,.005], [.184*b,.165,.116*b], 'skin', 2, .06);
-  for (const s of [-1,1]) E([s*.118*b,1.25,-.022], [.07*b,.13,.07*b], 'skin', 2, .06);
   for (const s of [-1,1]) E([s*.075*b,1.375,.055], [.085*b,.06*mu,.052*mu], 'skin', 2, .05);
   E([0,1.3,-.035], [.19*b,.17,.095*b], 'skin', 2, .06);
   E([0,1.135,.012], [.138*b,.14,.096*b], 'skin', 1, .07);
@@ -132,7 +131,6 @@ function outfitPrims(o, P, J){
   } else if (st === 'golf'){
     E([0,1.33,.006], [.192*b,.172,.124*b], 'top', 2, .03);
     E([0,1.29,-.035], [.2*b,.168,.105*b], 'top', 2, .04);
-    for (const s of [-1,1]) E([s*.12*b,1.25,-.022], [.077*b,.135,.076*b], 'top', 2, .05);
     E([0,1.13,.014], [.15*b,.16,.108*b], 'top', 1, .05);
     for (const s of [-1,1]){ const k = s < 0 ? 'R' : 'L', S = J[k+'_up'], d = dA(s), up = s < 0 ? 8 : 5;
       C([S[0], S[1]+.004, 0], [S[0]+d[0]*.16, S[1]+d[1]*.16, .008], .064*b, .051*b, 'sleeve', up, .025);
@@ -220,7 +218,10 @@ function weights(pos, tagOf, S){
        shoulder smoothly instead of pinching it (the "warped" look at the top of the swing) */
     const dSh = Math.min(Math.hypot(p[0]-S[5][0][0], p[1]-S[5][0][1], p[2]-S[5][0][2]), Math.hypot(p[0]-S[8][0][0], p[1]-S[8][0][1], p[2]-S[8][0][2]));
     const shB = (prim.bone === 2 || prim.bone === 5 || prim.bone === 8) ? Math.max(0, 1 - dSh/.13) : 0, sg = .035 + .05*shB, bias = 1.6 - .5*shB;
-    let w = cand.map((bi, i) => Math.exp(-(((ds[i] - dm)/sg)**2)) * (bi === prim.bone ? bias : 1));
+    /* the trunk (hips, spine, chest) shares its skin over a wide band, so a big shoulder turn spreads up the
+       whole torso instead of pinching the waist like a twisted wrapper */
+    const trunk = prim.bone <= 2, sgT = .22;
+    let w = cand.map((bi, i) => Math.exp(-(((ds[i] - dm)/(trunk && bi <= 2 ? sgT : sg))**2)) * (bi === prim.bone ? (trunk ? 1.15 : bias) : 1));
     const order = w.map((x, i) => i).sort((a, b) => w[b] - w[a]).slice(0, 4), tot = order.reduce((s, i) => s + w[i], 0);
     order.forEach((oi, k) => { si[v*4+k] = cand[oi]; sw[v*4+k] = w[oi]/tot; }); }
   return {si, sw};
