@@ -598,7 +598,7 @@ function buildWater(H){
       for (let i=0;i<P.count;i++){ const u = P.getX(i)*p.a*1.5, v = P.getY(i)*p.b*1.5, X = u*s2 + v*c, Z = u*c - v*s2; P.setXYZ(i, X, -Z, 0); }
       P.needsUpdate = true; geo.computeBoundingSphere(); }
     let wm;
-    if (QL >= 1){ wm = new THREE.Water(geo, {textureWidth:QL >= 2 ? 320 : 192, textureHeight:QL >= 2 ? 320 : 192, waterNormals:WN, sunDirection:SUN.clone(), sunColor:0x9a8f78, waterColor:0x173230, distortionScale:.8, fog:true}); wm.material.uniforms.size.value = 3.5; /* dimmer sun glint, less ripple: ponds read dark green-blue, not white */ }
+    if (QL >= 1){ wm = new THREE.Water(geo, {textureWidth:QL >= 2 ? 320 : 192, textureHeight:QL >= 2 ? 320 : 192, waterNormals:WN, sunDirection:SUN.clone(), sunColor:0x9a8f78, waterColor:0x173230, distortionScale:.8, fog:true}); wm.material.uniforms.size.value = 3.5; wm.material.fragmentShader = wm.material.fragmentShader.replace('reflectionSample + specularLight, reflectance', 'reflectionSample*vec3(.5,.56,.58) + specularLight*.6, reflectance*.8'); /* dimmer sun glint, less ripple: ponds read dark green-blue, not white */ }
     else wm = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({color:'#20403f', roughness:.08, metalness:.1, transparent:true, opacity:.9}));
     wm.rotation.x = -Math.PI/2; wm.position.set(p.x, p.lvl, p.z); holeObjs.add(wm); waters.push(wm);
     if (wm.isWater){ const ob = wm.onBeforeRender; wm.userData.k = waters.length; wm.onBeforeRender = function(r, s, c){ if (RF.in || !wm.userData.allow) return; RF.in = true; reflHide(true); try { ob.call(this, r, s, c); } catch(e){ wm.userData.bad = (wm.userData.bad || 0) + 1; if (wm.userData.bad > 3) wm.userData.allow = false; } finally { reflHide(false); RF.in = false; R.shadowMap.autoUpdate = true; } }; } }
@@ -707,6 +707,7 @@ const tracer = new THREE.Mesh(trGeo, new THREE.ShaderMaterial({transparent:true,
   fragmentShader:'uniform vec3 uC; varying float vA; void main(){ gl_FragColor = vec4(uC*1.6, vA); }'}));
 tracer.frustumCulled = false; scene.add(tracer);
 function drawTracer(path, upto){ const P = trGeo.attributes.position.array, A = trGeo.attributes.alpha.array; let n = 0; const cp = cam.position, v = new THREE.Vector3(), d = new THREE.Vector3(), s = new THREE.Vector3();
+  const L = path.landT; if (L == null){ const e = (shot && shot.sim && shot.sim.pts === path) ? shot.sim.ev.find(e => e.type === 'land') : null; path.landT = e ? e.t + .02 : 1e9; } upto = Math.min(upto, path.landT);
   const pts = []; for (const p of path){ if (p[3] > upto) break; pts.push(p); } const stride = Math.max(1, Math.ceil(pts.length/TRN));
   const use = []; for (let i=0;i<pts.length;i+=stride) use.push(pts[i]); if (pts.length) use.push(pts[pts.length-1]);
   for (let i=0;i<use.length && n < TRN;i++){ const p = use[i], q = use[Math.min(use.length-1, i+1)], q0 = use[Math.max(0, i-1)];
