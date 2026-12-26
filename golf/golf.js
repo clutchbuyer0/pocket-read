@@ -1,6 +1,6 @@
 /* Pocket Read: Caddie. You carry the bag; the golfer hits what you hand him. Three.js, procedural course. */
 import * as THREE from '../vendor/three.bundle.js';
-import {Athlete, primeBodies} from '../shared/athlete.js?v=8fd57615';
+import {Athlete, primeBodies} from '../shared/athlete.js?v=22305e42';
 await primeBodies();
 
 const $ = id => document.getElementById(id);
