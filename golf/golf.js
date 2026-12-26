@@ -103,7 +103,7 @@ function makeHole(seed, par, num, lenMul = 1, sp = null, th = null){
   else if (wr < .55 && par === 5){ const p = atS(Ltot - 110 - r()*30, 0); H.water.push({x:p[0], z:p[1], a:12 + r()*5, b:40, rot:Math.atan2(p[2], p[3])}); H.fwStart2 = true; }
   if (sp){ const toS = s => s < 0 ? Ltot + s/YD : s/YD, gang = deg => -deg*Math.PI/180;
     if (ex.fw) H.fw = ex.fw; if (ex.g){ H.ga = ex.g[0]; H.gb = ex.g[1]; { let k = 0; const u = (r()*2 - 1)*.55, v = (r()*2 - 1)*.55; H.pin = [G[0] + gd[0]*u*H.ga + gd[1]*v*H.gb, G[1] + gd[1]*u*H.ga - gd[0]*v*H.gb]; } }
-    if (ex.el != null) H.elev = ex.el;
+    if (ex.el != null) H.elev = ex.el; if (ex.fws != null) H.fwStart = ex.fws/YD;
     const gB = b => { const ang = gang(b.g), ca = Math.cos(ang), sa2 = Math.sin(ang), k = b.k ?? 4.5, ex2 = -ca*(H.ga + k), ey = sa2*(H.gb + k);
       return {x:G[0] + gd[0]*ex2 + gd[1]*ey, z:G[1] + gd[1]*ex2 - gd[0]*ey, a:b.a, b:b.b, rot:Math.atan2(gd[0], gd[1]) + ang + Math.PI/2, gs:1, pot:b.pot}; };
     const fB = b => { const p = atS(Math.min(toS(b.s), Ltot - 30), -b.d); return {x:p[0], z:p[1], a:b.a, b:b.b, rot:Math.atan2(p[2], p[3]) + (b.r || 0), pot:b.pot}; };
@@ -366,7 +366,7 @@ const FOGC = new THREE.Color('#9fb6c4');
 scene.fog = new THREE.FogExp2(FOGC, .00042);
 const sky = new THREE.Sky(); sky.scale.setScalar(5000); sky.material.fragmentShader = sky.material.fragmentShader.replace('760.0 * sundisc', '22.0 * sundisc');
 const su = sky.material.uniforms; su.turbidity.value = 2.8; su.rayleigh.value = 1.4; su.mieCoefficient.value = .0028; su.mieDirectionalG.value = .8; su.sunPosition.value.copy(SUN);
-su.cloudCoverage.value = .45; su.cloudDensity.value = .5; su.cloudElevation.value = .55;
+su.cloudCoverage.value = .55; su.cloudDensity.value = .55; su.cloudElevation.value = .55; su.cloudScale.value = .00016;
 scene.add(sky);
 function buildEnv(){ const pm = new THREE.PMREMGenerator(R), es = new THREE.Scene(), sk = new THREE.Sky(); sk.scale.setScalar(5000); for (const k in su) if (sk.material.uniforms[k]) sk.material.uniforms[k].value = su[k].value; sk.material.uniforms.showSunDisc.value = 0; es.add(sk);
   const gnd = new THREE.Mesh(new THREE.CircleGeometry(4000, 32), new THREE.MeshBasicMaterial({color:'#2e4a22'})); gnd.rotation.x = -Math.PI/2; gnd.position.y = -2; es.add(gnd);
@@ -1317,8 +1317,8 @@ function newRound(daily){
 }
 function holeWind(r){ const sp = clamp(ROUND.windBase + (r() - .5)*8, 0, 24), dir = ROUND.windDir + (r() - .5)*1.2; return {mph:sp, dir, v:[Math.sin(dir)*sp*.447, Math.cos(dir)*sp*.447]}; }
 function loadHole(i){ const C = ROUND.course && COURSES[ROUND.course], hi = C ? ROUND.holeIdx[i] : i;
-  H = C ? makeHole(hashS(ROUND.course + '#' + hi), ROUND.pars[i], hi + 1, ROUND.lenMul || 1, C.holes[hi], C.th) : makeHole(ROUND.seed + i*7919, ROUND.pars[i], i + 1, ROUND.lenMul || 1); H.wind = holeWind(rngF(ROUND.seed + i*31)); buildTerrain(H); planGallery(H, QL); buildTrees(H); buildWater(H); buildGallery(H);
-  pinG.position.set(H.pin[0], H.height(H.pin[0], H.pin[1]), H.pin[1]); flagTex.draw(ROUND && ROUND.hole != null ? ROUND.hole + 1 : 1); }
+  H = ROUND.range ? makeHole(hashS('range-v1'), 4, 1, 1, RANGE_SP, RANGE_TH) : C ? makeHole(hashS(ROUND.course + '#' + hi), ROUND.pars[i], hi + 1, ROUND.lenMul || 1, C.holes[hi], C.th) : makeHole(ROUND.seed + i*7919, ROUND.pars[i], i + 1, ROUND.lenMul || 1); H.wind = holeWind(rngF(ROUND.seed + i*31)); buildTerrain(H); planGallery(H, QL); if (ROUND.range){ H.gallery.fans = []; H.gallery.ropes = []; } buildTrees(H); buildWater(H); buildGallery(H); if (ROUND.range) for (const o of galleryObjs) o.visible = false;
+  pinG.position.set(H.pin[0], H.height(H.pin[0], H.pin[1]), H.pin[1]); flagTex.draw(ROUND && ROUND.hole != null ? ROUND.hole + 1 : 1); rangeDress(H); buildMountains(H); }
 function startHole(i){
   if (!ROUND.wx) ROUND.wx = pickWx(ROUND.seed); applyWx(ROUND.wx);
   ROUND.hole = i; loadHole(i); warmShaders();
@@ -1332,7 +1332,7 @@ let introT = 0, introPath = null;
 function intro(){ mode = 'intro'; camMode = 'intro'; introT = 0; hideCard(); $('hud').classList.remove('hide');
   const hc = $('holecard'); hc.innerHTML = `${ROUND.po ? `<small>Sudden-death playoff · hole ${ROUND.po.n + 1} · vs ${ROUND.po.rivals.join(', ')}</small>` : ROUND.course ? `<small>${COURSES[ROUND.course].n}</small>` : ''}<div>${ROUND.po ? 'PLAYOFF' : 'HOLE ' + H.num}</div><small>Par ${H.par} · ${H.yards} yds · ${ROUND.wx && ROUND.wx !== 'clear' ? WXS[ROUND.wx].n + ' · ' : ''}${windTxt(H.wind).short}</small>`; hc.classList.remove('hide'); $('skip').classList.remove('hide');
   if (ROUND.career && ROUND.hole > 0 && !ROUND.po) lbShow(5500);
-  ballM.visible = false; golfer.root.visible = false; caddieA.root.visible = false; for (const k in clubGs) clubGs[k].visible = false; bag.visible = false; tracer.visible = false; aimVis(false); setTimeout(() => { if (mode === 'intro' || mode === 'aim') TALK.hole(); }, 600); }
+  ballM.visible = false; golfer.root.visible = false; caddieA.root.visible = false; for (const k in clubGs) clubGs[k].visible = false; bag.visible = false; tracer.visible = false; aimVis(false); setTimeout(() => { if ((mode === 'intro' || mode === 'aim') && !ROUND.range) TALK.hole(); }, 600); }
 function endIntro(){ $('lb').classList.add('hide'); $('holecard').classList.add('hide'); $('skip').classList.add('hide'); prepareShot(); }
 function introCam(t){ const u = smooth(0, 1, t/5.5), s = u*H.L, p = H.atS(Math.min(s, H.L), 0), q = H.atS(Math.min(s + 60, H.L), 0);
   const back = (1 - u)*30; camT.p.set(p[0] - p[2]*back, H.height(p[0], p[1]) + 42 - u*12, p[1] - p[3]*back); camT.l.set(lerp(q[0], H.pin[0], u), H.height(H.pin[0], H.pin[1]), lerp(q[1], H.pin[1], u)); }
@@ -1530,6 +1530,7 @@ function autoTick(now){ const a = SWG.auto; if (!a) return; const t = now/1000;
   if (SWG.ph === 'back'){ SWG.p = clamp((t - a.t0)/.95*PSc(), 0, 1.2); if (a.target != null && SWG.p >= a.target){ SWG.p = a.target; autoRelease(); } knob(SWG.p/PSc()*FULL); }
   else if (SWG.ph === 'down'){ SWG.x = clamp((t - a.td0)/.27, 0, 1); knob(SWG.p/PSc()*FULL*(1 - SWG.x)); if (SWG.x >= 1){ SWG.ph = 'imp'; $('pad').classList.add('hide'); const r = Math.random; hit(a.npc ? {p:SWG.p, tb:a.npc.tb, td:a.npc.td, path:a.npc.path} : {p:SWG.p, tb:a.tb, td:.27*(1 + (r() - .5)*.1), path:(r() - .5)*.04}); } } }
 function finishShot(){
+  if (ROUND && ROUND.range) return rangeFinish(shot.sim.res);
   const res = shot.sim.res; let msg = '', sub = '', cls = '';
   const yToPin = m => yd(m);
   if (res.type === 'holed'){ ballM.visible = false; stShot(2, !!shot.putt, S.prevLie === 5); if (replayWorthy(res)) setTimeout(replayStart, 2300); return holeOut(); }
@@ -1569,7 +1570,7 @@ function finishShot(){
   mode = 'wait'; later(() => { if (dp < .46 && H.lie(S.ball[0], S.ball[2]) === 2){ S.strokes++; S.st && S.st.putts++; callout('TAP-IN', '', 'gold'); holeOut(); } else prepareShot(); }, 2100);
 }
 const SCN = d => d <= -3 ? 'ALBATROSS' : d === -2 ? 'EAGLE' : d === -1 ? 'BIRDIE' : d === 0 ? 'PAR' : d === 1 ? 'BOGEY' : d === 2 ? 'DOUBLE BOGEY' : d === 3 ? 'TRIPLE BOGEY' : '+' + d;
-function holeOut(pick){ if (ROUND.po) return poHoleOut(pick); mode = 'holed'; const d = S.strokes - H.par; react(pick ? 'slump' : d <= -2 || S.strokes === 1 ? 'arms' : d === -1 ? 'pump' : d === 0 ? 'tip' : 'slump'); ROUND.scores[ROUND.hole] = S.strokes; stHole(); hud();
+function holeOut(pick){ if (ROUND.range) return; if (ROUND.po) return poHoleOut(pick); mode = 'holed'; const d = S.strokes - H.par; react(pick ? 'slump' : d <= -2 || S.strokes === 1 ? 'arms' : d === -1 ? 'pump' : d === 0 ? 'tip' : 'slump'); ROUND.scores[ROUND.hole] = S.strokes; stHole(); hud();
   if (!pick){ SND.cup(); if (d < 0 || S.strokes === 1) crowdReact('cheer', d <= -2 || S.strokes === 1 ? 1.3 : 1); else crowdReact('clap', d === 0 ? .7 : .35); }
   TALK.holed(d, S.strokes, pick); carHole(d); setTimeout(() => lbShow(5200), 1400);
   callout(pick ? 'PICKED UP' : S.strokes === 1 ? 'HOLE IN ONE!' : SCN(d), pick ? 'Max score: ' + S.strokes : (d < 0 ? 'Great read.' : d === 0 ? 'Solid.' : 'Shake it off.') + ` ${S.strokes} on the par ${H.par}.`, d < 0 ? 'good' : d === 0 ? 'gold' : 'bad');
@@ -1589,7 +1590,8 @@ function shareTxt(){ const {t} = toPar(), tot = ROUND.scores.reduce((a, b) => a 
   return `Caddie ${ROUND.daily ? ROUND.date : '(random)'} · ${ROUND.pars.length} holes\n${tot} (${parTxt(t)})\n${em}`; }
 
 /* ======================= UI ======================= */
-function hud(){ if (!H) return; $('hHole').textContent = `Hole ${H.num}`; $('hPar').textContent = `Par ${H.par} · ${H.yards} yds`; const {t, n} = toPar(); $('hTot').textContent = parTxt(t); $('hThru').textContent = `Thru ${n}` + (ROUND?.career && n ? ' · ' + posTxt(carLive()) : '');
+function hud(){ if (!H) return; if (ROUND && ROUND.range){ $('hHole').textContent = 'Practice range'; $('hPar').textContent = `Ball ${(ROUND.balls || 0) + 1}`; $('hTot').textContent = '–'; $('hThru').textContent = 'Range'; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = 'Mat'; return; }
+  $('hHole').textContent = `Hole ${H.num}`; $('hPar').textContent = `Par ${H.par} · ${H.yards} yds`; const {t, n} = toPar(); $('hTot').textContent = parTxt(t); $('hThru').textContent = `Thru ${n}` + (ROUND?.career && n ? ' · ' + posTxt(carLive()) : '');
   $('hShot').textContent = mode === 'holed' ? 'Holed' : `Shot ${S ? S.strokes + (mode === 'flight' ? 0 : 1) : 1}`; $('hLie').textContent = S ? LIE[S.tee ? 5 : H.lie(S.ball[0], S.ball[2])] : ''; }
 function windTxt(w, T){ const mph = Math.round(w.mph); if (mph < 2) return {short:'Calm', rel:'Calm'}; if (!T) return {short:`Wind ${mph} mph`};
   const wx = Math.sin(w.dir), wz = Math.cos(w.dir), along = wx*T[0] + wz*T[1], cross = wx*(-T[1]) + wz*T[0]; /* + cross = pushing to the golfer's right */
@@ -2162,7 +2164,7 @@ SND.land = (lie = 1) => { if (lie === 3) return strike([{d:.12, fc:3000, q:.4, a
   strike([{d:.05, fc:420, q:.7, a:.45}, {f:110, d:.06, a:.3, bend:.8}, {d:.04, fc:1800, q:.8, a:.08}], .65); };
 
 /* ======================= save / resume, green reading ======================= */
-function saveRound(){ if (!ROUND || !S || !H) return; try { store.set('saved', {v:1, R:ROUND, S:{ball:S.ball, strokes:S.strokes, tee:S.tee, prev:S.prev, prevLie:S.prevLie, st:S.st}, at:Date.now()}); } catch(e){} }
+function saveRound(){ if (!ROUND || !S || !H || ROUND.range) return; try { store.set('saved', {v:1, R:ROUND, S:{ball:S.ball, strokes:S.strokes, tee:S.tee, prev:S.prev, prevLie:S.prevLie, st:S.st}, at:Date.now()}); } catch(e){} }
 function clearSaved(){ store.set('saved', null); }
 function savedInfo(){ const sv = store.get('saved', null); if (!sv || sv.v !== 1 || !sv.R) return null; let t = 0; sv.R.scores.forEach((s, i) => { if (s != null) t += s - sv.R.pars[i]; });
   return {sv, txt:`Hole ${sv.R.hole + 1} of ${sv.R.pars.length} · ${t === 0 ? 'E' : t > 0 ? '+' + t : t}${sv.R.career ? ' · career event' : ''}`}; }
@@ -2336,7 +2338,7 @@ function caddiePlace(B, T, t){ if (!caddieA.root.visible || WALK) return; const 
   /* on the green he reads from well behind the golfer and off to the side, so his eyes see the line, not the golfer's back */
   if (S && S.putt){ const x = B[0] - T[0]*3.6 - rx*1.4, z = B[2] - T[1]*3.6 - rz*1.4; caddieStand(x, z, Math.atan2(H.pin[0] - x, H.pin[1] - z), t); return; }
   caddieStand(bx - rx*.55, bz - rz*.55, Math.atan2(T[0], T[1]) + .35, t); }
-function walkWanted(){ return VIEW === 'tv' && walkOn && !S.putt && S.ball && H && mode !== 'holed'; }
+function walkWanted(){ return !(ROUND && ROUND.range) && VIEW === 'tv' && walkOn && !S.putt && S.ball && H && mode !== 'holed'; }
 function walkStart(done){ const B = S.ball, T = shotDir(), rx = -T[1], rz = T[0], end = GS.root.slice();
   const sG = [end[0] - T[0]*3.6 - rx*.7, end[2] - T[1]*3.6 - rz*.7], [bx, bz] = bagSpot(B, T), cEnd = [bx - rx*.55, bz - rz*.55], sC = [cEnd[0] - T[0]*2.4 - rx*.9, cEnd[1] - T[1]*2.4 - rz*.9];
   WALK = {t:0, dur:2.9, sG, eG:[end[0], end[2]], sC, eC:cEnd, T, done, bag:[bx, bz]};
@@ -2557,6 +2559,59 @@ function confetti(n, secs){ let cv = document.getElementById('confetti'); if (!c
   requestAnimationFrame(step); }
 window.__cele = celebrate;
 
+/* ======================= practice range =======================
+   A wide, open range with target flags every 50 yards and a green at the end. Hit as many balls as you like:
+   every shot reads out carry, total and how far off line it finished, then a fresh ball is on the mat. */
+const RANGE_SP = [4, 330, [0, 0], {fw:95, fws:0, b:[], w:[], el:0, g:[24, 18]}], RANGE_TH = {hills:.12, bumps:.5, trees:1.1, pine:.7};
+const RANGE_FLAGS = [[50, '#e8453c', -9], [100, '#ffffff', 8], [150, '#3a8ee6', -6], [200, '#f5c542', 10], [250, '#3ec46d', -4]];
+let rangeG = null;
+function rangeSign(txt, col){ const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); g.fillStyle = 'rgba(16,32,24,.85)'; g.fillRect(0, 0, 128, 64); g.fillStyle = col; g.fillRect(0, 56, 128, 8);
+  g.fillStyle = '#fff'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64, 30); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:t, depthWrite:false})); sp.scale.set(4.2, 2.1, 1); return sp; }
+function rangeDress(H){ if (rangeG){ holeObjs.remove(rangeG); rangeG.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); rangeG = null; }
+  if (!ROUND || !ROUND.range) return; rangeG = new THREE.Group();
+  const poleG = new THREE.CylinderGeometry(.03, .03, 3.2, 6).translate(0, 1.6, 0), poleM = new THREE.MeshStandardMaterial({color:'#f2f2f2', roughness:.5});
+  for (const [yds, col, d] of RANGE_FLAGS){ const p = H.atS(yds/YD, d), y = H.height(p[0], p[1]);
+    const pole = new THREE.Mesh(poleG, poleM); pole.position.set(p[0], y, p[1]); pole.castShadow = true; rangeG.add(pole);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(.9, .55), new THREE.MeshStandardMaterial({color:col, side:THREE.DoubleSide, roughness:.8})); fl.position.set(p[0] + .45, y + 2.9, p[1]); rangeG.add(fl);
+    /* a ring of shorter grass round each target */
+    const ring = new THREE.Mesh(new THREE.RingGeometry(5.6, 6, 40), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.55, depthWrite:false})); ring.rotation.x = -Math.PI/2; ring.position.set(p[0], y + .06, p[1]); rangeG.add(ring);
+    const sg = rangeSign(String(yds), col); sg.position.set(p[0], y + 4.6, p[1]); rangeG.add(sg); }
+  /* a ball pyramid beside the mat, for the look */
+  { const T = [H.CL[1][0] - H.CL[0][0], H.CL[1][1] - H.CL[0][1]], l = Math.hypot(...T), tx = T[0]/l, tz = T[1]/l, bx = H.tee[0] - tz*.9 - tx*.6, bz = H.tee[1] + tx*.9 - tz*.6, by = H.height(bx, bz);
+    const bg = new THREE.SphereGeometry(.0215, 10, 8), bm = new THREE.MeshStandardMaterial({color:'#fafafa', roughness:.35}), n = []; for (let a = 0; a < 5; a++) for (let i = 0; i < 5 - a; i++) for (let j = 0; j < 5 - a; j++) n.push([(i - (4 - a)/2)*.044, a*.036 + .022, (j - (4 - a)/2)*.044]);
+    const im = new THREE.InstancedMesh(bg, bm, n.length), m = new THREE.Matrix4(); n.forEach((q, k) => { m.makeTranslation(bx + q[0], by + q[1], bz + q[2]); im.setMatrixAt(k, m); }); im.castShadow = true; rangeG.add(im);
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(.26, .03, .26), new THREE.MeshStandardMaterial({color:'#2a2a2a', roughness:.8})); tray.position.set(bx, by + .015, bz); rangeG.add(tray); }
+  holeObjs.add(rangeG); }
+function startRange(){ ROUND = {range:true, seed:hashS('range' + Date.now()), pars:[4], scores:[], hole:0, date:today(), windBase:2 + Math.random()*8, windDir:Math.random()*Math.PI*2, good:0, wx:'clear', balls:0};
+  startHole(0); }
+function rangeFinish(res){ const B0 = shot.start, T = shot.T, L = [-T[1], T[0]], ld = shot.sim.landed || [res.x, res.z], a = S.aim || [H.pin[0], H.pin[1]];
+  const along = (x, z) => (x - B0[0])*T[0] + (z - B0[2])*T[1], carry = along(ld[0], ld[1]), tot = res.type === 'holed' ? along(H.pin[0], H.pin[1]) : along(res.x, res.z);
+  const fx = res.type === 'holed' ? H.pin[0] : res.x, fz = res.type === 'holed' ? H.pin[1] : res.z, side = (fx - B0[0])*L[0] + (fz - B0[2])*L[1], miss = Math.hypot(fx - a[0], fz - a[1])*YD;
+  const sd = Math.round(Math.abs(side)*YD), dir = sd < 1 ? 'on line' : `${sd} yds ${side > 0 ? 'right' : 'left'}`, shp = S.shape && S.shape.t ? ' · ' + S.shape.n : '';
+  callout(res.type === 'holed' ? 'IN THE HOLE!' : `${Math.round(carry*YD)} CARRY`, `Total ${Math.round(tot*YD)} · ${dir}${shp} · ${miss < 1.5 ? 'right on target!' : Math.round(miss) + ' yds from target'}`, miss < 5 ? 'good' : miss < 15 ? 'gold' : 'bad');
+  if (res.type === 'holed'){ SND.cup(); crowdReact('cheer', .8); } else if (miss < 5) SND.roar(.3);
+  ROUND.balls = (ROUND.balls || 0) + 1; mode = 'wait';
+  later(() => { if (!ROUND || !ROUND.range) return; S.ball = [H.tee[0], H.height(H.tee[0], H.tee[1]) + BR + .03, H.tee[1]]; S.strokes = 0; S.tee = true; S.lie = 5; S.prev = null; ballM.visible = true; tracer.visible = false; hud(); callout('Fresh ball', '', 'gold'); prepareShot(); }, 2600); }
+window.startRange = startRange;
+
+/* ======================= mountains on the horizon =======================
+   A far ring of forested slopes, grey rock and snow caps, softened by the haze. One mesh, one draw call. */
+let mtnM = null;
+function buildMountains(H){ if (mtnM){ holeObjs.remove(mtnM); mtnM.geometry.dispose(); mtnM.material.dispose(); mtnM = null; }
+  const key = ROUND && ROUND.range ? 'range' : ROUND && ROUND.course; if (!(key === 'range' || key === 'magnolia' || !key)) return;
+  const cx = H.x0 + H.nx/2, cz = H.z0 + H.nz/2, y0 = (typeof farGround !== 'undefined' ? farGround.position.y : 0) - 30, r = rngF(hashS('mtn' + (key || 'x') + H.seed)), N = mkNoise(hashS('mtn' + (key || 'x')) + 3);
+  const SEG = 360, ROWS = 7, pos = [], col = [], idx = [], c = new THREE.Color();
+  const ridge = a => { const u = Math.cos(a)*3, v = Math.sin(a)*3; let h = 160 + 210*(N(u, v, 1)*.5 + .5) + 140*Math.max(0, N(u*2.3 + 7, v*2.3, 1)) + 40*N(u*7, v*7, 1); return h; };
+  const RAD = 2300 + r()*300;
+  for (let i = 0; i <= SEG; i++){ const a = i/SEG*Math.PI*2, h = ridge(a), ca = Math.cos(a), sa = Math.sin(a);
+    for (let j = 0; j < ROWS; j++){ const t = j/(ROWS - 1), rr = RAD + (1 - t)*-260 + N(ca*9 + j, sa*9, 1)*40, y = y0 + h*Math.pow(t, 1.25) + (j > 0 && j < ROWS - 1 ? N(ca*14 + j*3, sa*14, 1)*18*t : 0);
+      pos.push(cx + ca*rr, y, cz + sa*rr); const hy = y - y0, rock = clamp((t - .45)/.25, 0, 1), snow = clamp((hy - 300)/40, 0, 1);
+      c.setRGB(.11, .2, .12).lerp(new THREE.Color(.36, .37, .36), rock*.85).lerp(new THREE.Color(.9, .92, .95), snow); col.push(c.r, c.g, c.b); } }
+  for (let i = 0; i < SEG; i++) for (let j = 0; j < ROWS - 1; j++){ const a = i*ROWS + j, b = a + ROWS; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  mtnM = new THREE.Mesh(g, new THREE.MeshLambertMaterial({vertexColors:true, side:THREE.DoubleSide})); mtnM.frustumCulled = false; holeObjs.add(mtnM); }
+
 /* ======================= rangefinder =======================
    Hold it up to your eye from behind the ball: a zoomed view with a reticle. Drag to aim; it reads the distance to
    whatever sits under the reticle (flag, green, bunker, water, trees, ground), how it plays with the elevation, and
@@ -2774,7 +2829,7 @@ $('pGfx').onclick = () => { $('bGfx').onclick(); pauseLbls(); };
 $('pRestart').onclick = () => { if (!ROUND) return; PAUSED = false; $('pauseM').classList.add('hide'); voiceStop && voiceStop(); startHole(ROUND.hole); };
 $('pQuit').onclick = () => { saveRound(); PAUSED = false; $('pauseM').classList.add('hide'); talkStop(); showMenu(); };
 function begin(daily){ ac(); startAmb(); $('menu').classList.add('hide'); $('over').classList.add('hide'); newRound(daily); }
-$('bCareer').onclick = () => { ac(); startAmb(); carHub(); }; $('bDaily').onclick = () => begin(true); $('bQuick').onclick = () => begin(false);
+$('bCareer').onclick = () => { ac(); startAmb(); carHub(); }; $('bDaily').onclick = () => begin(true); $('bRange').onclick = () => { ac(); startAmb(); $('menu').classList.add('hide'); $('over').classList.add('hide'); startRange(); }; $('bQuick').onclick = () => begin(false);
 $('swingPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; swingMode = b.dataset.s; store.set('swing', swingMode); role = 'both'; store.set('role', role); showMenu(); });
 let simple = store.get('simple', false); document.body.classList.toggle('simple', simple);
 function cardPickUI(){ document.querySelectorAll('#cardPick button').forEach(b => b.classList.toggle('on', (b.dataset.k === 'simple') === simple)); document.body.classList.toggle('simple', simple); $('moreShots').textContent = simple ? 'Shape the shot: draw, fade, stinger, flop ▸' : 'Back to the simple card ▴'; }
