@@ -73,11 +73,15 @@ function bodyPrims(o){
   for (const s of [-1,1]) E([s*.07*b,.925,-.055], [.08*b,.09,.07*b], 'skin', 0, .05);
   /* arms */
   for (const s of [-1,1]){ const k = s < 0 ? 'R' : 'L', d = dA(s), S = J[k+'_up'], El = J[k+'_fore'], W = J[k+'_hand'], up = s < 0 ? 8 : 5;
-    E([S[0]+s*.012, S[1]-.005, 0], [.062*mu,.068,.068*mu], 'skin', up, .05);
-    C(S, El, .05*mu, .039, 'skin', up, .03);
-    E([lerp(S[0],El[0],.45), lerp(S[1],El[1],.45), .018], [.04*mu,.075,.04*mu], 'skin', up, .03, s*ARM_A);
-    C(El, W, .043*mu, .027, 'skin', up+1, .03);
-    E([lerp(El[0],W[0],.3), lerp(El[1],W[1],.3), .005], [.042*mu,.08,.038*mu], 'skin', up+1, .03, s*ARM_A);
+    /* shoulder cap (deltoid), biceps in front, triceps behind, a bony elbow, and a forearm that is full near the elbow and slim at the wrist */
+    E([S[0]+s*.016, S[1]-.012, .002], [.068*mu,.074,.07*mu], 'skin', up, .05);
+    C(S, El, .052*mu, .04, 'skin', up, .03);
+    E([lerp(S[0],El[0],.5), lerp(S[1],El[1],.5), .02], [.04*mu,.085,.042*mu], 'skin', up, .03, s*ARM_A);
+    E([lerp(S[0],El[0],.42)+s*.004, lerp(S[1],El[1],.42), -.018], [.041*mu,.095,.04*mu], 'skin', up, .03, s*ARM_A);
+    E([El[0], El[1]+.006, -.016], [.026,.03,.024], 'skin', up+1, .02);
+    C(El, W, .046*mu, .026, 'skin', up+1, .03);
+    E([lerp(El[0],W[0],.26), lerp(El[1],W[1],.26), .008], [.047*mu,.085,.04*mu], 'skin', up+1, .03, s*ARM_A);
+    E([lerp(El[0],W[0],.9), lerp(El[1],W[1],.9), .012], [.03,.03,.022], 'skin', up+1, .015, s*ARM_A);
     const hc = [W[0]+d[0]*.075, W[1]+d[1]*.075, W[2]+.004];
     const gl = o.gloves || (o.leadGlove && s > 0) ? 'glove' : 'skin';
     E(hc, [.023,.085,.046], gl, up+2, .02, s*ARM_A);
