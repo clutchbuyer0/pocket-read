@@ -22,19 +22,19 @@ function mkNoise(seed){ const r = rngF(seed), P = new Float32Array(512); for (le
 
 /* ===== the bag: stock carries in yards, tour launch angle and spin rpm ===== */
 const CLUBS = [
-  {k:'Dr', n:'Driver', c:255, la:10.9, rpm:2686, cl:.16, sp:.0, len:1.12, wood:1, roll:.5, sd:.06},
-  {k:'3W', n:'3 wood', c:232, la:9.4, rpm:3655, cl:.17, sp:.05, len:1.07, wood:1, roll:.45, sd:.055},
-  {k:'5W', n:'5 wood', c:216, la:10.2, rpm:4350, cl:.18, sp:.08, len:1.04, wood:1, roll:.4, sd:.05},
-  {k:'4H', n:'4 hybrid', c:202, la:10.8, rpm:4437, cl:.19, sp:.1, len:1.0, wood:1, roll:.36, sd:.05},
-  {k:'5i', n:'5 iron', c:189, la:12.1, rpm:5361, cl:.2, sp:.14, len:.97, roll:.32, sd:.045},
-  {k:'6i', n:'6 iron', c:177, la:14.1, rpm:6231, cl:.21, sp:.17, len:.96, roll:.28, sd:.043},
-  {k:'7i', n:'7 iron', c:165, la:16.3, rpm:7097, cl:.22, sp:.2, len:.95, roll:.24, sd:.04},
-  {k:'8i', n:'8 iron', c:153, la:18.1, rpm:7998, cl:.23, sp:.24, len:.94, roll:.2, sd:.038},
-  {k:'9i', n:'9 iron', c:141, la:20.4, rpm:8647, cl:.24, sp:.28, len:.93, roll:.16, sd:.037},
-  {k:'PW', n:'Pitching wedge', c:128, la:24.2, rpm:9304, cl:.25, sp:.33, len:.92, roll:.12, sd:.036},
-  {k:'GW', n:'Gap wedge', c:113, la:27.5, rpm:9700, cl:.26, sp:.37, len:.91, roll:.1, sd:.036},
-  {k:'SW', n:'Sand wedge', c:97, la:31, rpm:10100, cl:.27, sp:.42, len:.9, roll:.08, sd:.037},
-  {k:'LW', n:'Lob wedge', c:78, la:35, rpm:10400, cl:.28, sp:.46, len:.89, roll:.06, sd:.04},
+  {k:'Dr', n:'Driver', c:282, la:10.9, rpm:2686, cl:.16, sp:.0, len:1.12, wood:1, roll:.5, sd:.06},
+  {k:'3W', n:'3 wood', c:245, la:9.4, rpm:3655, cl:.17, sp:.05, len:1.07, wood:1, roll:.45, sd:.055},
+  {k:'5W', n:'5 wood', c:232, la:10.2, rpm:4350, cl:.18, sp:.08, len:1.04, wood:1, roll:.4, sd:.05},
+  {k:'4H', n:'4 hybrid', c:222, la:10.8, rpm:4437, cl:.19, sp:.1, len:1.0, wood:1, roll:.36, sd:.05},
+  {k:'5i', n:'5 iron', c:200, la:12.1, rpm:5361, cl:.2, sp:.14, len:.97, roll:.32, sd:.045},
+  {k:'6i', n:'6 iron', c:188, la:14.1, rpm:6231, cl:.21, sp:.17, len:.96, roll:.28, sd:.043},
+  {k:'7i', n:'7 iron', c:176, la:16.3, rpm:7097, cl:.22, sp:.2, len:.95, roll:.24, sd:.04},
+  {k:'8i', n:'8 iron', c:164, la:18.1, rpm:7998, cl:.23, sp:.24, len:.94, roll:.2, sd:.038},
+  {k:'9i', n:'9 iron', c:151, la:20.4, rpm:8647, cl:.24, sp:.28, len:.93, roll:.16, sd:.037},
+  {k:'PW', n:'Pitching wedge', c:138, la:24.2, rpm:9304, cl:.25, sp:.33, len:.92, roll:.12, sd:.036},
+  {k:'GW', n:'Gap wedge', c:124, la:27.5, rpm:9700, cl:.26, sp:.37, len:.91, roll:.1, sd:.036},
+  {k:'SW', n:'Sand wedge', c:109, la:31, rpm:10100, cl:.27, sp:.42, len:.9, roll:.08, sd:.037},
+  {k:'LW', n:'Lob wedge', c:92, la:35, rpm:10400, cl:.28, sp:.46, len:.89, roll:.06, sd:.04},
   {k:'Pt', n:'Putter', c:0, la:0, cl:0, sp:0, len:.86, putter:1}];
 const SWINGS = [{k:'full', n:'Full', p:1, d:'stock'}, {k:'sting', n:'Stinger', p:.9, la:-6, cl:.6, spn:.5, d:'low runner'}, {k:'knock', n:'Knockdown', p:.93, la:-4, cl:.75, spn:.8, d:'low'},
   {k:'34', n:'¾', p:.84, la:2, d:'84%'}, {k:'half', n:'Pitch', p:.62, la:4, d:'½ swing'}, {k:'punch', n:'Punch out', p:.42, la:-9, cl:.4, spn:.3, d:'under trees'},
@@ -1402,7 +1402,7 @@ function lieFactor(lie, club, distToPin){
   if (lie === 7) return {c:club.wood ? .7 : .8, sp:.3, sd:1.5, la:2.5};
   if (lie === 3){ const gs = distToPin < 35; return gs ? {c:.62, sp:.5, sd:1.5, la:6} : {c:club.wood ? .62 : .88, sp:.7, sd:1.25, la:0}; }
   if (lie === 5) return {c:club.k === 'Dr' ? 1 : 1, sp:1, sd:1, la:club.k === 'Dr' ? 1 : 0};
-  return {c:club.k === 'Dr' ? .93 : 1, sp:1, sd:club.k === 'Dr' ? 1.3 : 1, la:0};
+  return {c:club.k === 'Dr' ? .94 : 1, sp:1, sd:club.k === 'Dr' ? 1.35 : 1, la:club.k === 'Dr' ? -2.5 : 0};
 }
 function stockCarry(club, sw){ return club.c*sw.p; }
 const curSpec = () => shotSpec(S.swing, S.height);
@@ -1601,7 +1601,7 @@ function windTxt(w, T){ const mph = Math.round(w.mph); if (mph < 2) return {shor
   return {short:`${mph} mph`, rel:[a, c].filter(Boolean).join(', ') || 'Swirling', ang:Math.atan2(cross, along)}; }
 function arrowSvg(ang){ return `<svg class="wind" viewBox="-10 -10 20 20" style="transform:rotate(${ang*180/Math.PI}deg)"><path d="M0 -8 L6 4 L0 1 L-6 4Z" fill="#ffe27a"/></svg>`; }
 function showCard(){ $('card').classList.remove('hide'); $('shotUI').classList.toggle('hide', S.putt); $('puttUI').classList.toggle('hide', !S.putt); $('bBook').classList.toggle('hide', S.putt); $('bRF').classList.toggle('hide', S.putt); $('bGo').textContent = role === 'caddie' ? (S.putt ? 'Hand him the putter' : 'Hand him the club') : (S.putt ? 'Over the putt' : 'Address the ball');
-  if (!S.putt){ const lf = lieFactor(S.lie, CLUBS[6], 1e9), allow = c => !c.putter && !(c.k === 'Dr' && S.lie !== 5) || (c.putter && (S.lie === 1 || S.lie === 6) && Math.hypot(H.pin[0] - S.ball[0], H.pin[1] - S.ball[2]) < 30);
+  if (!S.putt){ const lf = lieFactor(S.lie, CLUBS[6], 1e9), allow = c => !c.putter && !(c.k === 'Dr' && S.lie !== 5 && S.lie !== 1) || (c.putter && (S.lie === 1 || S.lie === 6) && Math.hypot(H.pin[0] - S.ball[0], H.pin[1] - S.ball[2]) < 30);
     $('clubs').innerHTML = CLUBS.filter(allow).map(c => `<button data-k="${c.k}" class="${c === S.club ? 'on' : ''}">${c.k}<small>${c.putter ? 'putt' : c.c}</small></button>`).join('');
     $('swings').innerHTML = SWINGS.filter(s => !s.sand || S.lie === 3).map(s => `<button data-k="${s.k}" class="${s === S.swing ? 'on' : ''}">${s.n}<small>${s.d}</small></button>`).join('');
     const fixH = FIXH.includes(S.swing.k);
@@ -2399,7 +2399,7 @@ function fpCam(dt){ const RP = REPLAY && shot, B = RP ? shot.start : S.ball, T =
     if (golferV){ /* over the ball: eyes on the ball, glancing to the target while you set up */
       const glance = mode === 'aim' ? 1 : 0, w = S.putt ? .5 : .62, far = Math.min(ad, S.putt ? ad : 160);
       fpV2.set(lerp(B[0], B[0] + T[0]*far, w*glance), lerp(by, ay + (S.putt ? 0 : 1), w*glance), lerp(B[2], B[2] + T[1]*far, w*glance));
-      if (!glance){ /* look a little up the shaft so your hands and the grip are in the picture, not just the ball */ const hL = golfer.B.L_hand.getWorldPosition(fpE.clone()), k = S.putt ? .12 : .18; fpV2.lerp(hL, k); } }
+      if (!glance){ /* look a little up the shaft so your hands and the grip are in the picture, not just the ball */ const hL = golfer.B.L_hand.getWorldPosition(fpE.clone()), k = S.putt ? .2 : .3; fpV2.lerp(hL, k); } }
     else { const far = Math.min(ad, S.putt ? ad : 140), w = S.putt ? .45 : .3; fpV2.set(lerp(B[0], B[0] + T[0]*far, w), lerp(by + .6, ay, w), lerp(B[2], B[2] + T[1]*far, w)); } }
   else { /* follow the ball like a person would: eyes lead it a little toward where it is going */
     const p = shot ? ballAt(Math.max(0, shot.t)) : B, L = shot && shot.sim.landed ? shot.sim.landed : [p[0], p[2]]; const lead = shot && !shot.putt ? .12 : .3;
@@ -2672,8 +2672,8 @@ function dressUp(A, c){
 const HANDS = (() => {
   const U = THREE.BufferGeometryUtils, GR = .0118;
   function build(lead){ const parts = [], sgn = lead ? 1 : -1;
-    const fing = [[.0068, .024], [.0072, .0085], [.0069, -.0075], [.006, -.022]]; /* tube radius, height on the grip */
-    for (const [fr, y] of fing){ const R = GR + fr*.95, arc = 4.95, g = new THREE.TorusGeometry(R, fr, 7, 18, arc); g.rotateX(Math.PI/2); g.rotateY(-(Math.PI*2 - arc)/2 + Math.PI); g.rotateY(Math.PI); g.translate(0, y, 0); parts.push(g);
+    const fing = [[.0069, .0205], [.0073, .0068], [.007, -.0066], [.0062, -.0194]]; /* tube radius, height on the grip */
+    for (const [fr, y] of fing){ const R = GR + fr*.95, arc = 4.95, g = new THREE.TorusGeometry(R, fr, 10, 26, arc); g.rotateX(Math.PI/2); g.rotateY(-(Math.PI*2 - arc)/2 + Math.PI); g.rotateY(Math.PI); g.translate(0, y, 0); parts.push(g);
       for (const a of [(Math.PI*2 - arc)/2, -(Math.PI*2 - arc)/2]){ const k = new THREE.SphereGeometry(fr*1.02, 8, 6); k.translate(Math.cos(a)*R, y, -Math.sin(a)*R); parts.push(k); }
       /* the knuckle ridge on the back of the fingers */
       const kn = new THREE.SphereGeometry(fr*1.12, 8, 6); kn.translate(-R*.92, y, 0); parts.push(kn); }
@@ -2682,8 +2682,8 @@ const HANDS = (() => {
     const th = new THREE.CapsuleGeometry(.0078, .032, 4, 8); th.rotateZ(.12*sgn); th.translate(.004, .017, .018*sgn); parts.push(th);
     const tt = new THREE.SphereGeometry(.008, 8, 6); tt.translate(.002, .039, .017*sgn); parts.push(tt);
     const g = U.mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p).map(p => { p.deleteAttribute('uv'); return p; }), false); g.computeVertexNormals(); return g; }
-  const glove = new THREE.MeshPhysicalMaterial({color:'#f4f2ea', roughness:.62, sheen:.5, sheenRoughness:.6, sheenColor:new THREE.Color('#ffffff')});
-  const skin = new THREE.MeshPhysicalMaterial({color:'#d9a066', roughness:.5, sheen:.35, sheenRoughness:.5, sheenColor:new THREE.Color('#ff9a7a'), clearcoat:.1, clearcoatRoughness:.5});
+  const glove = new THREE.MeshPhysicalMaterial({color:'#f4f2ea', emissive:'#2a2a26', roughness:.62, sheen:.5, sheenRoughness:.6, sheenColor:new THREE.Color('#ffffff')});
+  const skin = new THREE.MeshPhysicalMaterial({color:'#dfa872', emissive:'#3a2010', roughness:.5, sheen:.35, sheenRoughness:.5, sheenColor:new THREE.Color('#ff9a7a'), clearcoat:.1, clearcoatRoughness:.5});
   const L = new THREE.Mesh(build(true), glove), R = new THREE.Mesh(build(false), skin); for (const m of [L, R]){ m.castShadow = true; m.visible = false; }
   const uHide = dressUp(golfer, {upper:'#f4f4f2', sole:'#33363c', lace:'#1f3d66', accent:'#1f3d66', collar:'#1f3d66'});
   dressUp(caddieA, {upper:'#3b3934', sole:'#17171a', lace:'#26251f', accent:'#1f5a33', collar:'#1f5a33'});
@@ -2706,6 +2706,7 @@ function handsTick(){ const cg = GS && GS.club && clubGs[GS.club.k]; let on = !!
     if (len < .005 || len > .22){ m.visible = false; continue; }
     m.position.copy(a); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.divideScalar(len)); m.scale.set(1, len, 1); } }
 window.__hands = HANDS; window.__hd = () => { const cg = clubGs[GS.club.k]; cg.updateMatrixWorld(); return [golfer.handWorld('L').distanceTo(cg.position), golfer.handWorld('R').distanceTo(cg.localToWorld(new THREE.Vector3(0, .085, 0)))].map(v => +v.toFixed(3)); };
+window.__phys = {simulate, CLUBS, SWINGS, speedFor, shotRpm, get H(){ return H; }, YD};
 
 /* ======================= rangefinder =======================
    Hold it up to your eye from behind the ball: a zoomed view with a reticle. Drag to aim; it reads the distance to
