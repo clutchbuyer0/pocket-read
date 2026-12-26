@@ -412,7 +412,7 @@ terrMat.onBeforeCompile = sh => {
     float fw = smoothstep(.15, .9, K.r), fr = smoothstep(.45, .75, K.r)*(1. - smoothstep(.75, .95, K.r));
     c = mix(c, fair, fw); c = mix(c, fringe, fr*(1. - K.g)); c = mix(c, grn, smoothstep(.3, .8, K.g)); c = mix(c, sand, smoothstep(.35, .7, K.b)); c = mix(c, s2l(vec3(.36, .3, .2))*.55, sEdge*.75);
     float grassy = 1. - smoothstep(.3, .7, K.b);
-    c *= 1. + (blade - .5)*.28*near*grassy*(1. - .7*K.g) + (n3 - .5)*.08;
+    c *= 1. + (blade - .5)*.16*near*grassy*(1. - .7*K.g) + (n3 - .5)*.05;
     c *= 1. - .3*uWet; diffuseColor.rgb = c;`)
   .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
     roughnessFactor = mix(.92, .8, smoothstep(.3,.8,K.g)); roughnessFactor = mix(roughnessFactor, 1., smoothstep(.35,.7,K.b)); roughnessFactor = mix(roughnessFactor, .9, uWet*.6);`)
@@ -2284,7 +2284,7 @@ function later(fn, ms){ setTimeout(() => { if (REPLAY) REPLAY.after = fn; else f
 function replayWorthy(res){ if (!shot || !shot.sim) return false; if (window.__rpAny) return true; const sim = shot.sim, L = sim.pts[sim.pts.length - 1], dp = Math.hypot(H.pin[0] - L[0], H.pin[1] - L[2]), dist = Math.hypot(L[0] - shot.start[0], L[2] - shot.start[2]);
   if (res.type === 'holed') return !shot.putt || (dist > 4.5 && S.strokes <= H.par); return !shot.putt && dp < 3.2 && dist > 25; }
 function replayStart(){ if (!shot || REPLAY) return; const sh = shot;
-  REPLAY = {t: sh.putt ? -.5 : -.9, end:sh.sim.T + (sh.putt ? .9 : 1.2), after:null, t0:sh.t, cut:sh.cutDone};
+  REPLAY = {t: sh.putt ? -.5 : VIEW !== 'tv' ? -.3 : -.9, end:sh.sim.T + (sh.putt ? .9 : 1.2), after:null, t0:sh.t, cut:sh.cutDone};
   sh.cutDone = false; placeGolfer(sh.start, sh.T, sh.club, sh.putt); ballM.visible = true; tracer.visible = !sh.putt;
   camC.p.copy(sh.cam0); camT.p.copy(sh.cam0); camMode = 'flight';
   $('replayTag').classList.remove('hide'); $('skip').classList.remove('hide'); }
@@ -2379,7 +2379,7 @@ canvas.addEventListener('pointerdown', () => { if (WALK && WALK.t > .3) walkEnd(
 let VIEW = store.get('view', 'tv'); const VIEWS = {tv:'TV', golfer:"Golfer's eyes", caddie:"Caddie's eyes"};
 const FP = {eye:new THREE.Vector3(), look:new THREE.Vector3(), on:false, hid:null, fov:0, ballSeen:0};
 const fpV = new THREE.Vector3(), fpV2 = new THREE.Vector3(), fpE = new THREE.Vector3();
-function fpActive(){ return VIEW !== 'tv' && S && H && !REPLAY && !WALK && (camMode === 'caddie' || camMode === 'flight') && ['aim', 'address', 'flight', 'roll', 'wait'].includes(mode); }
+function fpActive(){ return VIEW !== 'tv' && S && H && !WALK && (camMode === 'caddie' || camMode === 'flight') && ['aim', 'address', 'flight', 'roll', 'wait'].includes(mode); }
 function fpHide(who){ if (FP.hid === who) return; fpShowAll(); FP.hid = who; if (!who) return;
   const A = who === 'caddie' ? caddieA : golfer; A.root.traverse(o => { if (o.isMesh && o.visible){ (FP.hidList || (FP.hidList = [])).push(o); o.visible = false; } });
   if (who === 'golferF') return; /* full swings: his own legs and arms would fill the view, so you see just the club (a separate model) and the ball */
@@ -2387,17 +2387,18 @@ function fpHide(who){ if (FP.hid === who) return; fpShowAll(); FP.hid = who; if 
 function fpShowAll(){ if (FP.hidList) for (const o of FP.hidList) o.visible = true; FP.hidList = null; FP.hid = null; }
 /* eye point: just in front of the face, from the head bone */
 function eyeOf(A, fwd){ return A.B.head.localToWorld(fpE.set(0, .055, fwd)); }
-function fpCam(dt){ const B = S.ball, T = shotDir(), a = S.aim || H.pin, flying = mode === 'flight' || mode === 'roll' || mode === 'wait';
-  const golferV = VIEW === 'golfer'; fpHide(golferV ? (S.putt ? 'golfer' : 'golferF') : 'caddie');
+function fpCam(dt){ const RP = REPLAY && shot, B = RP ? shot.start : S.ball, T = RP ? shot.T : shotDir(), a = RP ? [shot.start[0] + shot.T[0]*60, shot.start[2] + shot.T[1]*60] : S.aim || H.pin, flying = RP ? REPLAY.t > .02 : mode === 'flight' || mode === 'roll' || mode === 'wait';
+  const golferV = VIEW === 'golfer'; fpHide(golferV ? (S.putt && !(RP && shot.putt === false) ? 'golfer' : (!RP && (mode === 'aim' || (mode === 'address' && SWG.ph === 'addr'))) ? 'golfer' : (RP && shot.putt) ? 'golfer' : 'golferF') : 'caddie');
   if (!golferV){ caddieA.root.visible = true; caddiePlace(B, T, performance.now()/1000); bag.visible = false; /* the bag stands right at your hip: from your own eyes it would fill the corner of the screen */ }
   golfer.root.updateMatrixWorld(true); caddieA.root.updateMatrixWorld(true);
-  const e = eyeOf(golferV ? golfer : caddieA, golferV ? .13 : .12); treeClear(e.x, e.z);
+  const e = eyeOf(golferV ? golfer : caddieA, golferV ? .07 : .12); treeClear(e.x, e.z);
   /* what you look at */
   const by = B[1], ax = a[0], az = a[1], ay = H.height(ax, az);
   if (!flying){ const ad = Math.hypot(ax - B[0], az - B[2]);
     if (golferV){ /* over the ball: eyes on the ball, glancing to the target while you set up */
       const glance = mode === 'aim' ? 1 : 0, w = S.putt ? .5 : .62, far = Math.min(ad, S.putt ? ad : 160);
-      fpV2.set(lerp(B[0], B[0] + T[0]*far, w*glance), lerp(by, ay + (S.putt ? 0 : 1), w*glance), lerp(B[2], B[2] + T[1]*far, w*glance)); }
+      fpV2.set(lerp(B[0], B[0] + T[0]*far, w*glance), lerp(by, ay + (S.putt ? 0 : 1), w*glance), lerp(B[2], B[2] + T[1]*far, w*glance));
+      if (!glance){ /* look a little up the shaft so your hands and the grip are in the picture, not just the ball */ const hL = golfer.B.L_hand.getWorldPosition(fpE.clone()), k = S.putt ? .3 : .5; fpV2.lerp(hL, k); } }
     else { const far = Math.min(ad, S.putt ? ad : 140), w = S.putt ? .45 : .3; fpV2.set(lerp(B[0], B[0] + T[0]*far, w), lerp(by + .6, ay, w), lerp(B[2], B[2] + T[1]*far, w)); } }
   else { /* follow the ball like a person would: eyes lead it a little toward where it is going */
     const p = shot ? ballAt(Math.max(0, shot.t)) : B, L = shot && shot.sim.landed ? shot.sim.landed : [p[0], p[2]]; const lead = shot && !shot.putt ? .12 : .3;
@@ -2623,6 +2624,8 @@ function ballOnMesh(){ if (!H || !H.h || !ballM.visible) return; const p = ballM
   const m = Math.max(g, (H.meshSt || 1) > 1 ? meshY(p.x, p.z) : g) + BR*s; if (m > p.y) p.y = m; }
 window.__mesh = {meshY, ballOnMesh};
 window.__prep = () => prepareShot(); window.__ql = () => QL;
+window.__addr = () => enterAddress();
+window.__fpdbg = () => { const e = eyeOf(golfer, .07), h = golfer.B.L_hand.getWorldPosition(new THREE.Vector3()), b = S.ball; return JSON.stringify({eye:[e.x,e.y,e.z].map(v=>+v.toFixed(2)), hand:[h.x,h.y,h.z].map(v=>+v.toFixed(2)), ball:b.map(v=>+v.toFixed(2)), fov:cam.fov.toFixed(0), look:[camC.l.x,camC.l.y,camC.l.z].map(v=>+v.toFixed(2)), T:shotDir()}); };
 
 /* ======================= rangefinder =======================
    Hold it up to your eye from behind the ball: a zoomed view with a reticle. Drag to aim; it reads the distance to
@@ -2704,18 +2707,24 @@ function mocPose(st){
   for (let j=0;j<17;j++){ Bn[j].quaternion.copy(a.q[j]); if (b) Bn[j].quaternion.slerp(b.q[j], t); }
   r.updateMatrixWorld(true);
   const club = GS.club, cg = clubGs[club.k], hd = golfer.B.L_hand, tw = V3(T[0], 0, T[1]);
+  /* the recorded hands sit tight to the body: at address they move out toward the ball (a steeper, more natural shaft),
+     and at the top they go up and away from the head instead of beside the ear */
+  const hOff = (() => { const M0 = mocClip(), f0 = b ? lerp(st.f, st.f2, t) : st.f, fw0 = V3(Math.sin(yaw), 0, Math.cos(yaw)), o = V3(); if (GS.putt) return o.addScaledVector(fw0, .04);
+    const wA = 1 - smooth(1, M0.top*.75, f0), wT0 = smooth(M0.top*.5, M0.top - 1, f0)*(1 - smooth(M0.top + 1, M0.imp - 1, f0));
+    o.addScaledVector(fw0, .13*wA - .14*wT0).add(V3(0, .05*wA + .08*wT0, 0)).addScaledVector(tw, -.04*wT0); return o; })();
+  const handW = () => golfer.handWorld('L').add(hOff);
   const clip = mocClip(); if (GS.mClip && GS.mClip !== clip && st.f === 0 && !b){ GS.mClip = clip; GS.mRel = null;
     for (let i=0;i<5;i++){ const h = mocPose(st); GS.root[0] += GS.B[0] - h.x; GS.root[2] += GS.B[2] - h.z; GS.root[1] = H.height(GS.root[0], GS.root[2]); } }
   GS.mClip = clip;
   if ((st.f === 0 && !b) || !GS.mRel){
-    const gw = golfer.handWorld('L'), gy = gw.y - (GS.B[1] - BR + .03), L = club.len + .02, ph = Math.asin(clamp(gy/L, .55, .985));
+    const gw = handW(), gy = gw.y - (GS.B[1] - BR + .03), L = club.len + .02, ph = Math.asin(clamp(gy/L, .55, .985));
     GS.ph = ph; setClubLie(cg, club.len, ph);
     const fw = V3(Math.sin(yaw), 0, Math.cos(yaw)), dw = fw.multiplyScalar(Math.cos(ph)).add(V3(0, -Math.sin(ph), 0)).addScaledVector(tw, GS.putt ? -.03 : -.08).normalize();
     const zAx = tw.clone().addScaledVector(dw, -tw.dot(dw)).normalize(), xAx = new THREE.Vector3().crossVectors(dw, zAx).normalize();
     const cw = new THREE.Matrix4().makeBasis(xAx, dw, zAx).setPosition(gw);
     GS.mRel = golfer.B.L_fore.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(new THREE.Quaternion().setFromRotationMatrix(cw)); }
   /* the club rides with the lead forearm (the recorded wrists hold no club), plus a modelled wrist hinge */
-  const fo = golfer.B.L_fore; cg.position.copy(golfer.handWorld('L')); cg.quaternion.copy(fo.getWorldQuaternion(new THREE.Quaternion())).multiply(GS.mRel);
+  const fo = golfer.B.L_fore; cg.position.copy(handW()); cg.quaternion.copy(fo.getWorldQuaternion(new THREE.Quaternion())).multiply(GS.mRel);
   { const M = mocClip(), fe = b ? lerp(st.f, st.f2, t) : st.f, ftop = Math.min(M.top, st.top || M.top), pr = ftop/M.top;
     let h = fe <= ftop ? smooth(1, M.top - 3, fe)*pr : fe <= M.imp ? pr*(1 - smooth(lerp(ftop, M.imp, .45), M.imp, fe)) : .8*smooth(M.imp + 3, M.imp + 12, fe);
     h *= M.hg; if (h > 0){ const fd = hd.getWorldPosition(V3()).sub(fo.getWorldPosition(V3())).normalize(), sh = V3(0, 1, 0).applyQuaternion(cg.quaternion), ax = new THREE.Vector3().crossVectors(fd, sh);
