@@ -1295,28 +1295,24 @@ function ac(){ if (!AC){ try { AC = new (window.AudioContext || window.webkitAud
 function noise(dur, f0, q, vol, type = 'bandpass'){ const a = ac(); if (!a || muted) return; const n = Math.floor(a.sampleRate*dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i=0;i<n;i++) d[i] = (Math.random()*2 - 1)*Math.pow(1 - i/n, 3);
   const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = type; f.frequency.value = f0; f.Q.value = q; const g = a.createGain(); g.gain.value = vol; s.connect(f); f.connect(g); g.connect(a.destination); s.start(); }
 function tone(f, dur, vol, type = 'sine', f2){ const a = ac(); if (!a || muted) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; if (f2) o.frequency.exponentialRampToValueAtTime(f2, a.currentTime + dur); g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + dur); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + dur); }
-/* the ball dropping into the cup: a hollow plastic clunk off the liner, a few quick rattles as it settles
-   (each shorter and softer), and a dull thud as it comes to rest on the bottom */
-function cupSound(){ const a = ac(); if (!a || muted) return; const t0 = a.currentTime + .01, out = a.createGain(); out.gain.value = .7; out.connect(a.destination);
-  const nb = (dur) => { const n = Math.floor(a.sampleRate*dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i=0;i<n;i++) d[i] = Math.random()*2 - 1; return b; };
-  const hit = (t, v, hollow) => {
-    /* the click of contact */
-    const c = a.createBufferSource(); c.buffer = nb(.012); const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2600; const cg = a.createGain();
-    cg.gain.setValueAtTime(v*.55, t); cg.gain.exponentialRampToValueAtTime(.0001, t + .012); c.connect(hp); hp.connect(cg); cg.connect(out); c.start(t);
-    /* the plastic liner ringing: a few modes that die away fast */
-    for (const [f, k, dec] of [[760, 1, .07], [1240, .6, .05], [1880, .35, .035], [2950, .2, .02]]){ const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f*(1 + (Math.random() - .5)*.03);
-      g.gain.setValueAtTime(v*k*.32*hollow, t); g.gain.exponentialRampToValueAtTime(.0001, t + dec*hollow + .01); o.connect(g); g.connect(out); o.start(t); o.stop(t + dec*hollow + .03); }
-    /* a little hollow air in the cup */
-    const r = a.createBufferSource(); r.buffer = nb(.06); const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 950; bp.Q.value = 7; const rg = a.createGain();
-    rg.gain.setValueAtTime(v*.5, t); rg.gain.exponentialRampToValueAtTime(.0001, t + .06); r.connect(bp); bp.connect(rg); rg.connect(out); r.start(t); };
-  /* first strike on the liner wall, then the settling rattles */
-  [[0, 1, 1.3], [.088, .55, 1], [.142, .34, .8], [.178, .2, .6], [.2, .11, .5]].forEach(([dt, v, h]) => hit(t0 + dt, v, h));
-  /* resting on the bottom: a soft low thud */
-  const o = a.createOscillator(), g = a.createGain(), t1 = t0 + .23; o.type = 'sine'; o.frequency.setValueAtTime(160, t1); o.frequency.exponentialRampToValueAtTime(85, t1 + .09);
-  g.gain.setValueAtTime(.0001, t0); g.gain.setValueAtTime(.24, t1); g.gain.exponentialRampToValueAtTime(.0001, t1 + .1); o.connect(g); g.connect(out); o.start(t1); o.stop(t1 + .12);
-  /* a short roll round the bottom of the cup */
-  const rl = a.createBufferSource(); rl.buffer = nb(.16); const lp = a.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = 1100; lp.Q.value = 3; const lg = a.createGain();
-  lg.gain.setValueAtTime(.0001, t0); lg.gain.setValueAtTime(.06, t1); lg.gain.exponentialRampToValueAtTime(.0001, t1 + .16); rl.connect(lp); lp.connect(lg); lg.connect(out); rl.start(t1); }
+/* the ball dropping into the cup. Built like a real one: every contact is a sharp click that rings the cup's own
+   resonances (a plastic liner sitting in the ground: a woody "tock" low down and a hollow ring above it), and the
+   ball bounces on the bottom with the gaps shrinking each time, then rattles round and settles. */
+function cupSound(){ const a = ac(); if (!a || muted) return; const t0 = a.currentTime + .01, out = a.createGain(); out.gain.value = 2.6;
+  /* the cup cavity: a very short feedback echo gives the hollow, boxed-in colour */
+  const dl = a.createDelay(.05), fb = a.createGain(), dry = a.createGain(), wet = a.createGain(); dl.delayTime.value = .0023; fb.gain.value = .42; wet.gain.value = .55; dry.gain.value = 1;
+  const bus = a.createGain(); bus.connect(dry); bus.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); dry.connect(out); wet.connect(out); out.connect(a.destination);
+  const modes = [[430, 18, 1], [980, 22, .8], [1610, 26, .55], [2380, 30, .35], [3550, 34, .2]].map(([f, q, g]) => { const b = a.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const gg = a.createGain(); gg.gain.value = g*3.2; b.connect(gg); gg.connect(bus); return b; });
+  const thump = a.createBiquadFilter(); thump.type = 'lowpass'; thump.frequency.value = 260; const tg = a.createGain(); tg.gain.value = 1.2; thump.connect(tg); tg.connect(bus);
+  const nb = dur => { const n = Math.max(8, Math.floor(a.sampleRate*dur)), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i=0;i<n;i++) d[i] = (Math.random()*2 - 1)*Math.pow(1 - i/n, 2); return b; };
+  const hit = (t, v, low) => { const src = a.createBufferSource(); src.buffer = nb(.004 + .004*v); const g = a.createGain(); g.gain.value = v; src.connect(g);
+    for (const m of modes) g.connect(m); if (low) g.connect(thump);
+    const ck = a.createBiquadFilter(); ck.type = 'highpass'; ck.frequency.value = 3800; const cg = a.createGain(); cg.gain.value = v*.35; g.connect(ck); ck.connect(cg); cg.connect(out); src.start(t); };
+  /* the drop: it catches the far wall of the liner, falls to the bottom, then bounces with shrinking gaps */
+  hit(t0, .9, false); let t = t0 + .045, gap = .085, v = 1;
+  for (let k = 0; k < 7; k++){ hit(t, v, true); t += gap; gap *= .66; v *= .58; }
+  /* rattling round the bottom as it settles */
+  for (let k = 0; k < 5; k++) hit(t + k*.018 + Math.random()*.006, .08*(1 - k/6), false); }
 const SND = {hit(c){ if (c.putter){ tone(1800, .05, .15, 'triangle'); noise(.03, 3000, 2, .3); } else { noise(.07, c.wood ? 1400 : 2600, 1.2, .9); tone(c.wood ? 520 : 900, .06, .2, 'triangle'); } },
   land(){ noise(.08, 500, .8, .25); }, cup(){ cupSound(); }, splash(){ noise(.6, 900, .5, .6, 'lowpass'); }, tree(){ noise(.35, 2600, .6, .35); },
   clap(){ for (let i=0;i<40;i++) setTimeout(() => noise(.03, 1800 + Math.random()*1500, 1, .12), Math.random()*1400); }};
