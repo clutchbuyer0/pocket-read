@@ -2671,30 +2671,39 @@ function dressUp(A, c){
 const HANDS = (() => {
   const U = THREE.BufferGeometryUtils, GR = .0118;
   function build(lead){ const parts = [], sgn = lead ? 1 : -1;
-    const fing = [[.0084, .029], [.0089, .01], [.0085, -.0095], [.0074, -.027]]; /* tube radius, height on the grip */
+    const fing = [[.0068, .024], [.0072, .0085], [.0069, -.0075], [.006, -.022]]; /* tube radius, height on the grip */
     for (const [fr, y] of fing){ const R = GR + fr*.95, arc = 4.95, g = new THREE.TorusGeometry(R, fr, 7, 18, arc); g.rotateX(Math.PI/2); g.rotateY(-(Math.PI*2 - arc)/2 + Math.PI); g.rotateY(Math.PI); g.translate(0, y, 0); parts.push(g);
       for (const a of [(Math.PI*2 - arc)/2, -(Math.PI*2 - arc)/2]){ const k = new THREE.SphereGeometry(fr*1.02, 8, 6); k.translate(Math.cos(a)*R, y, -Math.sin(a)*R); parts.push(k); }
       /* the knuckle ridge on the back of the fingers */
       const kn = new THREE.SphereGeometry(fr*1.12, 8, 6); kn.translate(-R*.92, y, 0); parts.push(kn); }
-    const palm = new THREE.SphereGeometry(1, 14, 10); palm.scale(.021, .047, .03); palm.translate(.03, 0, 0); parts.push(palm);
-    const heel = new THREE.SphereGeometry(1, 10, 8); heel.scale(.022, .026, .026); heel.translate(.048, -.022, -.004); parts.push(heel);
-    const th = new THREE.CapsuleGeometry(.0092, .038, 4, 8); th.rotateZ(.12*sgn); th.translate(.004, .02, .021*sgn); parts.push(th);
-    const tt = new THREE.SphereGeometry(.0094, 8, 6); tt.translate(.002, .046, .02*sgn); parts.push(tt);
+    const palm = new THREE.SphereGeometry(1, 14, 10); palm.scale(.018, .04, .026); palm.translate(.026, 0, 0); parts.push(palm);
+    const heel = new THREE.SphereGeometry(1, 10, 8); heel.scale(.019, .022, .022); heel.translate(.04, -.02, -.004); parts.push(heel);
+    const th = new THREE.CapsuleGeometry(.0078, .032, 4, 8); th.rotateZ(.12*sgn); th.translate(.004, .017, .018*sgn); parts.push(th);
+    const tt = new THREE.SphereGeometry(.008, 8, 6); tt.translate(.002, .039, .017*sgn); parts.push(tt);
     const g = U.mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p).map(p => { p.deleteAttribute('uv'); return p; }), false); g.computeVertexNormals(); return g; }
   const glove = new THREE.MeshPhysicalMaterial({color:'#f4f2ea', roughness:.62, sheen:.5, sheenRoughness:.6, sheenColor:new THREE.Color('#ffffff')});
   const skin = new THREE.MeshPhysicalMaterial({color:'#d9a066', roughness:.5, sheen:.35, sheenRoughness:.5, sheenColor:new THREE.Color('#ff9a7a'), clearcoat:.1, clearcoatRoughness:.5});
   const L = new THREE.Mesh(build(true), glove), R = new THREE.Mesh(build(false), skin); for (const m of [L, R]){ m.castShadow = true; m.visible = false; }
   const uHide = dressUp(golfer, {upper:'#f4f4f2', sole:'#33363c', lace:'#1f3d66', accent:'#1f3d66', collar:'#1f3d66'});
   dressUp(caddieA, {upper:'#3b3934', sole:'#17171a', lace:'#26251f', accent:'#1f5a33', collar:'#1f5a33'});
-  return {L, R, uHide, on:false}; })();
+  /* wrists: a short tapered piece from the end of each forearm to the heel of its hand, so the two always meet */
+  const wg = new THREE.CylinderGeometry(.019, .024, 1, 12, 1); wg.translate(0, .5, 0);
+  const WL = new THREE.Mesh(wg, glove), WR = new THREE.Mesh(wg, skin); for (const m of [WL, WR]){ m.castShadow = true; m.visible = false; scene.add(m); }
+  return {L, R, WL, WR, uHide, on:false}; })();
 const hV = new THREE.Vector3(), hV2 = new THREE.Vector3();
 function handsTick(){ const cg = GS && GS.club && clubGs[GS.club.k]; let on = !!(cg && cg.visible && golfer.root.visible && golfer.mesh.visible);
   if (on){ cg.updateMatrixWorld(); const gl = cg.position, d = golfer.handWorld('L').distanceTo(gl); if (d > .13) on = false; }
-  HANDS.on = on; HANDS.uHide.value = on ? 1 : 0; HANDS.L.visible = HANDS.R.visible = on; if (!on) return;
+  HANDS.on = on; HANDS.uHide.value = on ? 1 : 0; HANDS.L.visible = HANDS.R.visible = HANDS.WL.visible = HANDS.WR.visible = on; if (!on) return;
   /* each hand sits on the shaft where that arm's grip point actually is, so the wrist and the hand stay joined */
   const yL = clamp(cg.worldToLocal(golfer.handWorld('L')).y + .03, .03, .1), yR = clamp(cg.worldToLocal(golfer.handWorld('R')).y + .03, yL + .078, yL + .1);
   for (const [m, k, y] of [[HANDS.L, 'L', yL], [HANDS.R, 'R', yR]]){ if (m.parent !== cg) cg.add(m);
-    const w = cg.worldToLocal(golfer.B[k + '_hand'].getWorldPosition(hV)); m.position.set(0, y, 0); m.rotation.set(0, Math.atan2(-w.z, w.x), 0); } }
+    const w = cg.worldToLocal(golfer.B[k + '_hand'].getWorldPosition(hV)); m.position.set(0, y, 0); m.rotation.set(0, Math.atan2(-w.z, w.x), 0); }
+  /* join each wrist: from a little up the forearm to the heel of the hand */
+  for (const [m, h, k] of [[HANDS.WL, HANDS.L, 'L'], [HANDS.WR, HANDS.R, 'R']]){ h.updateMatrixWorld();
+    const wr = golfer.B[k + '_hand'].getWorldPosition(hV), el = golfer.B[k + '_fore'] ? golfer.B[k + '_fore'].getWorldPosition(new THREE.Vector3()) : null;
+    const a = el ? wr.clone().lerp(el, .12) : wr.clone(), bb = h.localToWorld(hV2.set(.046, -.026, 0)), dir = bb.clone().sub(a), len = dir.length();
+    if (len < .005 || len > .22){ m.visible = false; continue; }
+    m.position.copy(a); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.divideScalar(len)); m.scale.set(1, len, 1); } }
 window.__hands = HANDS; window.__hd = () => { const cg = clubGs[GS.club.k]; cg.updateMatrixWorld(); return [golfer.handWorld('L').distanceTo(cg.position), golfer.handWorld('R').distanceTo(cg.localToWorld(new THREE.Vector3(0, .085, 0)))].map(v => +v.toFixed(3)); };
 
 /* ======================= rangefinder =======================
@@ -2874,7 +2883,7 @@ function frame(now){
   { const L = ballM.userData.last || (ballM.userData.last = ballM.position.clone()), d = ballM.position.clone().sub(L); const m = d.length();
     if (m > 1e-4 && m < 3){ const ax = new THREE.Vector3(d.z, 0, -d.x); if (ax.lengthSq() > 1e-10){ ax.normalize(); ballM.rotateOnWorldAxis(ax, m/BR); } } L.copy(ballM.position); }
   /* ball size so it reads on screen, flag, shadows */
-  { const d = cam.position.distanceTo(ballM.position); const nearG = H && S && (S.putt || (shot && shot.putt && mode === 'flight') || H.lie(ballM.position.x, ballM.position.z) === 2); ballM.scale.setScalar(Math.max(1, d/26, nearG ? Math.min(2, d/2.8) : 0)); }
+  { const d = cam.position.distanceTo(ballM.position); const nearG = H && S && (S.putt || (shot && shot.putt && mode === 'flight') || H.lie(ballM.position.x, ballM.position.z) === 2); ballM.scale.setScalar(Math.max(1, d/40, nearG ? Math.min(1.35, d/4.5) : 0)); }
   if (H){ const w = H.wind; pinG.getObjectByName('flag').rotation.y = Math.atan2(-Math.cos(w.dir), Math.sin(w.dir)); flagU.uWind.value.set(w.mph, 0); }
   const f = (mode === 'flight' && shot) ? ballM.position : S ? V3(S.ball[0], S.ball[1], S.ball[2]) : camC.l;
   const fx = lerp(f.x, camC.l.x, .3), fz = lerp(f.z, camC.l.z, .3); sun.target.position.set(fx, H ? H.height(fx, fz) : 0, fz); sun.position.copy(sun.target.position).addScaledVector(SUN, 200); sun.target.updateMatrixWorld();
