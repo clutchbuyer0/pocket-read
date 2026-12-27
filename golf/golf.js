@@ -1308,14 +1308,14 @@ function noise(dur, f0, q, vol, type = 'bandpass'){ const a = ac(); if (!a || mu
 function tone(f, dur, vol, type = 'sine', f2){ const a = ac(); if (!a || muted) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; if (f2) o.frequency.exponentialRampToValueAtTime(f2, a.currentTime + dur); g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + dur); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + dur); }
 /* the ball into the cup: it rattles round the plastic liner for a moment (bright quick clicks), then drops and lands
    on the bottom with a hollow thunk, gives a couple of small bounces and settles */
-function cupSound(){ const a = ac(); if (!a || muted) return; const t0 = a.currentTime + .01, out = a.createGain(); out.gain.value = 2.2; out.connect(a.destination);
-  const bank = list => list.map(([f, q, g]) => { const b = a.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const gg = a.createGain(); gg.gain.value = g*3; b.connect(gg); gg.connect(out); return b; });
-  const RIM = bank([[1100, 20, 1], [1900, 24, .8], [2900, 28, .5], [4100, 30, .3]]), CUPB = bank([[640, 14, .9], [1380, 18, 1], [2250, 22, .6], [3300, 26, .35]]);
-  const body = a.createBiquadFilter(); body.type = 'lowpass'; body.frequency.value = 320; const bgn = a.createGain(); bgn.gain.value = .9; body.connect(bgn); bgn.connect(out);
+function cupSound(){ const a = ac(); if (!a || muted) return; const t0 = a.currentTime + .01, out = a.createGain(); out.gain.value = 3.2; out.connect(a.destination);
+  const bank = list => list.map(([f, q, g]) => { const b = a.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const gg = a.createGain(); gg.gain.value = g*1.6; b.connect(gg); gg.connect(out); return b; });
+  const RIM = bank([[1500, 2.2, .7], [3200, 2.5, .45]]), CUPB = bank([[520, 1.6, .8], [1150, 2, .55]]);
+  const body = a.createBiquadFilter(); body.type = 'lowpass'; body.frequency.value = 300; const bgn = a.createGain(); bgn.gain.value = 1.4; body.connect(bgn); bgn.connect(out);
   const nb = dur => { const n = Math.max(8, Math.floor(a.sampleRate*dur)), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i=0;i<n;i++) d[i] = (Math.random()*2 - 1)*Math.pow(1 - i/n, 2); return b; };
-  const hit = (t, v, modes, low) => { const src = a.createBufferSource(); src.buffer = nb(.003 + .005*v); const g = a.createGain(); g.gain.value = v; src.connect(g);
+  const hit = (t, v, modes, low) => { const src = a.createBufferSource(); src.buffer = nb(.006 + .01*v); const g = a.createGain(); g.gain.value = v; src.connect(g);
     for (const m of modes) g.connect(m); if (low) g.connect(body);
-    const ck = a.createBiquadFilter(); ck.type = 'highpass'; ck.frequency.value = 4500; const cg = a.createGain(); cg.gain.value = v*.3; g.connect(ck); ck.connect(cg); cg.connect(out); src.start(t); };
+    const ck = a.createBiquadFilter(); ck.type = 'highpass'; ck.frequency.value = 3800; const cg = a.createGain(); cg.gain.value = v*.12; g.connect(ck); ck.connect(cg); cg.connect(out); src.start(t); };
   /* round the liner */
   [[0, .55], [.045, .45], [.082, .48], [.114, .38], [.141, .3]].forEach(([dt, v]) => hit(t0 + dt + Math.random()*.004, v, RIM, false));
   /* drop: thunk on the bottom, small bounces, settle */
