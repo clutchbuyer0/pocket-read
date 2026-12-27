@@ -1,6 +1,6 @@
 /* Pocket Read: Caddie. You carry the bag; the golfer hits what you hand him. Three.js, procedural course. */
 import * as THREE from '../vendor/three.bundle.js';
-import {Athlete, primeBodies} from '../shared/athlete.js?v=f8419b37';
+import {Athlete, primeBodies, surfaceNets, sdEll, sdRoundCone} from '../shared/athlete.js?v=f8419b37';
 await primeBodies();
 
 const $ = id => document.getElementById(id);
@@ -2714,18 +2714,27 @@ function dressUp(A, c){
   return uHide; }
 const HANDS = (() => {
   const U = THREE.BufferGeometryUtils, GR = .0118;
-  function build(lead){ const parts = [], sgn = lead ? 1 : -1;
-    const fing = [[.0069, .0205], [.0073, .0068], [.007, -.0066], [.0062, -.0194]]; /* tube radius, height on the grip */
-    for (const [fr, y] of fing){ const R = GR + fr*.95, arc = 4.95, g = new THREE.TorusGeometry(R, fr, 10, 26, arc); g.rotateX(Math.PI/2); g.rotateY(-(Math.PI*2 - arc)/2 + Math.PI); g.rotateY(Math.PI); g.translate(0, y, 0); parts.push(g);
-      for (const a of [(Math.PI*2 - arc)/2, -(Math.PI*2 - arc)/2]){ const k = new THREE.SphereGeometry(fr*1.02, 8, 6); k.translate(Math.cos(a)*R, y, -Math.sin(a)*R); parts.push(k); }
-      /* the knuckle ridge on the back of the fingers */
-      const kn = new THREE.SphereGeometry(fr*1.12, 8, 6); kn.translate(-R*.92, y, 0); parts.push(kn); }
-    const palm = new THREE.SphereGeometry(1, 14, 10); palm.scale(.018, .04, .026); palm.translate(.026, 0, 0); parts.push(palm);
-    const heel = new THREE.SphereGeometry(1, 10, 8); heel.scale(.019, .022, .022); heel.translate(.04, -.02, -.004); parts.push(heel);
-    const th = new THREE.CapsuleGeometry(.0078, .032, 4, 8); th.rotateZ(.12*sgn); th.translate(.004, .017, .018*sgn); parts.push(th);
-    const tt = new THREE.SphereGeometry(.008, 8, 6); tt.translate(.002, .039, .017*sgn); parts.push(tt);
-    const g = U.mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p).map(p => { p.deleteAttribute('uv'); return p; }), false); g.computeVertexNormals(); return g; }
-  const glove = new THREE.MeshPhysicalMaterial({color:'#f4f2ea', emissive:'#2a2a26', roughness:.62, sheen:.5, sheenRoughness:.6, sheenColor:new THREE.Color('#ffffff')});
+  /* each hand is one smooth surface (a signed-distance sculpt meshed like the body): four fingers curled round the
+     grip and blended into the palm, knuckles on the back, the thumb down the shaft */
+  function build(lead){ const sgn = lead ? 1 : -1, P = [];
+    const add = (f, k) => P.push({f, k});
+    const gapA = .62;
+    const finger = (yc, fr, R) => add((x, y, z) => { const dy = y - yc, th = Math.atan2(z, x);
+      if (Math.abs(th) < gapA){ /* the open side (fingertips): round caps */ const a = th >= 0 ? gapA : -gapA, cx = Math.cos(a)*R, cz = Math.sin(a)*R; return Math.hypot(x - cx, dy, z - cz) - fr*.92; }
+      return Math.hypot(Math.hypot(x, z) - R, dy) - fr*(1 + .1*Math.max(0, -Math.cos(th))); }, .0024);
+    const knuckle = (yc, fr, R) => add((x, y, z) => sdEll(x, y, z, [-R*.96, yc, -.002*sgn], [fr*1.05, fr*1.12, fr*1.25]), .003);
+    const fing = [[.0205, .0071], [.0068, .0076], [-.0066, .0073], [-.0194, .0064]];
+    for (const [y, fr] of fing){ finger(y, fr, GR + fr*.92); knuckle(y, fr, GR + fr*.92); }
+    /* palm and the heel of the hand, sitting against the fingertips on the open side */
+    add((x, y, z) => sdEll(x, y, z, [.027, -.001, 0], [.017, .041, .027]), .012);
+    add((x, y, z) => sdEll(x, y, z, [.04, -.021, -.003*sgn], [.018, .022, .022]), .012);
+    /* back of the hand over the knuckles */
+    add((x, y, z) => sdEll(x, y, z, [-.0015, .002, 0], [.019, .035, .025]), .012);
+    /* thumb: down the shaft on the front */
+    add((x, y, z) => sdRoundCone(x, y, z, [.012, -.002, .02*sgn], [.004, .036, .015*sgn], .0092, .0076), .008);
+    const r = surfaceNets(P, .0021, [-.045, -.05, -.045], [.068, .062, .048]);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(r.nrm, 3)); g.setIndex(r.idx); return g; }
+  const glove = new THREE.MeshPhysicalMaterial({color:'#e9e8e2', emissive:'#1c1c1a', roughness:.7, sheen:.5, sheenRoughness:.6, sheenColor:new THREE.Color('#ffffff')});
   const skin = new THREE.MeshPhysicalMaterial({color:'#dfa872', emissive:'#3a2010', roughness:.5, sheen:.35, sheenRoughness:.5, sheenColor:new THREE.Color('#ff9a7a'), clearcoat:.1, clearcoatRoughness:.5});
   const L = new THREE.Mesh(build(true), glove), R = new THREE.Mesh(build(false), skin); for (const m of [L, R]){ m.castShadow = true; m.visible = false; }
   const uHide = dressUp(golfer, {belt:'#202024', upper:'#f4f4f2', sole:'#33363c', lace:'#1f3d66', accent:'#1f3d66', collar:'#1f3d66'});
