@@ -1306,20 +1306,21 @@ function ac(){ if (!AC){ try { AC = new (window.AudioContext || window.webkitAud
 function noise(dur, f0, q, vol, type = 'bandpass'){ const a = ac(); if (!a || muted) return; const n = Math.floor(a.sampleRate*dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i=0;i<n;i++) d[i] = (Math.random()*2 - 1)*Math.pow(1 - i/n, 3);
   const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = type; f.frequency.value = f0; f.Q.value = q; const g = a.createGain(); g.gain.value = vol; s.connect(f); f.connect(g); g.connect(a.destination); s.start(); }
 function tone(f, dur, vol, type = 'sine', f2){ const a = ac(); if (!a || muted) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; if (f2) o.frequency.exponentialRampToValueAtTime(f2, a.currentTime + dur); g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + dur); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + dur); }
-/* the ball dropping into the cup, timed like the real fall (about an eighth of a second for 4 inches): a light
-   tick as it tips over the edge, a hollow plastic "thunk" when it lands on the bottom, one or two quick small
-   bounces and a short rattle as it settles. Each contact is a click that rings the liner's resonances. */
+/* the ball into the cup: it rattles round the plastic liner for a moment (bright quick clicks), then drops and lands
+   on the bottom with a hollow thunk, gives a couple of small bounces and settles */
 function cupSound(){ const a = ac(); if (!a || muted) return; const t0 = a.currentTime + .01, out = a.createGain(); out.gain.value = 2.2; out.connect(a.destination);
-  const modes = [[640, 14, .9], [1380, 18, 1], [2250, 22, .6], [3300, 26, .35], [4700, 30, .18]].map(([f, q, g]) => { const b = a.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const gg = a.createGain(); gg.gain.value = g*3; b.connect(gg); gg.connect(out); return b; });
-  const body = a.createBiquadFilter(); body.type = 'lowpass'; body.frequency.value = 380; const bgn = a.createGain(); bgn.gain.value = .9; body.connect(bgn); bgn.connect(out);
+  const bank = list => list.map(([f, q, g]) => { const b = a.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const gg = a.createGain(); gg.gain.value = g*3; b.connect(gg); gg.connect(out); return b; });
+  const RIM = bank([[1100, 20, 1], [1900, 24, .8], [2900, 28, .5], [4100, 30, .3]]), CUPB = bank([[640, 14, .9], [1380, 18, 1], [2250, 22, .6], [3300, 26, .35]]);
+  const body = a.createBiquadFilter(); body.type = 'lowpass'; body.frequency.value = 320; const bgn = a.createGain(); bgn.gain.value = .9; body.connect(bgn); bgn.connect(out);
   const nb = dur => { const n = Math.max(8, Math.floor(a.sampleRate*dur)), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i=0;i<n;i++) d[i] = (Math.random()*2 - 1)*Math.pow(1 - i/n, 2); return b; };
-  const hit = (t, v, low) => { const src = a.createBufferSource(); src.buffer = nb(.003 + .005*v); const g = a.createGain(); g.gain.value = v; src.connect(g);
+  const hit = (t, v, modes, low) => { const src = a.createBufferSource(); src.buffer = nb(.003 + .005*v); const g = a.createGain(); g.gain.value = v; src.connect(g);
     for (const m of modes) g.connect(m); if (low) g.connect(body);
     const ck = a.createBiquadFilter(); ck.type = 'highpass'; ck.frequency.value = 4500; const cg = a.createGain(); cg.gain.value = v*.3; g.connect(ck); ck.connect(cg); cg.connect(out); src.start(t); };
-  hit(t0, .28, false);                       /* tipping over the edge */
-  hit(t0 + .13, 1, true);                    /* the thunk on the bottom */
-  hit(t0 + .175, .32, true); hit(t0 + .2, .14, false);   /* small bounces */
-  for (let k = 0; k < 4; k++) hit(t0 + .225 + k*.022 + Math.random()*.006, .07*(1 - k/5), false); }   /* settling rattle */
+  /* round the liner */
+  [[0, .55], [.045, .45], [.082, .48], [.114, .38], [.141, .3]].forEach(([dt, v]) => hit(t0 + dt + Math.random()*.004, v, RIM, false));
+  /* drop: thunk on the bottom, small bounces, settle */
+  const d0 = t0 + .2; hit(d0, 1, CUPB, true); hit(d0 + .045, .32, CUPB, true); hit(d0 + .07, .14, CUPB, false);
+  for (let k = 0; k < 3; k++) hit(d0 + .095 + k*.022 + Math.random()*.006, .07*(1 - k/4), CUPB, false); }
 const SND = {hit(c){ if (c.putter){ tone(1800, .05, .15, 'triangle'); noise(.03, 3000, 2, .3); } else { noise(.07, c.wood ? 1400 : 2600, 1.2, .9); tone(c.wood ? 520 : 900, .06, .2, 'triangle'); } },
   land(){ noise(.08, 500, .8, .25); }, cup(){ cupSound(); }, splash(){ noise(.6, 900, .5, .6, 'lowpass'); }, tree(){ noise(.35, 2600, .6, .35); },
   clap(){ for (let i=0;i<40;i++) setTimeout(() => noise(.03, 1800 + Math.random()*1500, 1, .12), Math.random()*1400); }};
