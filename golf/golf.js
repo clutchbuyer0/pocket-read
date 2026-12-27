@@ -401,22 +401,22 @@ terrMat.onBeforeCompile = sh => {
     varying vec3 vWp; uniform sampler2D uCls; uniform vec4 uBox; uniform float uTime; uniform vec3 uRough; uniform vec3 uDeep; uniform vec3 uSand; uniform float uWet; uniform vec3 uCup;` + GLN)
   .replace('#include <map_fragment>', `
     if (length(vWp.xz - uCup.xz) < ${CUP.toFixed(4)} && abs(vWp.y - uCup.y) < .4) discard;
-    vec2 cuv = (vWp.xz - uBox.xy + .5)/uBox.zw; vec4 K = texture2D(uCls, cuv);
+    vec2 jit = vec2(vn(vWp.xz*.9) - .5, vn(vWp.xz*.9 + 17.) - .5)*.9 + vec2(vn(vWp.xz*3.3) - .5, vn(vWp.xz*3.3 + 5.) - .5)*.25; vec2 cuv = (vWp.xz + jit - uBox.xy + .5)/uBox.zw; vec4 K = texture2D(uCls, cuv);
     float dist = length(vWp - cameraPosition), near = 1. - smoothstep(3., 40., dist);
     float n1 = fbm(vWp.xz*.06), n2 = fbm(vWp.xz*.45), n3 = vn(vWp.xz*3.1), bAA = 1. - smoothstep(.35, 1., max(length(fwidth(vWp.xz*55.)), 0.)), blade = mix(.5, vn(vWp.xz*vec2(48., 17.))*.6 + vn(vWp.xz*vec2(17., 52.) + 5.)*.4, bAA);
     vec3 rough = s2l(uRough)*(.78 + .4*n1)*(.9 + .2*n2); rough = mix(rough, s2l(uRough*vec3(1.4,1.03,1.3)), smoothstep(.55,.8,n1)*.45);
     vec3 deep = s2l(uDeep)*(.8 + .35*n2);
     rough = mix(rough, deep, smoothstep(.5, .9, K.a)*(1. - K.r)*(1. - K.g));
-    float stripe = step(.5, K.a);
-    vec3 fair = s2l(vec3(.33,.52,.18))*(.9 + .14*n1 + .08*n2)*mix(.9, 1.09, stripe);
+    float stripe = smoothstep(.38, .62, K.a);
+    vec3 fair = s2l(vec3(.33,.52,.18))*(.9 + .14*n1 + .08*n2)*mix(.93, 1.06, stripe);
     vec3 fringe = s2l(vec3(.31,.5,.18))*(.92 + .1*n2);
     vec3 grn = s2l(vec3(.31,.56,.2))*(.94 + .08*n1 + .04*n2)*mix(.95, 1.05, stripe);
     float nr2 = 1. - smoothstep(2., 16., dist), rkp = dot(vWp.xz, vec2(.83, .56))*24. + vn(vWp.xz*.35)*9., rk = sin(rkp)*(1. - smoothstep(.25, .9, fwidth(rkp))), gr = mix(.5, vn(vWp.xz*120.), 1. - smoothstep(.35, 1., length(fwidth(vWp.xz*120.))));
-    vec3 sand = s2l(uSand)*(.8 + .12*n2 + .06*n3)*(1. + rk*.04*nr2 + (gr - .5)*.1*near);
+    vec3 sand = s2l(uSand*vec3(.93, .84, .7))*(.66 + .2*n1 + .12*n2 + .06*n3)*(1. + rk*.04*nr2 + (gr - .5)*.1*near); sand *= mix(.72, 1., smoothstep(.45, .95, K.b));
     float sEdge = smoothstep(.22, .4, K.b)*(1. - smoothstep(.48, .66, K.b));
     vec3 c = rough;
     float fw = smoothstep(.15, .9, K.r), fr = smoothstep(.45, .75, K.r)*(1. - smoothstep(.75, .95, K.r));
-    c = mix(c, fair, fw); c = mix(c, fringe, fr*(1. - K.g)); c = mix(c, grn, smoothstep(.3, .8, K.g)); c = mix(c, sand, smoothstep(.35, .7, K.b)); c = mix(c, s2l(vec3(.36, .3, .2))*.55, sEdge*.75);
+    c = mix(c, fair, fw); c = mix(c, fringe, fr*(1. - K.g)); c = mix(c, grn, smoothstep(.3, .8, K.g)); float lip = smoothstep(.06, .26, K.b)*(1. - smoothstep(.3, .42, K.b)); c = mix(c, deep*.72, lip*.7); c = mix(c, sand, smoothstep(.35, .7, K.b)); c = mix(c, s2l(vec3(.36, .3, .2))*.5, sEdge*.8);
     float grassy = 1. - smoothstep(.3, .7, K.b);
     c *= 1. + (blade - .5)*.16*near*grassy*(1. - .7*K.g) + (n3 - .5)*.05;
     c *= 1. - .3*uWet; diffuseColor.rgb = c;`)
@@ -1412,7 +1412,7 @@ function flightCam(t){
     { const P = camT.p, bd = V3(p[0] - P.x, p[1] - P.y, p[2] - P.z), bl = bd.length(); if (bl > 1){ bd.divideScalar(bl); const ld = camT.l.clone().sub(P), ll = ld.length(); ld.divideScalar(ll);
         const lim = (cam.fov*Math.PI/180)*.5*.85, ang = Math.acos(clamp(bd.dot(ld), -1, 1)); if (ang > lim){ const k = 1 - lim/ang; ld.lerp(bd, k).normalize(); camT.l.copy(P).addScaledVector(ld, ll); } } }
     /* and never tip up into empty sky: keep the horizon in the picture (the gold arrow points to a ball above the frame) */
-    { const dx = camT.l.x - camT.p.x, dz = camT.l.z - camT.p.z, hz = Math.hypot(dx, dz), mx = camT.p.y + hz*Math.tan(.3); if (camT.l.y > mx) camT.l.y = mx; }
+    { const dx = camT.l.x - camT.p.x, dz = camT.l.z - camT.p.z, hz = Math.hypot(dx, dz), mx = camT.p.y + hz*Math.tan(.18); if (camT.l.y > mx) camT.l.y = mx; }
     return; }
   const e = sh.lcam || (sh.lcam = (() => { const T = sh.T, rx = -T[1], rz = T[0]; let best = null, bs = -1;
     /* how high the camera must sit to see the landing spot over mounds and bunker lips (and the run-out past it) */
@@ -1548,7 +1548,7 @@ function enterAddress(){ if (mode !== 'aim') return; mode = 'address'; hideCard(
 function leaveAddress(){ if (mode !== 'address') return; $('pad').classList.add('hide'); mode = 'aim'; showCard(); aimVis(true); }
 let FULL = 220, padTop = 200;
 function padLayout(){ FULL = clamp(Hh*.34, 150, 300); padTop = clamp(Hh*.3, 120, Hh - FULL - 90); const trk = $('trk'); trk.style.top = padTop + 'px'; trk.style.height = (FULL*1.2 + 30) + 'px';
-  $('mkFull').style.top = (FULL + 15) + 'px'; $('mkTgt').style.top = (targetP()/PSc()*FULL + 15) + 'px'; $('mkTgt').dataset.t = S.putt ? `${S.pace.n}` : S.swing.k === 'full' ? '' : S.swing.n; $('knob').style.top = '15px'; $('padTxt').textContent = padHelp(); altLayout(); }
+  $('mkFull').style.top = (FULL + 15) + 'px'; $('mkTgt').style.top = (targetP()/PSc()*FULL + 15) + 'px'; $('mkTgt').dataset.t = S.putt ? `${S.pace.n}` : S.swing.k === 'full' ? '' : S.swing.n; $('knob').style.top = '15px'; { const hk = 'help.' + (S.putt ? 'putt.' : '') + swingMode, hn = store.get(hk, 0); $('padTxt').textContent = hn < 3 ? padHelp() : ''; $('padTxt').style.display = hn < 3 ? '' : 'none'; store.set(hk, hn + 1); } altLayout(); }
 /* power scale of the swing track: for a short chip the whole track covers a smaller swing, so the mark sits mid-track instead of a finger-width from the top */
 function PSc(){ return S && !S.putt && S.markP ? clamp(S.markP*1.6, .14, 1) : 1; }
 function knob(y){ $('knob').style.top = (15 + clamp(y, -20, FULL*1.2)) + 'px'; }
@@ -2423,7 +2423,7 @@ function fpActive(){ return VIEW !== 'tv' && S && H && !WALK && (camMode === 'ca
 function fpHide(who){ if (FP.hid === who) return; fpShowAll(); FP.hid = who; if (!who) return;
   const A = who === 'caddie' ? caddieA : golfer; A.root.traverse(o => { if (o.isMesh && o.visible){ (FP.hidList || (FP.hidList = [])).push(o); o.visible = false; } });
   if (who === 'golferF') return; /* full swings: his own legs and arms would fill the view, so you see just the club (a separate model) and the ball */
-  if (who === 'golfer'){ /* keep his arms, hands and the club: you see them below you, like real life */ golfer.mesh.visible = true; FP.hidList = FP.hidList.filter(o => o !== golfer.mesh); for (const o of FP.hidList) if (!golfer.B.head.getObjectById(o.id)) o.visible = true; FP.hidList = FP.hidList.filter(o => golfer.B.head.getObjectById(o.id)); } }
+  /* 'golfer': his body this close to the lens looks blocky, so like the full swing you see the club and his hands on the grip (separate models) and the ball */ }
 function fpShowAll(){ if (FP.hidList) for (const o of FP.hidList) o.visible = true; FP.hidList = null; FP.hid = null; }
 /* eye point: just in front of the face, from the head bone */
 function eyeOf(A, fwd){ return A.B.head.localToWorld(fpE.set(0, .055, fwd)); }
@@ -2735,9 +2735,9 @@ const HANDS = (() => {
   const WL = new THREE.Mesh(wg, glove), WR = new THREE.Mesh(wg, skin); for (const m of [WL, WR]){ m.castShadow = true; m.visible = false; scene.add(m); }
   return {L, R, WL, WR, uHide, on:false}; })();
 const hV = new THREE.Vector3(), hV2 = new THREE.Vector3();
-function handsTick(){ const cg = GS && GS.club && clubGs[GS.club.k]; let on = !!(cg && cg.visible && golfer.root.visible && golfer.mesh.visible);
+function handsTick(){ const cg = GS && GS.club && clubGs[GS.club.k]; let on = !!(cg && cg.visible && golfer.root.visible && (golfer.mesh.visible || (typeof FP !== 'undefined' && FP.hid === 'golfer')));
   if (on){ cg.updateMatrixWorld(); const gl = cg.position, d = golfer.handWorld('L').distanceTo(gl); if (d > .13) on = false; }
-  HANDS.on = on; HANDS.uHide.value = on ? 1 : 0; HANDS.L.visible = HANDS.R.visible = HANDS.WL.visible = HANDS.WR.visible = on; if (!on) return;
+  HANDS.on = on; HANDS.uHide.value = on ? 1 : 0; HANDS.L.visible = HANDS.R.visible = on; HANDS.WL.visible = HANDS.WR.visible = on && !(typeof VIEW !== 'undefined' && VIEW === 'golfer'); if (!on) return;
   /* each hand sits on the shaft where that arm's grip point actually is, so the wrist and the hand stay joined */
   const yL = clamp(cg.worldToLocal(golfer.handWorld('L')).y + .03, .03, .1), yR = clamp(cg.worldToLocal(golfer.handWorld('R')).y + .03, yL + .078, yL + .1);
   for (const [m, k, y] of [[HANDS.L, 'L', yL], [HANDS.R, 'R', yR]]){ if (m.parent !== cg) cg.add(m);
