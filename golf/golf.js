@@ -343,7 +343,7 @@ function simulate(H, start, v, o){
       if (sp < .04 && Math.hypot(vx, vz) > sp + .02 && Math.hypot(gx, gz) < S.st){ vx = vz = 0; }
       x += vx*dt; z += vz*dt; y = H.height(x, z) + BR; t += dt;
       const pd = Math.hypot(x - H.pin[0], z - H.pin[1]);
-      if (pd < CUP && !o.noCup){ const s2 = Math.hypot(vx, vz); if (s2 < 1.55){ ev.push({t, type:'cup'}); const cx = H.pin[0], cz = H.pin[1], top = H.height(cx, cz), floor = top - .102 + BR, Rin = CUP - BR*.98; let vy2 = 0, settle = 0;
+      if (pd < CUP && !o.noCup){ const s2 = Math.hypot(vx, vz); if (s2 < 1.55){ ev.push({t, type:'cup'}); const cx = H.pin[0], cz = H.pin[1], top = H.cupTop != null ? H.cupTop : H.height(cx, cz), floor = top - .102 + BR, Rin = CUP - BR*.98; let vy2 = 0, settle = 0;
           for (let k = 0; k < 480 && settle < 30; k++){ vy2 -= 9.81*dt; x += vx*dt; z += vz*dt; y = Math.min(y + vy2*dt, top + BR);
             const ox = x - cx, oz = z - cz, rr = Math.hypot(ox, oz); if (rr > Rin){ const nx = ox/rr, nz = oz/rr, vn = vx*nx + vz*nz; if (vn > 0){ vx -= 1.35*vn*nx; vz -= 1.35*vn*nz; vx *= .8; vz *= .8; } x = cx + nx*Rin; z = cz + nz*Rin; }
             if (y < floor){ y = floor; if (vy2 < -.12) vy2 = -vy2*.28; else vy2 = 0; vx *= .9; vz *= .9; }
@@ -677,7 +677,7 @@ const pinG = new THREE.Group();
   { /* liner: white plastic for the top inch, then the dark hole; lit from above so the bottom is in shadow */
     const [cv2, cx2] = mkC(16, 128), lg = cx2.createLinearGradient(0, 0, 0, 128); lg.addColorStop(0, '#f2f2ee'); lg.addColorStop(.22, '#e4e4de'); lg.addColorStop(.3, '#4a463e'); lg.addColorStop(.6, '#1a1712'); lg.addColorStop(1, '#0d0b08');
     cx2.fillStyle = lg; cx2.fillRect(0, 0, 16, 128); const lt = new THREE.CanvasTexture(cv2); lt.colorSpace = THREE.SRGBColorSpace;
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(CUP, CUP, .11, 32, 1, true), new THREE.MeshBasicMaterial({map:lt, side:THREE.BackSide})); wall.position.y = -.055 + .004; pinG.add(wall);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(CUP, CUP, .11, 32, 1, true), new THREE.MeshBasicMaterial({map:lt, side:THREE.BackSide})); wall.position.y = -.055 - .004; pinG.add(wall);
     const bot = new THREE.Mesh(new THREE.CircleGeometry(CUP, 24), new THREE.MeshBasicMaterial({color:'#0e0c09'})); bot.rotation.x = -Math.PI/2; bot.position.y = -.106; pinG.add(bot); }
   const lip = new THREE.Mesh(new THREE.RingGeometry(CUP, CUP + .008, 24), new THREE.MeshStandardMaterial({color:'#e8e8e8', roughness:.4})); lip.rotation.x = -Math.PI/2; lip.position.y = .005; pinG.add(lip);
   /* the cup reads as a hole: a white liner just inside the rim, then dark soil falling away */
@@ -1354,7 +1354,8 @@ function newRound(daily){
 function holeWind(r){ const sp = clamp(ROUND.windBase + (r() - .5)*8, 0, 24), dir = ROUND.windDir + (r() - .5)*1.2; return {mph:sp, dir, v:[Math.sin(dir)*sp*.447, Math.cos(dir)*sp*.447]}; }
 function loadHole(i){ const C = ROUND.course && COURSES[ROUND.course], hi = C ? ROUND.holeIdx[i] : i;
   H = ROUND.range ? makeHole(hashS('range-v1'), 4, 1, 1, RANGE_SP, RANGE_TH) : C ? makeHole(hashS(ROUND.course + '#' + hi), ROUND.pars[i], hi + 1, ROUND.lenMul || 1, C.holes[hi], C.th) : makeHole(ROUND.seed + i*7919, ROUND.pars[i], i + 1, ROUND.lenMul || 1); H.wind = holeWind(rngF(ROUND.seed + i*31)); buildTerrain(H); planGallery(H, QL); if (ROUND.range){ H.gallery.fans = []; H.gallery.ropes = []; } buildTrees(H); buildWater(H); buildGallery(H); if (ROUND.range) for (const o of galleryObjs) o.visible = false;
-  pinG.position.set(H.pin[0], H.height(H.pin[0], H.pin[1]), H.pin[1]); TU.uCup.value.copy(pinG.position); flagTex.draw(ROUND && ROUND.hole != null ? ROUND.hole + 1 : 1); rangeDress(H); buildMountains(H); }
+  /* the cup sits in the green you can see (the drawn ground can be an inch off the physics height) */
+  H.cupTop = H.meshSt ? meshY(H.pin[0], H.pin[1]) : H.height(H.pin[0], H.pin[1]); pinG.position.set(H.pin[0], H.cupTop, H.pin[1]); TU.uCup.value.copy(pinG.position); flagTex.draw(ROUND && ROUND.hole != null ? ROUND.hole + 1 : 1); rangeDress(H); buildMountains(H); }
 function startHole(i){
   if (!ROUND.wx) ROUND.wx = pickWx(ROUND.seed); applyWx(ROUND.wx);
   ROUND.hole = i; loadHole(i); warmShaders();
