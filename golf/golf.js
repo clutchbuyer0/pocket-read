@@ -2328,11 +2328,14 @@ function cardOpen(){ $('scT').textContent = `${ROUND.course ? COURSES[ROUND.cour
    Great shots play again from a TV angle, a little slower: holed shots, long putts that drop, and approaches stiff to the pin.
    Anything waiting to happen (the next shot, the next hole) waits for the replay to finish. */
 let REPLAY = null;
-function later(fn, ms){ setTimeout(() => { if (REPLAY) REPLAY.after = fn; else fn(); }, ms); }
+let HOLDU = 0; /* a celebration holds the next hole until it is done */
+function later(fn, ms){ setTimeout(function go(){ if (REPLAY){ const f = REPLAY.after; REPLAY.after = f ? () => { f(); fn(); } : fn; } else if (performance.now() < HOLDU) setTimeout(go, HOLDU - performance.now() + 20); else fn(); }, ms); }
 function replayWorthy(res){ if (!shot || !shot.sim) return false; if (window.__rpAny) return true; const sim = shot.sim, L = sim.pts[sim.pts.length - 1], dp = Math.hypot(H.pin[0] - L[0], H.pin[1] - L[2]), dist = Math.hypot(L[0] - shot.start[0], L[2] - shot.start[2]);
   if (res.type === 'holed') return !shot.putt || (dist > 4.5 && S.strokes <= H.par); return !shot.putt && dp < 3.2 && dist > 25; }
 function replayStart(){ if (!shot || REPLAY) return; const sh = shot;
   REPLAY = {t: sh.putt ? -.5 : VIEW !== 'tv' ? -.3 : -.9, end:sh.sim.T + (sh.putt ? .9 : 1.2), after:null, t0:sh.t, cut:sh.cutDone};
+  /* the replay shows the shot as it happened: nobody is celebrating yet, they do that once it is over */
+  if (CELE){ REPLAY.cele = CELE.lvl; CELE = null; confettiStop(); }
   sh.cutDone = false; placeGolfer(sh.start, sh.T, sh.club, sh.putt); ballM.visible = true; tracer.visible = !sh.putt;
   camC.p.copy(sh.cam0); camT.p.copy(sh.cam0); camMode = 'flight';
   $('replayTag').classList.remove('hide'); $('skip').classList.remove('hide'); }
@@ -2345,7 +2348,7 @@ function replayTick(dt){ const R = REPLAY, sh = shot; R.t += dt*(sh.putt ? .8 : 
   if (R.t > R.end) replayEnd(); }
 function replayEnd(){ const R = REPLAY; if (!R) return; REPLAY = null; $('replayTag').classList.add('hide'); $('skip').classList.add('hide');
   const L = shot.sim.pts[shot.sim.pts.length - 1]; ballM.position.set(L[0], L[1], L[2]); 
-  shot.t = R.t0; shot.cutDone = R.cut; camMode = 'caddie'; if (R.after) R.after(); }
+  shot.t = R.t0; shot.cutDone = R.cut; camMode = 'caddie'; if (R.cele && mode === 'holed') celebrate(R.cele); if (R.after) later(R.after, 0); }
 $('skip').addEventListener('click', () => { if (REPLAY) replayEnd(); });
 
 /* ======================= live leaderboard =======================
@@ -2586,7 +2589,7 @@ function celebrate(lvl){ if (!H || !S || mode !== 'holed') return; const T = GS.
   const nm = ROUND.career ? CAR.player.name.split(' ')[1] : 'He';
   callout(lvl >= 3 ? 'HOLE IN ONE!' : 'EAGLE!', lvl >= 3 ? `${nm} aces the ${H.num}${H.num === 1 ? 'st' : H.num === 2 ? 'nd' : H.num === 3 ? 'rd' : 'th'}! The caddie earned his pay.` : `${nm} makes ${S.strokes} on the par ${H.par}!`, 'gold');
   confetti(lvl >= 3 ? 260 : 140, lvl >= 3 ? 5.5 : 4);
-  setTimeout(() => { CELE = null; }, 7600); }
+  HOLDU = performance.now() + 7000; const me = CELE; setTimeout(() => { if (CELE === me) CELE = null; }, 7600); }
 function celeTick(now){ const C = CELE, t = (now - C.t0)/1000, R0 = GS.root, j = Math.max(0, Math.sin(t*7.2 + 1)), pm = Math.sin(t*7.2 + 1);
   const T = C.T, yaw = Math.atan2(T[0] + T[1]*.5, T[1] - T[0]*.5) + .25*Math.sin(t*2.1), y = H.height(C.cx, C.cz);
   caddieA.root.visible = true;
@@ -2598,11 +2601,12 @@ function celeCam(now){ const C = CELE; if (!C){ return; } const t = (now - C.t0)
   const a = -.5 + t*.09, fx = T[0]*Math.cos(a) + rx*Math.sin(a), fz = T[1]*Math.cos(a) + rz*Math.sin(a), mx = (R0[0] + C.cx)/2, mz = (R0[2] + C.cz)/2, d = 5.2 - Math.min(1.2, t*.25);
   const x = mx + fx*d, z = mz + fz*d; camT.p.set(x, Math.max(H.height(x, z), R0[1]) + 1.5, z); camT.l.set(mx, R0[1] + 1.15, mz);
   if (!C.cut){ C.cut = 1; camC.p.copy(camT.p); camC.l.copy(camT.l); } }
-function confetti(n, secs){ let cv = document.getElementById('confetti'); if (!cv){ cv = document.createElement('canvas'); cv.id = 'confetti'; cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40'; document.body.appendChild(cv); }
+let CONF_GEN = 0; function confettiStop(){ CONF_GEN++; const cv = document.getElementById('confetti'); if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
+function confetti(n, secs){ const gen = ++CONF_GEN; let cv = document.getElementById('confetti'); if (!cv){ cv = document.createElement('canvas'); cv.id = 'confetti'; cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40'; document.body.appendChild(cv); }
   const dpr = Math.min(2, devicePixelRatio || 1), W = cv.width = innerWidth*dpr, Hh = cv.height = innerHeight*dpr, g = cv.getContext('2d'), cols = ['#f5c542', '#ffffff', '#3ec46d', '#e8453c', '#3a8ee6', '#f08bd0'];
   const P = Array.from({length:n}, () => ({x:Math.random()*W, y:-Math.random()*Hh*.6, vx:(Math.random() - .5)*60*dpr, vy:(80 + Math.random()*140)*dpr, r:Math.random()*6.3, vr:(Math.random() - .5)*9, s:(5 + Math.random()*6)*dpr, c:cols[(Math.random()*cols.length) | 0], w:Math.random()*6.3}));
   const t0 = performance.now(); let last = t0;
-  const step = now => { const dt = Math.min(.05, (now - last)/1000), t = (now - t0)/1000; last = now; g.clearRect(0, 0, W, Hh); const fade = clamp((secs - t)/1, 0, 1);
+  const step = now => { if (gen !== CONF_GEN) return; const dt = Math.min(.05, (now - last)/1000), t = (now - t0)/1000; last = now; g.clearRect(0, 0, W, Hh); const fade = clamp((secs - t)/1, 0, 1);
     for (const p of P){ p.w += dt*4; p.x += (p.vx + Math.sin(p.w)*40*dpr)*dt; p.y += p.vy*dt; p.r += p.vr*dt; if (p.y > Hh + 20 && t < secs - 1.5){ p.y = -20; p.x = Math.random()*W; }
       g.save(); g.globalAlpha = fade; g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s/2, -p.s/4, p.s, p.s/2*Math.abs(Math.cos(p.w))); g.restore(); }
     if (t < secs) requestAnimationFrame(step); else g.clearRect(0, 0, W, Hh); };
@@ -2754,6 +2758,7 @@ const HANDS = (() => {
 const hV = new THREE.Vector3(), hV2 = new THREE.Vector3();
 function handsTick(){ const cg = GS && GS.club && clubGs[GS.club.k]; let on = !!(cg && cg.visible && golfer.root.visible && (golfer.mesh.visible || (typeof FP !== 'undefined' && FP.hid === 'golfer')));
   if (on){ cg.updateMatrixWorld(); const gl = cg.position, d = golfer.handWorld('L').distanceTo(gl); if (d > .13) on = false; }
+  if (typeof REMY !== 'undefined' && REMY.on && REMY.ok) on = false; /* the realistic golfer brings his own hands */
   HANDS.on = on; HANDS.uHide.value = on ? 1 : 0; HANDS.L.visible = HANDS.R.visible = on; HANDS.WL.visible = HANDS.WR.visible = on && !(typeof VIEW !== 'undefined' && VIEW === 'golfer'); if (!on) return;
   /* each hand sits on the shaft where that arm's grip point actually is, so the wrist and the hand stay joined */
   const yL = clamp(cg.worldToLocal(golfer.handWorld('L')).y + .03, .03, .1), yR = clamp(cg.worldToLocal(golfer.handWorld('R')).y + .03, yL + .078, yL + .1);
@@ -2989,7 +2994,8 @@ function rReach(up, fo, ha, t){ const a = up.getWorldPosition(new THREE.Vector3(
   const c2 = ha.getWorldPosition(new THREE.Vector3()), hw2 = ha.getWorldQuaternion(new THREE.Quaternion());
   up.getWorldQuaternion(rq); rSetW(up, new THREE.Quaternion().setFromUnitVectors(rv.subVectors(c2, a).normalize(), rv2.subVectors(t, a).normalize()).multiply(rq)); rSetW(ha, hw2); }
 function remyTick(){ if (!REMY.ok) return; const W = REMY.wrap, fpG = typeof FP !== 'undefined' && FP.hid === 'golfer';
-  const show = REMY.on && golfer.root.visible && !fpG; W.visible = show;
+  /* golfer's eyes: you see his real arms and hands on the grip; his head shrinks away so it never blocks the lens */
+  const show = REMY.on && golfer.root.visible; W.visible = show; if (REMY.N && REMY.N.Head) REMY.N.Head.scale.setScalar(fpG ? .001 : 1);
   if (REMY.on) for (const m of REMY.ours) if (m.visible) m.visible = false;
   if (!show) return;
   golfer.root.updateMatrixWorld(true); golfer.root.getWorldPosition(W.position); golfer.root.getWorldQuaternion(W.quaternion); const LK = LOCKER, hf = LK.h || 1, bw = LK.w || 1; W.scale.setScalar(REMY.s*hf); W.updateMatrixWorld(true);
@@ -3070,6 +3076,8 @@ function rWrist(F, Hd, hq){ rwA.copy(Hd.position).normalize(); const q = Hd.quat
 window.__wristAng = () => { const N = REMY.N, o = {}; for (const s of ['Left', 'Right']){ const e = N[s + 'ForeArm'].getWorldPosition(new THREE.Vector3()), w = N[s + 'Hand'].getWorldPosition(new THREE.Vector3()), m = N[s + 'HandMiddle1'].getWorldPosition(new THREE.Vector3());
   o[s] = Math.round(w.clone().sub(e).angleTo(m.clone().sub(w))*57.3); } return o; };
 window.__holdDbg = () => { const cg = GS && GS.club && clubGs[GS.club.k]; return cg ? +golfer.handWorld('L').distanceTo(cg.getWorldPosition(new THREE.Vector3())).toFixed(3) : null; };
+window.__gripY = () => { const cg = GS && GS.club && clubGs[GS.club.k]; if (!cg || !REMY.N) return null; cg.updateMatrixWorld(true); const N = REMY.N, o = {};
+  for (const s of ['Left', 'Right']){ const v = new THREE.Vector3(); const ys = []; for (const nm of [s + 'Hand', s + 'HandMiddle1', s + 'HandMiddle3', s + 'HandIndex1', s + 'HandPinky1']){ const b = N[nm]; if (!b) continue; b.getWorldPosition(v); const l = cg.worldToLocal(v.clone()); ys.push(nm.replace(s + 'Hand', '') + ':' + l.y.toFixed(3) + '/' + Math.hypot(l.x, l.z).toFixed(3)); } o[s] = ys.join(' '); } return o; };
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
