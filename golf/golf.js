@@ -2902,7 +2902,7 @@ const REMY = {ok:false, on:true, uPants:{value:new THREE.Color('#2a2c31')}, uGlo
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vRy; attribute float glove; varying float vGl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRy = position.y; vGl = glove;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRy; varying float vGl; uniform vec3 uPants; uniform vec3 uGlove; uniform float uGloveOn;').replace('#include <map_fragment>', `#include <map_fragment>
           float tr = smoothstep(24., 29., vRy)*(1. - smoothstep(96., 101., vRy)); if (tr > 0.){ float l = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(diffuseColor.rgb, uPants*(.9 + .2*l), tr); }
-          float gv = smoothstep(.55, .8, vGl)*uGloveOn; if (gv > 0.){ float l2 = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(diffuseColor.rgb, uGlove*(.75 + .5*l2), gv); }`)
+          float gv = smoothstep(.85, .97, vGl)*uGloveOn; if (gv > 0.){ float l2 = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(diffuseColor.rgb, uGlove*(.75 + .5*l2), gv); }`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .88, smoothstep(24., 29., vRy)*(1. - smoothstep(96., 101., vRy)));'); }; } }
   for (const e of D.meshes){ const g = new THREE.BufferGeometry(), A = (o, n, T) => new T(bin, o, n);
     g.setAttribute('position', new THREE.BufferAttribute(A(e.pos, e.nv*3, Float32Array), 3)); g.setAttribute('normal', new THREE.BufferAttribute(A(e.nrm, e.nv*3, Float32Array), 3));
@@ -2943,7 +2943,7 @@ const REMY = {ok:false, on:true, uPants:{value:new THREE.Color('#2a2c31')}, uGlo
       const p0 = bo.getWorldPosition(new THREE.Vector3()), p1 = ch.getWorldPosition(new THREE.Vector3()), dir = p1.sub(p0).normalize(), thumb = m[2] === 'Thumb';
       const palm = thumb ? new THREE.Vector3(0, -.5, m[1] === 'Left' ? -.0 : 0).add(new THREE.Vector3(0, 0, 1)).normalize() : new THREE.Vector3(0, -1, 0);
       const ax = new THREE.Vector3().crossVectors(dir, palm).normalize().applyQuaternion(bo.getWorldQuaternion(new THREE.Quaternion()).invert());
-      const ang = thumb ? [.25, .35, .3][+m[3] - 1] : [1.05, 1.35, .85][+m[3] - 1]*(m[2] === 'Index' ? .85 : 1);
+      const ang = thumb ? [.55, .7, .55][+m[3] - 1] : [1.3, 1.5, 1.05][+m[3] - 1]*(m[2] === 'Index' ? .85 : 1);
       REMY.curl.push({b:bones[i], q0:bones[i].quaternion.clone(), ax, ang}); }); }
   /* a tour cap over his hair */
   { let hb = null, hm = null; for (const m of wrap.children) if (m.isSkinnedMesh && m.material === M.Hair){ m.geometry.computeBoundingBox(); hb = m.geometry.boundingBox; hm = m; }
@@ -2996,15 +2996,15 @@ function remyTick(){ if (!REMY.ok) return; const W = REMY.wrap, fpG = typeof FP 
     rSetW(N[n], ow.multiply(rq.invert()).premultiply(new THREE.Quaternion()).multiply(W.quaternion).multiply(REMY.rest[n])); }
   /* hands: with a club, palm against the grip and fingers across it (built from the club, not copied); otherwise onto our wrists */
   const cg = GS && GS.club && clubGs[GS.club.k], hold = !!(cg && cg.visible && golfer.handWorld('L').distanceTo(cg.getWorldPosition(rv)) < .13);
-  if (hold){ cg.updateMatrixWorld(); const yL = clamp(cg.worldToLocal(golfer.handWorld('L')).y + .03, .03, .1), yR = clamp(cg.worldToLocal(golfer.handWorld('R')).y + .03, yL + .078, yL + .1), cq = cg.getWorldQuaternion(new THREE.Quaternion()), SG = window.__rf || [-1, -1];
+  if (hold){ cg.updateMatrixWorld(); const yL = clamp(cg.worldToLocal(golfer.handWorld('L')).y + .03, .03, .1), yR = clamp(cg.worldToLocal(golfer.handWorld('R')).y + .03, yL + .066, yL + .085), cq = cg.getWorldQuaternion(new THREE.Quaternion()), SG = window.__rf || [-1, -1];
     for (const [s, k, y, sg] of [['Left', 'L', yL, SG[0]], ['Right', 'R', yR, SG[1]]]){
       const w = cg.worldToLocal(B[k + '_hand'].getWorldPosition(new THREE.Vector3())), a = Math.atan2(-w.z, w.x), S = cg.localToWorld(new THREE.Vector3(0, y, 0));
       /* the palms face each other along the clubface direction (lead palm away from the target, trail palm toward it); the fingers run across the shaft */
       const cx = new THREE.Vector3(1, 0, 0).applyQuaternion(cq), cz = new THREE.Vector3(0, 0, 1).applyQuaternion(cq);
       const n = cz.clone().multiplyScalar(s === 'Left' ? -1 : 1), fd = cx.clone().multiplyScalar(sg), f0 = new THREE.Vector3(s === 'Left' ? 1 : -1, 0, 0), n0 = new THREE.Vector3(0, -1, 0);
       const M0 = new THREE.Matrix4().makeBasis(f0, n0, f0.clone().cross(n0)), M1 = new THREE.Matrix4().makeBasis(fd, n, fd.clone().cross(n)), R = new THREE.Quaternion().setFromRotationMatrix(M1.multiply(M0.transpose()));
-      const hq = R.multiply(REMY['q0' + s]), pl = REMY['palm' + s]*REMY.s, wr = S.clone().addScaledVector(n, -(.0118 + .014)).addScaledVector(fd, -pl*.5);
-      rReach(N[s + 'Arm'], N[s + 'ForeArm'], N[s + 'Hand'], wr); rSetW(N[s + 'Hand'], hq); } }
+      const hq = R.multiply(REMY['q0' + s]), pl = REMY['palm' + s]*REMY.s, wr = S.clone().addScaledVector(n, -(.0118 + .014)).addScaledVector(fd, -pl*(window.__pf || .95));
+      rReach(N[s + 'Arm'], N[s + 'ForeArm'], N[s + 'Hand'], wr); rSetW(N[s + 'Hand'], hq); rWrist(N[s + 'ForeArm'], N[s + 'Hand'], hq); } }
   else for (const [s, k] of [['Left', 'L'], ['Right', 'R']]) rReach(N[s + 'Arm'], N[s + 'ForeArm'], N[s + 'Hand'], B[k + '_hand'].getWorldPosition(new THREE.Vector3()));
   /* fingers */
   for (const c of REMY.curl){ c.b.quaternion.copy(c.q0); if (hold) c.b.quaternion.multiply(rq.setFromAxisAngle(c.ax, c.ang)); else c.b.quaternion.multiply(rq.setFromAxisAngle(c.ax, c.ang*.25)); }
@@ -3042,6 +3042,16 @@ function lockerUI(){ const box = document.getElementById('lkBody'); if (!box) re
 { const b = document.getElementById('bLocker'); if (b) b.onclick = () => { lockerUI(); document.getElementById('lockerM').classList.remove('hide'); };
   const c = document.getElementById('lkClose'); if (c) c.onclick = () => document.getElementById('lockerM').classList.add('hide'); }
 lockerApply();
+
+/* a real forearm turns with the hand: give the forearm most of the hand's twist (about the forearm's own axis, so nothing moves),
+   and never let the wrist bend past what a wrist can do */
+const rwA = new THREE.Vector3(), rwQ = new THREE.Quaternion(), rwT = new THREE.Quaternion(), rwS = new THREE.Quaternion();
+function rWrist(F, Hd, hq){ rwA.copy(Hd.position).normalize(); const q = Hd.quaternion;
+  const p = rwA.clone().multiplyScalar(q.x*rwA.x + q.y*rwA.y + q.z*rwA.z); rwT.set(p.x, p.y, p.z, q.w).normalize(); /* twist of the hand about the forearm axis */
+  const share = rwT.clone().slerp(new THREE.Quaternion(), .3); F.quaternion.multiply(share); F.updateMatrixWorld(true); rSetW(Hd, hq);
+  /* limit the bend */ const q2 = Hd.quaternion, p2 = rwA.clone().multiplyScalar(q2.x*rwA.x + q2.y*rwA.y + q2.z*rwA.z); rwT.set(p2.x, p2.y, p2.z, q2.w).normalize();
+  rwS.copy(rwT).invert().premultiply(q2); /* swing = q * twist^-1 */ const ang = 2*Math.acos(Math.min(1, Math.abs(rwS.w))), lim = 1.15;
+  if (ang > lim){ rwS.slerp(new THREE.Quaternion(), 1 - lim/ang); q2.copy(rwS).multiply(rwT); } Hd.updateMatrixWorld(true); }
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
