@@ -1392,6 +1392,10 @@ function flightCam(t){
     const dTot = Math.hypot(H.pin[0] - s0[0], H.pin[1] - s0[2]), low = dTot > 3 ? smooth(.8, 2.2, along) : 0;
     if (low > 0 && typeof VIEW !== 'undefined' && VIEW === 'tv'){ const bx = p[0] - T[0]*1.25 + rx*.12, bz = p[2] - T[1]*1.25 + rz*.12, gh = H.height(bx, bz) + .16;
       camT.p.lerp(V3(bx, gh, bz), low); camT.l.lerp(V3(lerp(p[0], H.pin[0], .5), H.height(H.pin[0], H.pin[1]) + .04, lerp(p[2], H.pin[1], .5)), low); }
+    /* a putt that goes in: cut close and low on the cup for the last moment, so you watch it drop and rattle */
+    if (sh.sim.res.type === 'holed' && typeof VIEW !== 'undefined' && VIEW === 'tv'){ if (sh.cupT == null){ const ce = sh.sim.ev.find(e => e.type === 'cup'); sh.cupT = ce ? ce.t : sh.sim.T; }
+      const k = smooth(sh.cupT - .75, sh.cupT - .3, t); if (k > 0){ const P = H.pin, gy = H.height(P[0], P[1]), cx = P[0] - T[0]*.62 + rx*.5, cz = P[1] - T[1]*.62 + rz*.5;
+        camT.p.lerp(V3(cx, Math.max(H.height(cx, cz) + .2, gy + .3), cz), k); camT.l.lerp(V3(P[0] - T[0]*.08, gy - .035, P[1] - T[1]*.08), k); } }
     return; }
   const tl = sh.sim.landed ? sh.sim.landed[3] : sh.sim.T, cut = carry > 55 ? tl*.62 : 1e9;
   /* short shots: once the ball is down, walk the camera along behind it so you can watch it run out instead of staring at an empty spot */
