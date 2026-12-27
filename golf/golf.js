@@ -401,7 +401,7 @@ terrMat.onBeforeCompile = sh => {
     varying vec3 vWp; uniform sampler2D uCls; uniform vec4 uBox; uniform float uTime; uniform vec3 uRough; uniform vec3 uDeep; uniform vec3 uSand; uniform float uWet; uniform vec3 uCup;` + GLN)
   .replace('#include <map_fragment>', `
     if (length(vWp.xz - uCup.xz) < ${CUP.toFixed(4)} && abs(vWp.y - uCup.y) < .4) discard;
-    vec2 jit = vec2(vn(vWp.xz*.9) - .5, vn(vWp.xz*.9 + 17.) - .5)*.9 + vec2(vn(vWp.xz*3.3) - .5, vn(vWp.xz*3.3 + 5.) - .5)*.25; vec2 cuv = (vWp.xz + jit - uBox.xy + .5)/uBox.zw; vec4 K = texture2D(uCls, cuv);
+    vec2 jit = vec2(vn(vWp.xz*.9) - .5, vn(vWp.xz*.9 + 17.) - .5)*.45 + vec2(vn(vWp.xz*3.3) - .5, vn(vWp.xz*3.3 + 5.) - .5)*.14; vec2 cuv = (vWp.xz + jit - uBox.xy + .5)/uBox.zw; vec4 K = texture2D(uCls, cuv);
     float dist = length(vWp - cameraPosition), near = 1. - smoothstep(3., 40., dist);
     float n1 = fbm(vWp.xz*.06), n2 = fbm(vWp.xz*.45), n3 = vn(vWp.xz*3.1), bAA = 1. - smoothstep(.35, 1., max(length(fwidth(vWp.xz*55.)), 0.)), blade = mix(.5, vn(vWp.xz*vec2(48., 17.))*.6 + vn(vWp.xz*vec2(17., 52.) + 5.)*.4, bAA);
     vec3 rough = s2l(uRough)*(.78 + .4*n1)*(.9 + .2*n2); rough = mix(rough, s2l(uRough*vec3(1.4,1.03,1.3)), smoothstep(.55,.8,n1)*.45);
