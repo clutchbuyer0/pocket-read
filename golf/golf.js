@@ -3001,10 +3001,17 @@ function remyTick(){ if (!REMY.ok) return; const W = REMY.wrap, fpG = typeof FP 
       const w = cg.worldToLocal(B[k + '_hand'].getWorldPosition(new THREE.Vector3())), a = Math.atan2(-w.z, w.x), S = cg.localToWorld(new THREE.Vector3(0, y, 0));
       /* the palms face each other along the clubface direction (lead palm away from the target, trail palm toward it); the fingers run across the shaft */
       const cx = new THREE.Vector3(1, 0, 0).applyQuaternion(cq), cz = new THREE.Vector3(0, 0, 1).applyQuaternion(cq);
-      const n = cz.clone().multiplyScalar(s === 'Left' ? -1 : 1), fd = cx.clone().multiplyScalar(sg), f0 = new THREE.Vector3(s === 'Left' ? 1 : -1, 0, 0), n0 = new THREE.Vector3(0, -1, 0);
-      const M0 = new THREE.Matrix4().makeBasis(f0, n0, f0.clone().cross(n0)), M1 = new THREE.Matrix4().makeBasis(fd, n, fd.clone().cross(n)), R = new THREE.Quaternion().setFromRotationMatrix(M1.multiply(M0.transpose()));
-      const hq = R.multiply(REMY['q0' + s]), pl = REMY['palm' + s]*REMY.s, wr = S.clone().addScaledVector(n, -(.0118 + .014)).addScaledVector(fd, -pl*(window.__pf || .95));
-      rReach(N[s + 'Arm'], N[s + 'ForeArm'], N[s + 'Hand'], wr); rSetW(N[s + 'Hand'], hq); rWrist(N[s + 'ForeArm'], N[s + 'Hand'], hq); } }
+      /* a real grip: the hand runs on from the forearm (a little hinge only), the palm faces the shaft and the shaft crosses the fingers */
+      const NS = window.__ns || [1, 1], nC = cz.clone().multiplyScalar((s === 'Left' ? -1 : 1)*NS[s === 'Left' ? 0 : 1]), fC = cx.clone().multiplyScalar(sg), f0 = new THREE.Vector3(s === 'Left' ? 1 : -1, 0, 0), n0 = new THREE.Vector3(0, -1, 0), pl = REMY['palm' + s]*REMY.s, HW = window.__hw ?? .3;
+      const M0t = new THREE.Matrix4().makeBasis(f0, n0, f0.clone().cross(n0)).transpose();
+      const place = (fd, n) => { const R = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fd, n, fd.clone().cross(n)).multiply(M0t)), hq = R.multiply(REMY['q0' + s]);
+        const wr = S.clone().addScaledVector(n, -(.0118 + .014)).addScaledVector(fd, -pl*(window.__pf || .95)); rReach(N[s + 'Arm'], N[s + 'ForeArm'], N[s + 'Hand'], wr); rSetW(N[s + 'Hand'], hq); return hq; };
+      /* the shaft lies against the palm (palm normal square to both the shaft and the hand), and each thumb points down the shaft */
+      const sa = new THREE.Vector3(0, 1, 0).applyQuaternion(cq), palmN = fd => fd.clone().cross(sa).normalize().multiplyScalar((s === 'Left' ? -1 : 1)*NS[s === 'Left' ? 0 : 1]);
+      let hq = place(fC, palmN(fC));
+      for (let it = 0; it < 3; it++){ const fa = N[s + 'Hand'].getWorldPosition(new THREE.Vector3()).sub(N[s + 'ForeArm'].getWorldPosition(new THREE.Vector3())).normalize();
+        const fd = fa.clone().lerp(fC, HW).normalize(); hq = place(fd, palmN(fd)); }
+      rWrist(N[s + 'ForeArm'], N[s + 'Hand'], hq); } }
   else for (const [s, k] of [['Left', 'L'], ['Right', 'R']]) rReach(N[s + 'Arm'], N[s + 'ForeArm'], N[s + 'Hand'], B[k + '_hand'].getWorldPosition(new THREE.Vector3()));
   /* fingers */
   for (const c of REMY.curl){ c.b.quaternion.copy(c.q0); if (hold) c.b.quaternion.multiply(rq.setFromAxisAngle(c.ax, c.ang)); else c.b.quaternion.multiply(rq.setFromAxisAngle(c.ax, c.ang*.25)); }
@@ -3052,6 +3059,8 @@ function rWrist(F, Hd, hq){ rwA.copy(Hd.position).normalize(); const q = Hd.quat
   /* limit the bend */ const q2 = Hd.quaternion, p2 = rwA.clone().multiplyScalar(q2.x*rwA.x + q2.y*rwA.y + q2.z*rwA.z); rwT.set(p2.x, p2.y, p2.z, q2.w).normalize();
   rwS.copy(rwT).invert().premultiply(q2); /* swing = q * twist^-1 */ const ang = 2*Math.acos(Math.min(1, Math.abs(rwS.w))), lim = 1.15;
   if (ang > lim){ rwS.slerp(new THREE.Quaternion(), 1 - lim/ang); q2.copy(rwS).multiply(rwT); } Hd.updateMatrixWorld(true); }
+window.__wristAng = () => { const N = REMY.N, o = {}; for (const s of ['Left', 'Right']){ const e = N[s + 'ForeArm'].getWorldPosition(new THREE.Vector3()), w = N[s + 'Hand'].getWorldPosition(new THREE.Vector3()), m = N[s + 'HandMiddle1'].getWorldPosition(new THREE.Vector3());
+  o[s] = Math.round(w.clone().sub(e).angleTo(m.clone().sub(w))*57.3); } return o; };
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
