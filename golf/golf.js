@@ -799,8 +799,8 @@ const clubGs = {}; for (const c of CLUBS){ const m = clubMesh(c); m.visible = fa
 const bag = new THREE.Group();
 /* a tour-style stand bag: clubs go in grip-first, so you see the heads: knit covers on the woods, chrome irons and wedges, a covered putter */
 { const navy = new THREE.MeshPhysicalMaterial({color:'#1f3d66', roughness:.42, clearcoat:.7, clearcoatRoughness:.3}), white = new THREE.MeshStandardMaterial({color:'#eeeeea', roughness:.5}),
-    blk = new THREE.MeshStandardMaterial({color:'#15171b', roughness:.65}), gold = new THREE.MeshStandardMaterial({color:'#e8c547', roughness:.5}),
-    chrome = new THREE.MeshStandardMaterial({color:'#e4e7ea', metalness:.7, roughness:.3}), faceM = new THREE.MeshStandardMaterial({color:'#b9bdc2', metalness:.6, roughness:.45}), knitM = (c) => new THREE.MeshStandardMaterial({color:c, roughness:.95});
+    blk = new THREE.MeshStandardMaterial({color:'#15171b', roughness:.65}), gold = new THREE.MeshStandardMaterial({color:'#e8c547', roughness:.5}), _bm = bag.userData.mats = {navy:null, gold:null},
+    chrome = new THREE.MeshStandardMaterial({color:'#e4e7ea', metalness:.7, roughness:.3}), faceM = new THREE.MeshStandardMaterial({color:'#b9bdc2', metalness:.6, roughness:.45}), knitM = (c) => new THREE.MeshStandardMaterial({color:c, roughness:.95}); bag.userData.mats.navy = navy; bag.userData.mats.gold = gold;
   const add = (g, m, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); bag.add(o); return o; };
   /* body, base, stripe, pocket, collar and divider top */
   add(new THREE.CylinderGeometry(.15, .135, .82, 24), navy, 0, .45, 0);
@@ -2881,6 +2881,167 @@ function mocPose(st){
   return cg.localToWorld(cg.userData.head.position.clone()).addScaledVector(tw, .0214 + cg.userData.fd);
 }
 window.__moc = v => { MOC_ON = v; store.set('mocap', v); };
+
+/* ======================= Remy =======================
+   A professionally made character (Mixamo, free to use in games), driven every frame by our golfer's skeleton:
+   each body bone copies our bone's rotation (after both are put in the same rest pose), the arms are then
+   reached onto our wrists so his hands sit on the grip, and the fingers curl round it. */
+const REMY = {ok:false, on:true, uPants:{value:new THREE.Color('#2a2c31')}, uGlove:{value:new THREE.Color('#f2f2ee')}, uGloveOn:{value:1}};
+(async () => { try {
+  const base = 'remy/', D = await (await fetch(base + 'remy.json')).json(), bin = await (await fetch(base + 'remy.bin')).arrayBuffer();
+  const TL = new THREE.TextureLoader(), tex = (f, srgb) => { if (!f) return null; const t = TL.load(base + f); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const wrap = new THREE.Group(), arm = new THREE.Group(); wrap.add(arm);
+  const bones = D.B.map(b => { const o = new THREE.Bone(); o.name = b.n; o.position.fromArray(b.pos); o.quaternion.fromArray(b.q); o.scale.fromArray(b.s); return o; });
+  D.B.forEach((b, i) => { (b.p >= 0 ? bones[b.p] : arm).add(bones[i]); });
+  const skel = new THREE.Skeleton(bones, D.inv.map(a => new THREE.Matrix4().fromArray(a)));
+  const M = {}; for (const [k, t] of Object.entries(D.tex)){
+    const skin = k === 'Body', hair = k === 'Hair' || k === 'Eyelash';
+    M[k] = new THREE.MeshStandardMaterial({map:tex(t.d, true), normalMap:tex(t.n, false), roughness:skin ? .52 : hair ? .55 : .86, metalness:0, alphaTest:t.alpha ? .45 : 0, side:hair ? THREE.DoubleSide : THREE.FrontSide});
+    if (k === 'Body'){ /* golf trousers: the bare legs between the shoes and the shorts become the same cloth; the lead hand can wear a glove */
+      M[k].onBeforeCompile = sh => { sh.uniforms.uPants = REMY.uPants; sh.uniforms.uGlove = REMY.uGlove; sh.uniforms.uGloveOn = REMY.uGloveOn;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vRy; attribute float glove; varying float vGl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRy = position.y; vGl = glove;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRy; varying float vGl; uniform vec3 uPants; uniform vec3 uGlove; uniform float uGloveOn;').replace('#include <map_fragment>', `#include <map_fragment>
+          float tr = smoothstep(24., 29., vRy)*(1. - smoothstep(96., 101., vRy)); if (tr > 0.){ float l = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(diffuseColor.rgb, uPants*(.9 + .2*l), tr); }
+          float gv = smoothstep(.55, .8, vGl)*uGloveOn; if (gv > 0.){ float l2 = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(diffuseColor.rgb, uGlove*(.75 + .5*l2), gv); }`)
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .88, smoothstep(24., 29., vRy)*(1. - smoothstep(96., 101., vRy)));'); }; } }
+  for (const e of D.meshes){ const g = new THREE.BufferGeometry(), A = (o, n, T) => new T(bin, o, n);
+    g.setAttribute('position', new THREE.BufferAttribute(A(e.pos, e.nv*3, Float32Array), 3)); g.setAttribute('normal', new THREE.BufferAttribute(A(e.nrm, e.nv*3, Float32Array), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(A(e.uv, e.nv*2, Float32Array), 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(A(e.si, e.nv*4, Uint8Array), 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(A(e.sw, e.nv*4, Uint8Array), 4, true)); g.setIndex(new THREE.BufferAttribute(A(e.idx, e.ni, e.i32 ? Uint32Array : Uint16Array), 1));
+    { const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, gl = new Float32Array(e.nv); for (let v = 0; v < e.nv; v++){ let t = 0; for (let q = 0; q < 4; q++) if (/^LeftHand/.test(D.B[si[v*4+q]].n)) t += sw[v*4+q]/255; gl[v] = t; } g.setAttribute('glove', new THREE.BufferAttribute(gl, 1)); }
+    const m = new THREE.SkinnedMesh(g, M[e.mat]); m.name = e.n; new THREE.Matrix4().fromArray(e.world).decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+    wrap.add(m); m.bind(skel, new THREE.Matrix4().fromArray(e.bind)); }
+  wrap.updateMatrixWorld(true);
+  const N = {}; for (const b of bones) if (!N[b.name]) N[b.name] = b;
+  /* size him to our golfer: hip height */
+  const J = golfer.T.J, rs = golfer.root.scale.y, hipR = N.Hips.getWorldPosition(new THREE.Vector3()).y;
+  REMY.s = J.hips[1]*rs/hipR;
+  /* his arms are shorter than our golfer's: lengthen the upper arm and forearm to match, so his hands reach the grip all through the swing */
+  for (const [sd, k] of [['Left', 'L'], ['Right', 'R']]){ const seg = (p, c) => Math.hypot(J[c][0] - J[p][0], J[c][1] - J[p][1], J[c][2] - J[p][2])*rs/REMY.s;
+    for (const [bn, pj, cj] of [[sd + 'ForeArm', k + '_up', k + '_fore'], [sd + 'Hand', k + '_fore', k + '_hand']]){ const b = N[bn], L0 = b.position.length()*b.parent.getWorldScale(new THREE.Vector3()).x; b.position.multiplyScalar(seg(pj, cj)/L0); } }
+  wrap.updateMatrixWorld(true);
+  /* put him in our rest pose (arms hanging, legs as ours) so rotations can be copied straight across */
+  const align = (bn, cn, a, b) => { const bo = N[bn], ch = N[cn]; wrap.updateMatrixWorld(true); const p0 = bo.getWorldPosition(new THREE.Vector3()), p1 = ch.getWorldPosition(new THREE.Vector3()), d = p1.sub(p0).normalize(), t = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(d, t), wq = bo.getWorldQuaternion(new THREE.Quaternion()), pq = bo.parent.getWorldQuaternion(new THREE.Quaternion()); bo.quaternion.copy(pq.invert().multiply(q.multiply(wq))); };
+  /* spine, neck and head stand upright like ours (his lean slightly forward at rest) */
+  align('Spine', 'Spine1', J.spine, J.chest); align('Spine1', 'Spine2', J.spine, J.chest); align('Spine2', 'Neck', J.chest, J.neck); align('Neck', 'Head', J.neck, J.head); if (N.HeadTop_End) align('Head', 'HeadTop_End', J.head, J.headTop);
+  for (const [s, k] of [['Left', 'L'], ['Right', 'R']]){ align(s + 'Arm', s + 'ForeArm', J[k + '_up'], J[k + '_fore']); align(s + 'ForeArm', s + 'Hand', J[k + '_fore'], J[k + '_hand']); align(s + 'Hand', s + 'HandMiddle1', J[k + '_hand'], J[k + '_tip']);
+    align(s + 'UpLeg', s + 'Leg', J[k + '_thigh'], J[k + '_shin']); align(s + 'Leg', s + 'Foot', J[k + '_shin'], J[k + '_foot']); if (N[s + 'ToeBase']) align(s + 'Foot', s + 'ToeBase', J[k + '_foot'], J[k + '_toe']); }
+  wrap.updateMatrixWorld(true);
+  const MAP = [['Hips', 'hips'], ['Spine', 'spine'], ['Spine1', null], ['Spine2', 'chest'], ['Neck', 'neck'], ['Head', 'head'],
+    ['LeftArm', 'L_up'], ['LeftForeArm', 'L_fore'], ['LeftHand', 'L_hand'], ['RightArm', 'R_up'], ['RightForeArm', 'R_fore'], ['RightHand', 'R_hand'],
+    ['LeftUpLeg', 'L_thigh'], ['LeftLeg', 'L_shin'], ['LeftFoot', 'L_foot'], ['RightUpLeg', 'R_thigh'], ['RightLeg', 'R_shin'], ['RightFoot', 'R_foot']];
+  REMY.rest = Object.fromEntries(MAP.map(([n]) => [n, N[n].getWorldQuaternion(new THREE.Quaternion())]));
+  /* finger curl: each finger joint bends toward the palm (palm faces down in his T-pose, i.e. -y before our arm alignment) */
+  REMY.curl = [];
+  { const tmp = new THREE.Group(); /* re-derive in the original T-pose */
+    const B0 = D.B.map(b => { const o = new THREE.Bone(); o.position.fromArray(b.pos); o.quaternion.fromArray(b.q); o.scale.fromArray(b.s); return o; }); D.B.forEach((b, i) => { (b.p >= 0 ? B0[b.p] : tmp).add(B0[i]); }); tmp.updateMatrixWorld(true);
+    for (const sd of ['Left', 'Right']){ const hi = D.B.findIndex(b => b.n === sd + 'Hand'), mi = D.B.findIndex(b => b.n === sd + 'HandMiddle1');
+      REMY['q0' + sd] = B0[hi].getWorldQuaternion(new THREE.Quaternion()); REMY['palm' + sd] = B0[hi].getWorldPosition(new THREE.Vector3()).distanceTo(B0[mi].getWorldPosition(new THREE.Vector3())); }
+    D.B.forEach((b, i) => { const m = /^(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)([123])$/.exec(b.n); if (!m || N[b.n] !== bones[i]) return;
+      const bo = B0[i], ch = B0.find((c, j) => D.B[j].p === i && c.position.lengthSq() > 1e-6); if (!ch) return;
+      const p0 = bo.getWorldPosition(new THREE.Vector3()), p1 = ch.getWorldPosition(new THREE.Vector3()), dir = p1.sub(p0).normalize(), thumb = m[2] === 'Thumb';
+      const palm = thumb ? new THREE.Vector3(0, -.5, m[1] === 'Left' ? -.0 : 0).add(new THREE.Vector3(0, 0, 1)).normalize() : new THREE.Vector3(0, -1, 0);
+      const ax = new THREE.Vector3().crossVectors(dir, palm).normalize().applyQuaternion(bo.getWorldQuaternion(new THREE.Quaternion()).invert());
+      const ang = thumb ? [.25, .35, .3][+m[3] - 1] : [1.05, 1.35, .85][+m[3] - 1]*(m[2] === 'Index' ? .85 : 1);
+      REMY.curl.push({b:bones[i], q0:bones[i].quaternion.clone(), ax, ang}); }); }
+  /* a tour cap over his hair */
+  { let hb = null, hm = null; for (const m of wrap.children) if (m.isSkinnedMesh && m.material === M.Hair){ m.geometry.computeBoundingBox(); hb = m.geometry.boundingBox; hm = m; }
+    /* bind space -> head bone space: hats sit on the head as it was modelled, whatever pose he is in now */
+    const hInv = hm ? hm.skeleton.boneInverses[hm.skeleton.bones.indexOf(N.Head)].clone().multiply(hm.bindMatrix) : null, hRot = hInv ? new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(hInv)) : null;
+    if (hb){ const c = hb.getCenter(new THREE.Vector3()), sz = hb.getSize(new THREE.Vector3()), r = Math.max(sz.x, sz.z)*.5*1.0, top = hb.max.y;
+      const capM = new THREE.MeshStandardMaterial({color:'#f2f2ee', roughness:.78}), capU = new THREE.MeshStandardMaterial({color:'#1f3d66', roughness:.8});
+      const cap = new THREE.Group(); cap.scale.setScalar(.93); const dome = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 12, 0, Math.PI*2, 0, Math.PI*.5), capM); dome.scale.set(1, .74, 1.06); dome.castShadow = true; cap.add(dome);
+      const bg = new THREE.CylinderGeometry(r*.92, r*.92, r*.05, 28, 1, false, -Math.PI*.42, Math.PI*.84); bg.scale(1, 1, 1.15); const brim = new THREE.Mesh(bg, capU); brim.position.set(0, r*.04, r*.5); brim.rotation.x = .1; brim.castShadow = true; cap.add(brim);
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(r*.07, 10, 6), capM); btn.position.y = r*.74; cap.add(btn);
+      /* visor: brim plus a band, no crown */ const visor = new THREE.Group(); { const vb = new THREE.Mesh(bg.clone(), capU), band = new THREE.Mesh(new THREE.CylinderGeometry(r*1.01, r*1.01, r*.22, 28, 1, true), capM); band.material = capM; vb.position.set(0, r*.04, r*.5); vb.rotation.x = .1; band.position.y = r*.1; band.scale.z = 1.06; visor.add(vb, band); }
+      /* bucket hat */ const bucket = new THREE.Group(); { const cr = new THREE.Mesh(new THREE.CylinderGeometry(r*.86, r*1.02, r*.62, 28, 1), capM), br = new THREE.Mesh(new THREE.CylinderGeometry(r*1.5, r*1.08, r*.16, 28, 1, true), capM); cr.position.y = r*.34; br.position.y = r*.02; cr.castShadow = br.castShadow = true; capM.side = THREE.DoubleSide; bucket.add(cr, br); }
+      /* flat cap */ const flat = new THREE.Group(); { const fc = new THREE.Mesh(new THREE.SphereGeometry(r*1.04, 24, 10, 0, Math.PI*2, 0, Math.PI*.5), capM); fc.scale.set(1, .42, 1.22); fc.position.z = r*.12; const fb = new THREE.Mesh(bg.clone(), capU); fb.scale.set(.75, 1, .7); fb.position.set(0, r*.02, r*.62); fb.rotation.x = .3; flat.add(fc, fb); }
+      for (const h of [visor, bucket, flat]){ h.visible = false; cap.add(h); }
+      REMY.hats = {cap:[dome, brim, btn], visor, bucket, flat};
+      const hsc = new THREE.Vector3().setFromMatrixScale(hInv).x; cap.position.set(c.x, top - r*.74 + r*.02, c.z + r*.04).applyMatrix4(hInv); cap.quaternion.copy(hRot); cap.scale.multiplyScalar(hsc); N.Head.add(cap); REMY.cap = cap; REMY.capM = capM; REMY.capU = capU;
+      /* sunglasses: a wrap lens across the eyes */
+      let eb = null; for (const m of wrap.children) if (m.isSkinnedMesh && m.name === 'Eyes'){ m.geometry.computeBoundingBox(); eb = m.geometry.boundingBox; }
+      if (!eb) for (const m of wrap.children) if (m.isSkinnedMesh && m.material === M.Eyelash){ m.geometry.computeBoundingBox(); eb = m.geometry.boundingBox; }
+      if (eb){ const ec = eb.getCenter(new THREE.Vector3()), ew = eb.max.x - eb.min.x; const lensM = new THREE.MeshPhysicalMaterial({color:'#101214', roughness:.08, metalness:.4, clearcoat:1}), frM = new THREE.MeshStandardMaterial({color:'#1b1c1f', roughness:.4});
+        const sg = new THREE.Group(), lg = new THREE.CylinderGeometry(ew*.95, ew*.95, ew*.28, 24, 1, true, -Math.PI*.36, Math.PI*.72); const lens = new THREE.Mesh(lg, lensM); lens.scale.set(1, 1, .78); lens.position.z = -ew*.62; sg.add(lens);
+        const tg = new THREE.BoxGeometry(ew*.04, ew*.05, ew*1.1); for (const sx of [-1, 1]){ const t = new THREE.Mesh(tg, frM); t.position.set(sx*ew*.9, ew*.03, -ew*.9); sg.add(t); }
+        sg.position.set(ec.x, ec.y, ec.z).applyMatrix4(hInv); sg.quaternion.copy(hRot); sg.scale.setScalar(hsc); N.Head.add(sg); REMY.shades = sg; REMY.lensM = lensM; REMY.frM = frM; } } }
+  REMY.wrap = wrap; REMY.N = N; REMY.ours = []; golfer.root.traverse(o => { if (o.isMesh) REMY.ours.push(o); });
+  REMY.M = M; if (M.Shoes){ REMY.shoeBase = M.Shoes.color.clone(); } scene.add(wrap); REMY.ok = true; lockerApply();
+} catch(e){ console.warn('remy', e); } })();
+const rq = new THREE.Quaternion(), rq2 = new THREE.Quaternion(), rv = new THREE.Vector3(), rv2 = new THREE.Vector3(), rv3 = new THREE.Vector3(), rv4 = new THREE.Vector3();
+function rSetW(bo, q){ bo.parent.getWorldQuaternion(rq2); bo.quaternion.copy(rq2.invert().multiply(q)); bo.updateMatrixWorld(true); }
+/* two-bone reach: bend the elbow to the right distance, then swing the arm so the wrist lands on t */
+function rReach(up, fo, ha, t){ const a = up.getWorldPosition(new THREE.Vector3()), b = fo.getWorldPosition(new THREE.Vector3()), c = ha.getWorldPosition(new THREE.Vector3());
+  const l1 = a.distanceTo(b), l2 = b.distanceTo(c), d = clamp(a.distanceTo(t), Math.abs(l1 - l2) + 1e-4, l1 + l2 - 1e-4);
+  const cur = Math.acos(clamp(rv.subVectors(a, b).normalize().dot(rv2.subVectors(c, b).normalize()), -1, 1)), want = Math.acos(clamp((l1*l1 + l2*l2 - d*d)/(2*l1*l2), -1, 1));
+  const n = rv3.crossVectors(rv.subVectors(b, a), rv2.subVectors(c, b)); if (n.lengthSq() > 1e-10){ n.normalize(); const hw = ha.getWorldQuaternion(new THREE.Quaternion());
+    fo.getWorldQuaternion(rq); rSetW(fo, new THREE.Quaternion().setFromAxisAngle(n, cur - want).multiply(rq)); rSetW(ha, hw); }
+  const c2 = ha.getWorldPosition(new THREE.Vector3()), hw2 = ha.getWorldQuaternion(new THREE.Quaternion());
+  up.getWorldQuaternion(rq); rSetW(up, new THREE.Quaternion().setFromUnitVectors(rv.subVectors(c2, a).normalize(), rv2.subVectors(t, a).normalize()).multiply(rq)); rSetW(ha, hw2); }
+function remyTick(){ if (!REMY.ok) return; const W = REMY.wrap, fpG = typeof FP !== 'undefined' && FP.hid === 'golfer';
+  const show = REMY.on && golfer.root.visible && !fpG; W.visible = show;
+  if (REMY.on) for (const m of REMY.ours) if (m.visible) m.visible = false;
+  if (!show) return;
+  golfer.root.updateMatrixWorld(true); golfer.root.getWorldPosition(W.position); golfer.root.getWorldQuaternion(W.quaternion); const LK = LOCKER, hf = LK.h || 1, bw = LK.w || 1; W.scale.setScalar(REMY.s*hf); W.updateMatrixWorld(true);
+  const N = REMY.N, B = golfer.B;
+  /* hips: same place as ours */
+  const hp = B.hips.getWorldPosition(rv4), gy = golfer.root.getWorldPosition(rv3).y; hp.y = gy + (hp.y - gy)*hf; N.Hips.parent.worldToLocal(hp); N.Hips.position.copy(hp);
+  for (const n of ['Spine', 'Spine1', 'Spine2']) N[n].scale.set(bw, 1, bw*(1 + (bw - 1)*.6)); for (const n of ['Neck', 'LeftShoulder', 'RightShoulder']) N[n].scale.set(1/bw, 1, 1/(bw*(1 + (bw - 1)*.6)));
+  for (const [n, o] of [['Hips', 'hips'], ['Spine', 'spine'], ['Spine1', null], ['Spine2', 'chest'], ['Neck', 'neck'], ['Head', 'head'], ['LeftArm', 'L_up'], ['LeftForeArm', 'L_fore'], ['LeftHand', 'L_hand'], ['RightArm', 'R_up'], ['RightForeArm', 'R_fore'], ['RightHand', 'R_hand'],
+    ['LeftUpLeg', 'L_thigh'], ['LeftLeg', 'L_shin'], ['LeftFoot', 'L_foot'], ['RightUpLeg', 'R_thigh'], ['RightLeg', 'R_shin'], ['RightFoot', 'R_foot']]){
+    const ow = o ? B[o].getWorldQuaternion(new THREE.Quaternion()) : B.spine.getWorldQuaternion(new THREE.Quaternion()).slerp(B.chest.getWorldQuaternion(rq), .5);
+    golfer.root.getWorldQuaternion(rq); /* ours rests at identity under the root, his at rest[n] under the wrap (same facing) */
+    rSetW(N[n], ow.multiply(rq.invert()).premultiply(new THREE.Quaternion()).multiply(W.quaternion).multiply(REMY.rest[n])); }
+  /* hands: with a club, palm against the grip and fingers across it (built from the club, not copied); otherwise onto our wrists */
+  const cg = GS && GS.club && clubGs[GS.club.k], hold = !!(cg && cg.visible && golfer.handWorld('L').distanceTo(cg.getWorldPosition(rv)) < .13);
+  if (hold){ cg.updateMatrixWorld(); const yL = clamp(cg.worldToLocal(golfer.handWorld('L')).y + .03, .03, .1), yR = clamp(cg.worldToLocal(golfer.handWorld('R')).y + .03, yL + .078, yL + .1), cq = cg.getWorldQuaternion(new THREE.Quaternion()), SG = window.__rf || [-1, -1];
+    for (const [s, k, y, sg] of [['Left', 'L', yL, SG[0]], ['Right', 'R', yR, SG[1]]]){
+      const w = cg.worldToLocal(B[k + '_hand'].getWorldPosition(new THREE.Vector3())), a = Math.atan2(-w.z, w.x), S = cg.localToWorld(new THREE.Vector3(0, y, 0));
+      /* the palms face each other along the clubface direction (lead palm away from the target, trail palm toward it); the fingers run across the shaft */
+      const cx = new THREE.Vector3(1, 0, 0).applyQuaternion(cq), cz = new THREE.Vector3(0, 0, 1).applyQuaternion(cq);
+      const n = cz.clone().multiplyScalar(s === 'Left' ? -1 : 1), fd = cx.clone().multiplyScalar(sg), f0 = new THREE.Vector3(s === 'Left' ? 1 : -1, 0, 0), n0 = new THREE.Vector3(0, -1, 0);
+      const M0 = new THREE.Matrix4().makeBasis(f0, n0, f0.clone().cross(n0)), M1 = new THREE.Matrix4().makeBasis(fd, n, fd.clone().cross(n)), R = new THREE.Quaternion().setFromRotationMatrix(M1.multiply(M0.transpose()));
+      const hq = R.multiply(REMY['q0' + s]), pl = REMY['palm' + s]*REMY.s, wr = S.clone().addScaledVector(n, -(.0118 + .014)).addScaledVector(fd, -pl*.5);
+      rReach(N[s + 'Arm'], N[s + 'ForeArm'], N[s + 'Hand'], wr); rSetW(N[s + 'Hand'], hq); } }
+  else for (const [s, k] of [['Left', 'L'], ['Right', 'R']]) rReach(N[s + 'Arm'], N[s + 'ForeArm'], N[s + 'Hand'], B[k + '_hand'].getWorldPosition(new THREE.Vector3()));
+  /* fingers */
+  for (const c of REMY.curl){ c.b.quaternion.copy(c.q0); if (hold) c.b.quaternion.multiply(rq.setFromAxisAngle(c.ax, c.ang)); else c.b.quaternion.multiply(rq.setFromAxisAngle(c.ax, c.ang*.25)); }
+  W.updateMatrixWorld(true); }
+window.__remy = REMY;
+
+/* ======================= locker: customize the golfer and ball ======================= */
+const LOCKER_OPTS = {
+  shirt:[['Navy', '#2d4a80'], ['White', '#f1f1ee'], ['Black', '#2a2a2e'], ['Red', '#b8333a'], ['Sky', '#7fb0dc'], ['Green', '#2f6b45'], ['Pink', '#e59ab4']],
+  pants:[['Charcoal', '#2a2c31'], ['Khaki', '#a8987a'], ['White', '#dcdcd6'], ['Navy', '#1e2a44'], ['Black', '#161618'], ['Grey', '#7c7f86']],
+  hat:[['Cap', 'cap'], ['Visor', 'visor'], ['None', null]],
+  cap:[['White', '#f2f2ee'], ['Navy', '#1f3d66'], ['Black', '#222226'], ['Red', '#b8333a'], ['Tan', '#c8b48e']],
+  shades:[['None', null], ['Black', '#101214'], ['Blue mirror', '#2f5fa8'], ['Gold mirror', '#b8892a']],
+  shoes:[['White', '#ffffff'], ['Black', '#3a3a3e'], ['Grey', '#9a9ca2'], ['Brown', '#8a5a36'], ['Navy', '#4a5f8a']],
+  bag:[['Navy', '#1f3d66', '#e8c547'], ['Black', '#1a1b1e', '#d9d9d9'], ['White', '#eeeeea', '#1f3d66'], ['Red', '#9e2a30', '#f2f2ee'], ['Green', '#1f5a33', '#e8c547']],
+  glove:[['White', '#f2f2ee'], ['Black', '#222226'], ['Tan', '#c9a679'], ['None', null]],
+  ball:[['White', '#ffffff'], ['Yellow', '#f4e64a'], ['Orange', '#ff8a2a'], ['Pink', '#ff7fb2'], ['Green', '#7dff6a']],
+  height:[["5'8\"", .955], ["5'11\"", 1], ["6'1\"", 1.03], ["6'3\"", 1.06], ["6'5\"", 1.09]],
+  build:[['Slim', .93], ['Athletic', 1], ['Solid', 1.07], ['Heavy', 1.15]] };
+const LK_KEYS = ['shirt', 'pants', 'hat', 'cap', 'shades', 'shoes', 'glove', 'ball', 'bag', 'height', 'build'];
+const LOCKER = Object.assign({shirt:0, pants:0, hat:0, cap:0, shades:0, shoes:0, glove:0, ball:0, bag:0, height:1, build:1}, store.get('locker', {}));
+if (LOCKER.cap > 4){ LOCKER.cap = 0; LOCKER.hat = 2; } if (LOCKER.hat > 2) LOCKER.hat = 0;
+function lockerApply(){ const O = LOCKER_OPTS, L = LOCKER; L.h = O.height[L.height][1]; L.w = O.build[L.build][1];
+  if (typeof ballM !== 'undefined') ballM.material.color.set(O.ball[L.ball][1]);
+  if (typeof bag !== 'undefined' && bag.userData.mats && bag.userData.mats.navy){ bag.userData.mats.navy.color.set(O.bag[L.bag][1]); bag.userData.mats.gold.color.set(O.bag[L.bag][2]); }
+  if (!REMY.ok) return; REMY.M.Top.color.set(O.shirt[L.shirt][1]); REMY.M.Bottom.color.set(O.pants[L.pants][1]); REMY.uPants.value.set(O.pants[L.pants][1]).multiplyScalar(.82);
+  const c = O.cap[L.cap][1], hs = O.hat[L.hat][1]; if (REMY.cap){ REMY.cap.visible = !!hs; REMY.capM.color.set(c); REMY.capU.color.set(c === '#f2f2ee' ? '#1f3d66' : c);
+    for (const m of REMY.hats.cap) m.visible = hs === 'cap'; for (const k of ['visor', 'bucket', 'flat']) REMY.hats[k].visible = hs === k; }
+  const sd = O.shades[L.shades][1]; if (REMY.shades){ REMY.shades.visible = !!sd; if (sd) REMY.lensM.color.set(sd); }
+  if (REMY.M.Shoes) REMY.M.Shoes.color.set(O.shoes[L.shoes][1]);
+  const g = O.glove[L.glove][1]; REMY.uGloveOn.value = g ? 1 : 0; if (g) REMY.uGlove.value.set(g); }
+function lockerUI(){ const box = document.getElementById('lkBody'); if (!box) return; const lab = {shirt:'Shirt', pants:'Trousers', hat:'Hat', cap:'Hat color', shades:'Sunglasses', shoes:'Shoes', glove:'Glove', ball:'Ball', bag:'Bag', height:'Height', build:'Build'};
+  box.innerHTML = LK_KEYS.map(k => `<div class="lkRow"><b>${lab[k]}</b><div class="chips">${LOCKER_OPTS[k].map(([n, v], i) => `<button data-k="${k}" data-i="${i}" class="${LOCKER[k] === i ? 'on' : ''}">${typeof v === 'string' && v[0] === '#' ? `<span class="sw" style="background:${v}"></span>` : ''}${n}</button>`).join('')}</div></div>`).join('');
+  box.querySelectorAll('button').forEach(b => b.onclick = () => { LOCKER[b.dataset.k] = +b.dataset.i; store.set('locker', Object.fromEntries(LK_KEYS.map(k => [k, LOCKER[k]]))); lockerApply(); lockerUI(); }); }
+{ const b = document.getElementById('bLocker'); if (b) b.onclick = () => { lockerUI(); document.getElementById('lockerM').classList.remove('hide'); };
+  const c = document.getElementById('lkClose'); if (c) c.onclick = () => document.getElementById('lockerM').classList.add('hide'); }
+lockerApply();
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
@@ -2946,7 +3107,7 @@ function frame(now){
     if (VOFF > .5) cam.setViewOffset(W, Hh, 0, VOFF, W, Hh); else if (cam.view && cam.view.enabled) cam.clearViewOffset(); }
   reflTick();
   /* low graphics: draw straight to the screen (no post effects, no extra anti-alias buffer) and refresh shadows every third frame */
-  ballOnMesh(); handsTick();
+  ballOnMesh(); handsTick(); remyTick();
   if (QL <= 1){ if (QL === 0){ R.shadowMap.autoUpdate = false; if (RF.f % 3 === 0) R.shadowMap.needsUpdate = true; } else R.shadowMap.autoUpdate = true; R.setRenderTarget(null); R.render(scene, cam); } else { R.shadowMap.autoUpdate = true; composer.render(); }
   overlay();
   requestAnimationFrame(frame);
