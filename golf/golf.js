@@ -673,13 +673,13 @@ flagMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, flagU); sh.vertexSh
 const pinG = new THREE.Group();
 { const pole = new THREE.Mesh(new THREE.CylinderGeometry(.0125, .0125, 2.15, 10), new THREE.MeshStandardMaterial({color:'#f4f4f4', roughness:.3})); pole.position.y = 1.075; pole.castShadow = true; pinG.add(pole);
   const fg = new THREE.PlaneGeometry(.5, .34, 12, 4); fg.translate(.25, 0, 0); const flag = new THREE.Mesh(fg, flagMat); flag.position.y = 1.97; flag.castShadow = true; flag.name = 'flag'; pinG.add(flag);
-  const cup = new THREE.Mesh(new THREE.RingGeometry(CUP, CUP + .008, 32), new THREE.MeshBasicMaterial({color:'#2a2218', transparent:true, opacity:.55, depthWrite:false})); cup.rotation.x = -Math.PI/2; cup.position.y = .003; pinG.add(cup);
+  const cup = new THREE.Mesh(new THREE.RingGeometry(CUP, CUP + .008, 32), new THREE.MeshBasicMaterial({color:'#2a2218', transparent:true, opacity:.55, depthWrite:false})); cup.rotation.x = -Math.PI/2; cup.position.y = .003; pinG.add(cup); pinG.userData.rings = [[cup, .003]];
   { /* liner: white plastic for the top inch, then the dark hole; lit from above so the bottom is in shadow */
     const [cv2, cx2] = mkC(16, 128), lg = cx2.createLinearGradient(0, 0, 0, 128); lg.addColorStop(0, '#f2f2ee'); lg.addColorStop(.22, '#e4e4de'); lg.addColorStop(.3, '#4a463e'); lg.addColorStop(.6, '#1a1712'); lg.addColorStop(1, '#0d0b08');
     cx2.fillStyle = lg; cx2.fillRect(0, 0, 16, 128); const lt = new THREE.CanvasTexture(cv2); lt.colorSpace = THREE.SRGBColorSpace;
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(CUP, CUP, .11, 32, 1, true), new THREE.MeshBasicMaterial({map:lt, side:THREE.BackSide})); wall.position.y = -.055 - .004; pinG.add(wall);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(CUP, CUP, .11, 32, 1, true), new THREE.MeshBasicMaterial({map:lt, side:THREE.BackSide})); wall.position.y = -.055 - .004; pinG.add(wall); pinG.userData.wall = wall;
     const bot = new THREE.Mesh(new THREE.CircleGeometry(CUP, 24), new THREE.MeshBasicMaterial({color:'#0e0c09'})); bot.rotation.x = -Math.PI/2; bot.position.y = -.106; pinG.add(bot); }
-  const lip = new THREE.Mesh(new THREE.RingGeometry(CUP, CUP + .008, 24), new THREE.MeshStandardMaterial({color:'#e8e8e8', roughness:.4})); lip.rotation.x = -Math.PI/2; lip.position.y = .005; pinG.add(lip);
+  const lip = new THREE.Mesh(new THREE.RingGeometry(CUP, CUP + .008, 24), new THREE.MeshStandardMaterial({color:'#e8e8e8', roughness:.4})); lip.rotation.x = -Math.PI/2; lip.position.y = .005; pinG.add(lip); pinG.userData.rings.push([lip, .005]);
   /* the cup reads as a hole: a white liner just inside the rim, then dark soil falling away */
   { const [cv, cx] = mkC(128, 128), gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, '#050505'); gr.addColorStop(.62, '#0b0a08'); gr.addColorStop(.8, '#2a2218'); gr.addColorStop(.86, '#d9d9d4'); gr.addColorStop(.95, '#f4f4f0'); gr.addColorStop(1, '#3a3426');
     cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; cup.material = new THREE.MeshBasicMaterial({map:t}); }
@@ -857,6 +857,13 @@ function resize(){ W = innerWidth; Hh = innerHeight; const dpr = Math.min(device
   const cv = $('cv'); cv.width = W*pr; cv.height = Hh*pr; lastPR = pr; }
 addEventListener('resize', resize);
 function setQuality(q){ QL = clamp(q, 0, 2); su.cloudOn.value = QL > 0 ? 1 : 0; const e = QL >= 2 ? 40 : 55; shc.left = shc.bottom = -e; shc.right = shc.top = e; shc.updateProjectionMatrix(); { const ms = QL >= 2 ? (COARSE ? 2048 : 4096) : QL === 1 ? (COARSE ? 1536 : 2048) : 1024; sun.shadow.mapSize.set(ms, ms); } if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } R.shadowMap.autoUpdate = true; R.shadowMap.needsUpdate = true; if (bloomP) bloomP.enabled = QL >= 2 && !COARSE; resize(); }
+
+/* the green slopes, so the cup's rim and the top of its liner follow the ground right round the hole instead of sitting flat */
+function conformCup(gy){ const U = pinG.userData, px = pinG.position.x, pz = pinG.position.z, py = pinG.position.y;
+  for (const [m, off] of U.rings || []){ const a = m.geometry.attributes.position; if (!m.userData.p0) m.userData.p0 = a.array.slice();
+    const p0 = m.userData.p0; for (let i = 0; i < a.count; i++){ const x = p0[i*3], y = p0[i*3+1]; a.array[i*3+2] = gy(px + x, pz - y) - py + off - m.position.y; } a.needsUpdate = true; m.geometry.computeBoundingSphere(); }
+  const w = U.wall; if (w){ const a = w.geometry.attributes.position; if (!w.userData.p0) w.userData.p0 = a.array.slice(); const p0 = w.userData.p0;
+    for (let i = 0; i < a.count; i++){ const x = p0[i*3], y = p0[i*3+1], z = p0[i*3+2]; a.array[i*3+1] = y > 0 ? gy(px + x, pz + z) - py - .004 - w.position.y : y; } a.needsUpdate = true; w.geometry.computeBoundingSphere(); } }
 
 /* ======================= gallery: spectators, ropes, grandstand, TV tower ======================= */
 /* one merged low-poly spectator, origin at the feet, facing +z. aPart picks the colour (0 skin, 1 shirt, 2 pants, 3 hat, 4 shoes), aArm marks the arms (+1 left, -1 right) */
@@ -1355,7 +1362,7 @@ function holeWind(r){ const sp = clamp(ROUND.windBase + (r() - .5)*8, 0, 24), di
 function loadHole(i){ const C = ROUND.course && COURSES[ROUND.course], hi = C ? ROUND.holeIdx[i] : i;
   H = ROUND.range ? makeHole(hashS('range-v1'), 4, 1, 1, RANGE_SP, RANGE_TH) : C ? makeHole(hashS(ROUND.course + '#' + hi), ROUND.pars[i], hi + 1, ROUND.lenMul || 1, C.holes[hi], C.th) : makeHole(ROUND.seed + i*7919, ROUND.pars[i], i + 1, ROUND.lenMul || 1); H.wind = holeWind(rngF(ROUND.seed + i*31)); buildTerrain(H); planGallery(H, QL); if (ROUND.range){ H.gallery.fans = []; H.gallery.ropes = []; } buildTrees(H); buildWater(H); buildGallery(H); if (ROUND.range) for (const o of galleryObjs) o.visible = false;
   /* the cup sits in the green you can see (the drawn ground can be an inch off the physics height) */
-  H.cupTop = H.meshSt ? meshY(H.pin[0], H.pin[1]) : H.height(H.pin[0], H.pin[1]); pinG.position.set(H.pin[0], H.cupTop, H.pin[1]); TU.uCup.value.copy(pinG.position); flagTex.draw(ROUND && ROUND.hole != null ? ROUND.hole + 1 : 1); rangeDress(H); buildMountains(H); }
+  H.cupTop = H.meshSt ? meshY(H.pin[0], H.pin[1]) : H.height(H.pin[0], H.pin[1]); pinG.position.set(H.pin[0], H.cupTop, H.pin[1]); TU.uCup.value.copy(pinG.position); conformCup((x, z) => H.meshSt ? meshY(x, z) : H.height(x, z)); flagTex.draw(ROUND && ROUND.hole != null ? ROUND.hole + 1 : 1); rangeDress(H); buildMountains(H); }
 function startHole(i){
   if (!ROUND.wx) ROUND.wx = pickWx(ROUND.seed); applyWx(ROUND.wx);
   ROUND.hole = i; loadHole(i); warmShaders();
@@ -1825,12 +1832,12 @@ function overlay(){ ov.setTransform(lastPR, 0, 0, lastPR, 0, 0); ov.clearRect(0,
    neural voice (tools/make_voices.py reads this block). {y} yards, {f} feet, {n} a number, {o} an ordinal. */
 /*TL*/
 const TL = {
-"w_welcome":["Welcome to the Caddie Invitational. A gorgeous day for it, and a big gallery out here.","Good afternoon, everyone, and welcome. The galleries are packed today."],
-"w_wel_t0":["Welcome to another week on the mini-tour. Small purse, big dreams out here.","Another stop on the mini-tour. Every dollar counts at this level."],
-"w_wel_t1":["Welcome to qualifying school. Careers are on the line today."],
-"w_wel_t2":["Welcome to the Challenger Tour. The best players here are one step from the big time."],
-"w_wel_t3":["Welcome to the Premier Tour. The best players in the world are here this week."],
-"w_wel_major":["Welcome to The Championship. This is the one they all want to win."],
+"w_welcome":["Welcome to the Caddie Invitational. A gorgeous day for it, and a big gallery out here.", "Good afternoon, everyone, and welcome. The galleries are packed today.", "Hello again, everybody. Perfect conditions, and a course that will ask every question today.", "Welcome along. The stands are full, the greens are fast, and we are ready to go."],
+"w_wel_t0":["Welcome to another week on the mini-tour. Small purse, big dreams out here.", "Another stop on the mini-tour. Every dollar counts at this level.", "Mini-tour golf this week. No courtesy cars here, just players chasing a dream."],
+"w_wel_t1":["Welcome to qualifying school. Careers are on the line today.", "Q-school. The most nervous week in golf. Every shot matters here."],
+"w_wel_t2":["Welcome to the Challenger Tour. The best players here are one step from the big time.", "The Challenger Tour this week, and a lot of hungry players looking to move up."],
+"w_wel_t3":["Welcome to the Premier Tour. The best players in the world are here this week.", "Premier Tour golf. The biggest names, the biggest crowds, and a strong field this week."],
+"w_wel_major":["Welcome to The Championship. This is the one they all want to win.", "The Championship. History on the line, and the pressure is enormous out here."],
 "w_first3":["We start on a par three of {y} yards."],
 "w_first4":["We start on a par four of {y} yards."],
 "w_first5":["We start on a par five of {y} yards."],
@@ -1856,78 +1863,79 @@ const TL = {
 "w_putt_par":["{f} feet for par."],
 "w_putt_bogey":["{f} feet for bogey."],
 "w_putt_double":["{f} feet for double."],
-"w_r_water":["Oh, that is wet.","Oh no. That finds the water."],
-"w_r_ob":["That is gone. Out of bounds."],
-"w_r_trees":["Clips the trees!","Into the trees, and knocked down."],
-"w_r_close":["What a shot! Inside {f} feet!","Oh, that is beautiful. {f} feet."],
-"w_r_green":["On the green, {f} feet away."],
-"w_r_fw":["Right down the middle.","Found the short grass.","That is in the fairway."],
-"w_r_leaves":["Leaves {y} in."],
-"w_r_sand":["Into the sand.","That finds the bunker."],
-"w_r_rough":["Into the rough.","Just off the fairway, in the rough."],
-"w_r_deep":["Way off line, into the deep stuff."],
-"w_r_fringe":["Just on the fringe, {f} feet from the hole."],
-"w_r_short":["Never gave it a chance.","Left it short."],
-"w_r_long":["Rolls it by. {f} feet coming back."],
-"w_r_lip":["Burns the edge!","Lips out!"],
-"w_r_missl":["Slides by on the left side."],
-"w_r_missr":["Slides by on the right side."],
-"w_h_ace":["In the hole! A hole in one!"],
-"w_h_eagle":["It drops! Eagle!"],
-"w_h_birdie":["Drains it for birdie!","In it goes. Birdie!"],
-"w_h_par":["That is par.","Rolls it in for par."],
-"w_h_bogey":["Bogey there."],
-"w_h_double":["That is a double."],
-"w_h_worse":["A big number there."],
+"w_r_water":["Oh, that is wet.", "Oh no. That finds the water.", "Splash. That is in the hazard.", "That is not going to stay dry. It is in the water."],
+"w_r_ob":["That is gone. Out of bounds.", "That is over the line. Out of bounds.", "Oh, that is way left. That is out of bounds."],
+"w_r_trees":["Clips the trees!", "Into the trees, and knocked down.", "Catches a branch on the way down.", "That is in the timber."],
+"w_r_close":["What a shot! Inside {f} feet!", "Oh, that is beautiful. {f} feet.", "Stiff! {f} feet away!", "Right at it! That settles {f} feet from the hole!", "Oh, you could not draw it up any better. {f} feet."],
+"w_r_green":["On the green, {f} feet away.", "Finds the putting surface, {f} feet from the hole.", "Safely on. {f} feet for him.", "On in regulation, {f} feet to go."],
+"w_r_fw":["Right down the middle.", "Found the short grass.", "That is in the fairway.", "Splits the fairway.", "Perfect. Right where he was looking.", "A good, solid strike, and it is in the fairway."],
+"w_r_leaves":["Leaves {y} in.", "That leaves {y} to the flag.", "He will have {y} for his next."],
+"w_r_sand":["Into the sand.", "That finds the bunker.", "Bunker. Not where he wanted to be.", "Plugs into the sand."],
+"w_r_rough":["Into the rough.", "Just off the fairway, in the rough.", "Misses the fairway, into the first cut.", "Drifts into the rough."],
+"w_r_deep":["Way off line, into the deep stuff.", "Oh, that is in the thick rough.", "That is a long way off line, into the heavy grass."],
+"w_r_fringe":["Just on the fringe, {f} feet from the hole.", "On the collar, {f} feet away."],
+"w_r_short":["Never gave it a chance.", "Left it short.", "Dies just short of the hole.", "He did not hit that hard enough."],
+"w_r_long":["Rolls it by. {f} feet coming back.", "Too firm. {f} feet coming back.", "Races past. That leaves {f} feet back."],
+"w_r_lip":["Burns the edge!", "Lips out!", "Horseshoes out! Oh, how did that stay out?", "Catches the lip and spins away!"],
+"w_r_missl":["Slides by on the left side.", "Just misses on the left.", "Never took the break. Misses left."],
+"w_r_missr":["Slides by on the right side.", "Just misses on the right.", "Over-read it. Misses right."],
+"w_h_ace":["In the hole! A hole in one!", "It is in! An ace! Listen to this place!", "Bounce, bounce, and it drops! A hole in one!"],
+"w_h_eagle":["It drops! Eagle!", "In it goes! An eagle!", "Eagle! What a moment!"],
+"w_h_birdie":["Drains it for birdie!", "In it goes. Birdie!", "Birdie! Right in the heart of the cup.", "He makes it! Another birdie!", "Center cut. Birdie."],
+"w_h_par":["That is par.", "Rolls it in for par.", "Par. On to the next.", "Taps in for par.", "A tidy par."],
+"w_h_bogey":["Bogey there.", "He drops a shot.", "That is a bogey."],
+"w_h_double":["That is a double.", "Double bogey. That hurts."],
+"w_h_worse":["A big number there.", "A hole he will want to forget."],
 "w_h_pick":["He picks it up. On to the next."],
 "w_end_under":["That will do it. He finishes at {n} under."],
 "w_end_over":["That will do it. He finishes at {n} over."],
 "w_end_even":["That will do it. He finishes at even par."],
-"w_pos_lead":["That puts him in the lead!","He is leading the tournament!"],
-"w_pos_tlead":["He is tied for the lead!"],
-"w_pos":["That moves him to {o}.","He is in {o} place."],
+"w_pos_lead":["That puts him in the lead!", "He is leading the tournament!", "He moves to the top of the leaderboard!"],
+"w_pos_tlead":["He is tied for the lead!", "He has a share of the lead!"],
+"w_pos":["That moves him to {o}.", "He is in {o} place.", "He sits {o} on the leaderboard."],
 "w_pos_t":["He is tied for {o}."],
-"w_fin_win":["He wins! What a week for this team!"],
+"w_fin_win":["He wins! What a week for this team!", "Champion! He has done it!", "He wins it! Player and caddie, a perfect week!"],
 "w_fin":["He finishes {o}."],
 "w_fin_t":["He finishes tied for {o}."],
-"j_first_calm":["Hardly a breath of wind today."],
-"j_water":["Water is very much in play here.","There is water to think about on this one."],
-"j_fwbunk":["Fairway bunkers pinch the landing area."],
-"j_nowind":["Not much wind to deal with here."],
-"j_s_sand":["Has to be clean contact out of the sand."],
-"j_s_deep":["Tough lie. Just getting it out is the priority."],
-"j_s_gen":["Good number for him.","He has to commit to this one.","Middle of the green is never a bad play."],
-"j_p_straight":["This one looks pretty straight.","Not much break in this one."],
-"j_p_rl":["This one should break right to left.","It will want to fall to the left."],
-"j_p_lr":["This one wants to move left to right.","It should feed to the right."],
-"j_p_up":["And it is uphill."],
-"j_p_down":["Quick. Downhill."],
-"j_r_water":["Penalty stroke. He takes his drop and moves on."],
-"j_r_ob":["Stroke and distance. He has to hit it again."],
-"j_r_trees":["That one got away from him.","He will have to scramble from here."],
-"j_r_close":["That is the shot of the day so far.","Perfect number, perfect club. The caddie earned his pay there."],
-"j_r_green":["Safely on.","Two-putt territory.","He will take that."],
-"j_r_sand":["Tough spot. He needs to get this one up and down."],
-"j_r_rough":["He will have to be careful with the lie."],
-"j_r_deep":["That is trouble."],
-"j_r_short":["Never up, never in."],
-"j_r_lip":["Oh, so close."],
-"j_h_ace":["Unbelievable! Listen to this crowd!"],
-"j_h_eagle":["What a hole that was."],
-"j_h_birdie":["Great read.","He saw that line perfectly."],
-"j_h_par":["Solid hole."],
-"j_h_bogey":["He will want that one back."],
-"j_h_worse":["A hole to forget."],
-"j_end_good":["A terrific round. Great work on the bag today."],
-"j_end_bad":["Plenty to build on for next time."],
-"j_pos_up":["They are climbing the leaderboard.","Great stuff from the player and the caddie."],
-"j_pos_down":["That costs them a few spots."]
+"j_first_calm":["Hardly a breath of wind today.", "Calm conditions. Scoring should be good."],
+"j_water":["Water is very much in play here.", "There is water to think about on this one.", "Anything short and left gets wet here.", "Plenty of water on this hole. Commit to the number."],
+"j_fwbunk":["Fairway bunkers pinch the landing area.", "The bunkers eat up anything a touch off line here."],
+"j_nowind":["Not much wind to deal with here.", "Barely any wind. This is all about distance control."],
+"j_s_sand":["Has to be clean contact out of the sand.", "Pick it clean. Ball first, then sand.", "A lot of skill needed here. Open the face and trust it."],
+"j_s_deep":["Tough lie. Just getting it out is the priority.", "From there, the grass grabs the hosel. Take your medicine.", "He cannot get greedy from this lie."],
+"j_s_gen":["Good number for him.", "He has to commit to this one.", "Middle of the green is never a bad play.", "This is a scoring club for him.", "Smooth tempo. That is all he needs here.", "The caddie has given him a clear number. Now trust it."],
+"j_p_straight":["This one looks pretty straight.", "Not much break in this one.", "Inside the hole. Firm and straight.", "Dead straight. Just hit your line."],
+"j_p_rl":["This one should break right to left.", "It will want to fall to the left.", "Start it a touch right and let it feed in.", "Plays outside the right edge."],
+"j_p_lr":["This one wants to move left to right.", "It should feed to the right.", "Aim left edge and let gravity work.", "A little left to right at the end."],
+"j_p_up":["And it is uphill.", "Uphill. He can be aggressive with the pace.", "Into the slope. Give it a good rap."],
+"j_p_down":["Quick. Downhill.", "Downhill and slick. Just touch it.", "This one will run. Easy does it."],
+"j_r_water":["Penalty stroke. He takes his drop and moves on.", "That costs him a shot. The key now is to limit the damage.", "Just a touch short. The wind may have knocked it down."],
+"j_r_ob":["Stroke and distance. He has to hit it again.", "That is a costly one. Reload and go again."],
+"j_r_trees":["That one got away from him.", "He will have to scramble from here.", "He will be looking for a gap to punch it out."],
+"j_r_close":["That is the shot of the day so far.", "Perfect number, perfect club. The caddie earned his pay there.", "Textbook. The trajectory was perfect.", "That is about as good as it gets.", "Great call on the club. That is why you trust your caddie."],
+"j_r_green":["Safely on.", "Two-putt territory.", "He will take that.", "Good, solid golf. Green in regulation.", "Middle of the green. No stress."],
+"j_r_sand":["Tough spot. He needs to get this one up and down.", "He will want to get this close to save his par.", "Not the worst lie. He can spin this one."],
+"j_r_rough":["He will have to be careful with the lie.", "Flyer lie. It could jump on him.", "He can still get to the green from there."],
+"j_r_deep":["That is trouble.", "Just get it back in play.", "That is a bogey looking him in the face."],
+"j_r_short":["Never up, never in.", "He babied that one.", "He will be firmer with the next one."],
+"j_r_lip":["Oh, so close.", "Great putt. It just did not want to go.", "He hit a perfect putt. Sometimes they do not drop."],
+"j_h_ace":["Unbelievable! Listen to this crowd!", "You do not see that every day! Incredible!", "They will be talking about that one for years!"],
+"j_h_eagle":["What a hole that was.", "That is how you take advantage of a par five.", "Two shots gained in one go. Huge."],
+"j_h_birdie":["Great read.", "He saw that line perfectly.", "Perfect pace and perfect line.", "The caddie and the player, right on the same page.", "That is a big momentum boost."],
+"j_h_par":["Solid hole.", "Par is a good score here.", "Nothing wrong with a par.", "Good, steady golf."],
+"j_h_bogey":["He will want that one back.", "A little sloppy, but he can recover.", "Just one dropped shot. Move on."],
+"j_h_worse":["A hole to forget.", "That one stings. Let it go.", "The key now is to not let it snowball."],
+"j_end_good":["A terrific round. Great work on the bag today.", "What a round of golf. Every call was spot on.", "That is a round to build a season on."],
+"j_end_bad":["Plenty to build on for next time.", "Tough day, but there were positives.", "Not his day, but he will learn from it."],
+"j_pos_up":["They are climbing the leaderboard.", "Great stuff from the player and the caddie.", "He is moving in the right direction.", "The leaders will have noticed that."],
+"j_pos_down":["That costs them a few spots.", "He drifts back a little.", "He will need a birdie or two to get back in it."]
 };
 /*/TL*/
 const ORD = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth'];
 const ordS = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 /* a line: template -> recorded pieces + caption */
-function lineOf(key, vals = {}){ const vs = TL[key]; if (!vs) return null; const t = vs[Math.floor(Math.random()*vs.length)], keys = [];
+const TL_LAST = {};
+function lineOf(key, vals = {}){ const vs = TL[key]; if (!vs) return null; let ix = Math.floor(Math.random()*vs.length); if (vs.length > 1 && ix === TL_LAST[key]) ix = (ix + 1 + Math.floor(Math.random()*(vs.length - 1))) % vs.length; TL_LAST[key] = ix; const t = vs[ix], keys = [];
   let cap = t.replace(/\{([yfno])\}/g, (_, c) => { const v = Math.round(vals[c]); return c === 'o' ? (t.startsWith('{o}') ? ORD[v] ? ORD[v][0].toUpperCase() + ORD[v].slice(1) : ordS(v) : ordS(v)) : String(v); });
   for (const p of t.split(/(\{[yfno]\})/)){ if (!p) continue; const m = p.match(/^\{([yfno])\}$/);
     if (m){ const c = m[1], v = Math.max(1, Math.round(vals[c])); keys.push(c === 'o' ? 'o:' + Math.min(v, 99) : c === 'y' && v >= 100 ? 'g:' + Math.min(v, 699) : 'n:' + Math.min(v, 100)); }
