@@ -1308,7 +1308,7 @@ function noise(dur, f0, q, vol, type = 'bandpass'){ const a = ac(); if (!a || mu
 function tone(f, dur, vol, type = 'sine', f2){ const a = ac(); if (!a || muted) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; if (f2) o.frequency.exponentialRampToValueAtTime(f2, a.currentTime + dur); g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + dur); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + dur); }
 /* the ball into the cup: it rattles round the plastic liner for a moment (bright quick clicks), then drops and lands
    on the bottom with a hollow thunk, gives a couple of small bounces and settles */
-function cupSound(){ const a = ac(); if (!a || muted) return; const t0 = a.currentTime + .01, out = a.createGain(); out.gain.value = 3.2; out.connect(a.destination);
+function cupSound(){ const a = ac(); if (!a || muted) return; const t0 = a.currentTime + .01, out = a.createGain(); out.gain.value = 2.5; out.connect(a.destination);
   const bank = list => list.map(([f, q, g]) => { const b = a.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const gg = a.createGain(); gg.gain.value = g*1.6; b.connect(gg); gg.connect(out); return b; });
   const RIM = bank([[1500, 2.2, .7], [3200, 2.5, .45]]), CUPB = bank([[520, 1.6, .8], [1150, 2, .55]]);
   const body = a.createBiquadFilter(); body.type = 'lowpass'; body.frequency.value = 300; const bgn = a.createGain(); bgn.gain.value = 1.4; body.connect(bgn); bgn.connect(out);
