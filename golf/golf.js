@@ -2944,7 +2944,7 @@ const REMY = {ok:false, on:true, uPants:{value:new THREE.Color('#2a2c31')}, uGlo
       const palm = thumb ? new THREE.Vector3(0, -.5, m[1] === 'Left' ? -.0 : 0).add(new THREE.Vector3(0, 0, 1)).normalize() : new THREE.Vector3(0, -1, 0);
       const ax = new THREE.Vector3().crossVectors(dir, palm).normalize().applyQuaternion(bo.getWorldQuaternion(new THREE.Quaternion()).invert());
       const ang = thumb ? [.55, .7, .55][+m[3] - 1] : [1.3, 1.5, 1.05][+m[3] - 1]*(m[2] === 'Index' ? .85 : 1);
-      REMY.curl.push({b:bones[i], q0:bones[i].quaternion.clone(), ax, ang}); }); }
+      REMY.curl.push({b:bones[i], q0:bones[i].quaternion.clone(), ax, ang, th:thumb, L:m[1] === 'Left', j:+m[3]}); }); }
   /* a tour cap over his hair */
   { let hb = null, hm = null; for (const m of wrap.children) if (m.isSkinnedMesh && m.material === M.Hair){ m.geometry.computeBoundingBox(); hb = m.geometry.boundingBox; hm = m; }
     /* bind space -> head bone space: hats sit on the head as it was modelled, whatever pose he is in now */
@@ -3002,7 +3002,7 @@ function remyTick(){ if (!REMY.ok) return; const W = REMY.wrap, fpG = typeof FP 
       /* the palms face each other along the clubface direction (lead palm away from the target, trail palm toward it); the fingers run across the shaft */
       const cx = new THREE.Vector3(1, 0, 0).applyQuaternion(cq), cz = new THREE.Vector3(0, 0, 1).applyQuaternion(cq);
       /* a real grip: the hand runs on from the forearm (a little hinge only), the palm faces the shaft and the shaft crosses the fingers */
-      const NS = window.__ns || [1, 1], nC = cz.clone().multiplyScalar((s === 'Left' ? -1 : 1)*NS[s === 'Left' ? 0 : 1]), fC = cx.clone().multiplyScalar(sg), f0 = new THREE.Vector3(s === 'Left' ? 1 : -1, 0, 0), n0 = new THREE.Vector3(0, -1, 0), pl = REMY['palm' + s]*REMY.s, HW = window.__hw ?? .3;
+      const NS = window.__ns || [-1, 1], nC = cz.clone().multiplyScalar((s === 'Left' ? -1 : 1)*NS[s === 'Left' ? 0 : 1]), fC = cx.clone().multiplyScalar(sg), f0 = new THREE.Vector3(s === 'Left' ? 1 : -1, 0, 0), n0 = new THREE.Vector3(0, -1, 0), pl = REMY['palm' + s]*REMY.s, HW = window.__hw ?? .3;
       const M0t = new THREE.Matrix4().makeBasis(f0, n0, f0.clone().cross(n0)).transpose();
       const place = (fd, n) => { const R = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fd, n, fd.clone().cross(n)).multiply(M0t)), hq = R.multiply(REMY['q0' + s]);
         const wr = S.clone().addScaledVector(n, -(.0118 + .014)).addScaledVector(fd, -pl*(window.__pf || .95)); rReach(N[s + 'Arm'], N[s + 'ForeArm'], N[s + 'Hand'], wr); rSetW(N[s + 'Hand'], hq); return hq; };
@@ -3014,7 +3014,7 @@ function remyTick(){ if (!REMY.ok) return; const W = REMY.wrap, fpG = typeof FP 
       rWrist(N[s + 'ForeArm'], N[s + 'Hand'], hq); } }
   else for (const [s, k] of [['Left', 'L'], ['Right', 'R']]) rReach(N[s + 'Arm'], N[s + 'ForeArm'], N[s + 'Hand'], B[k + '_hand'].getWorldPosition(new THREE.Vector3()));
   /* fingers */
-  for (const c of REMY.curl){ c.b.quaternion.copy(c.q0); if (hold) c.b.quaternion.multiply(rq.setFromAxisAngle(c.ax, c.ang)); else c.b.quaternion.multiply(rq.setFromAxisAngle(c.ax, c.ang*.25)); }
+  const TH = window.__th || (hold ? [{ax:[0, 0, -1], a:[.9, .3, .2]}, {ax:[0, 1, 0], a:[.9, .3, .2]}] : null); for (const c of REMY.curl){ c.b.quaternion.copy(c.q0); const FS = window.__fs || [1, 1], fsg = FS[c.L ? 0 : 1]; if (c.th && TH){ const t = TH[c.L ? 0 : 1]; c.b.quaternion.multiply(rq.setFromAxisAngle(t.ax ? new THREE.Vector3(...t.ax) : c.ax, (t.a[c.j - 1] ?? 0))); continue; } if (hold) c.b.quaternion.multiply(rq.setFromAxisAngle(c.ax, c.ang*(c.th ? 1 : fsg))); else c.b.quaternion.multiply(rq.setFromAxisAngle(c.ax, c.ang*.25)); }
   W.updateMatrixWorld(true); }
 window.__remy = REMY;
 
@@ -3061,6 +3061,7 @@ function rWrist(F, Hd, hq){ rwA.copy(Hd.position).normalize(); const q = Hd.quat
   if (ang > lim){ rwS.slerp(new THREE.Quaternion(), 1 - lim/ang); q2.copy(rwS).multiply(rwT); } Hd.updateMatrixWorld(true); }
 window.__wristAng = () => { const N = REMY.N, o = {}; for (const s of ['Left', 'Right']){ const e = N[s + 'ForeArm'].getWorldPosition(new THREE.Vector3()), w = N[s + 'Hand'].getWorldPosition(new THREE.Vector3()), m = N[s + 'HandMiddle1'].getWorldPosition(new THREE.Vector3());
   o[s] = Math.round(w.clone().sub(e).angleTo(m.clone().sub(w))*57.3); } return o; };
+window.__holdDbg = () => { const cg = GS && GS.club && clubGs[GS.club.k]; return cg ? +golfer.handWorld('L').distanceTo(cg.getWorldPosition(new THREE.Vector3())).toFixed(3) : null; };
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
