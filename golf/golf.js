@@ -1376,10 +1376,10 @@ function startHole(i){
 const camT = {p:V3(0, 50, -40), l:V3(0, 0, 100)}, camC = {p:V3(), l:V3()};
 let introT = 0, introPath = null;
 function intro(){ mode = 'intro'; camMode = 'intro'; introT = 0; hideCard(); $('hud').classList.remove('hide');
-  const hc = $('holecard'); hc.innerHTML = `${ROUND.po ? `<small>Sudden-death playoff · hole ${ROUND.po.n + 1} · vs ${ROUND.po.rivals.join(', ')}</small>` : ROUND.course ? `<small>${COURSES[ROUND.course].n}</small>` : ''}<div>${ROUND.po ? 'PLAYOFF' : ROUND.hio ? 'ACE CHALLENGE' : 'HOLE ' + H.num}</div><small>Par ${H.par} · ${H.yards} yds · ${ROUND.wx && ROUND.wx !== 'clear' ? WXS[ROUND.wx].n + ' · ' : ''}${windTxt(H.wind).short}</small>`; hc.classList.remove('hide'); $('skip').classList.remove('hide');
+  const hc = $('holecard'); hc.innerHTML = `${ROUND.po ? `<small>Sudden-death playoff · hole ${ROUND.po.n + 1} · vs ${ROUND.po.rivals.join(', ')}</small>` : ROUND.course ? `<small>${COURSES[ROUND.course].n}</small>` : ''}<div>${ROUND.po ? 'PLAYOFF' : ROUND.hio ? 'ACE CHALLENGE' : ROUND.lg ? 'VS ' + RIVALS[ROUND.lg.ri].n.split(' ')[0].toUpperCase() : 'HOLE ' + H.num}</div><small>Par ${H.par} · ${H.yards} yds · ${ROUND.wx && ROUND.wx !== 'clear' ? WXS[ROUND.wx].n + ' · ' : ''}${windTxt(H.wind).short}</small>`; hc.classList.remove('hide'); $('skip').classList.remove('hide');
   if (ROUND.career && ROUND.hole > 0 && !ROUND.po) lbShow(5500);
-  ballM.visible = false; golfer.root.visible = false; caddieA.root.visible = false; for (const k in clubGs) clubGs[k].visible = false; bag.visible = false; tracer.visible = false; aimVis(false); setTimeout(() => { if (!(mode === 'intro' || mode === 'aim')) return; if (ROUND.hio) say('w_hio_wel', {y:H.yards}, true); else if (!ROUND.range) TALK.hole(); }, 600); }
-function endIntro(){ $('lb').classList.add('hide'); $('holecard').classList.add('hide'); $('skip').classList.add('hide'); prepareShot(); }
+  ballM.visible = false; golfer.root.visible = false; caddieA.root.visible = false; for (const k in clubGs) clubGs[k].visible = false; bag.visible = false; tracer.visible = false; aimVis(false); setTimeout(() => { if (!(mode === 'intro' || mode === 'aim')) return; if (ROUND.lg){ if (ROUND.lg.hole === 0 && !ROUND.lg.po && ROUND.lg.k === 0) lgSay('intro'); } else if (ROUND.hio) say('w_hio_wel', {y:H.yards}, true); else if (!ROUND.range) TALK.hole(); }, 600); }
+function endIntro(){ $('lb').classList.add('hide'); $('holecard').classList.add('hide'); $('skip').classList.add('hide'); if (ROUND && ROUND.lg){ const w = ROUND.lg.pendTurn || 'you'; ROUND.lg.pendTurn = null; return lgTurn(w, true); } prepareShot(); }
 function introCam(t){ const u = smooth(0, 1, t/5.5), s = u*H.L, p = H.atS(Math.min(s, H.L), 0), q = H.atS(Math.min(s + 60, H.L), 0);
   const back = (1 - u)*30; camT.p.set(p[0] - p[2]*back, H.height(p[0], p[1]) + 42 - u*12, p[1] - p[3]*back); camT.l.set(lerp(q[0], H.pin[0], u), H.height(H.pin[0], H.pin[1]), lerp(q[1], H.pin[1], u)); }
 function shotDir(){ const a = S.aim || [H.pin[0], H.pin[1]]; const dx = a[0] - S.ball[0], dz = a[1] - S.ball[2], l = Math.hypot(dx, dz) || 1; return [dx/l, dz/l]; }
@@ -1454,9 +1454,8 @@ function lieFactor(lie, club, distToPin){
 }
 function stockCarry(club, sw){ return club.c*sw.p; }
 const curSpec = () => shotSpec(S.swing, S.height);
-function prepareShot(){ REACT = null; setTimeout(moodUI, 0);
-  setTreeLOD([[S.ball[0], S.ball[2], 70], [H.pin[0], H.pin[1], 45]]);
-  setTimeout(saveRound, 0); mode = 'aim'; camMode = 'caddie'; look.yaw = look.pitch = 0;
+/* the shot's setup without any of the screen: lie, putt or not, club, swing and line (used by rivals and simulations too) */
+function shotSetup(){
   const B = S.ball, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
   S.lie = S.tee ? 5 : H.lie(B[0], B[2]);
   S.putt = S.lie === 2 || (S.lie === 6 && dPin < 22) || (S.lie === 1 && dPin < 9 && H.gq(B[0], B[2]) < 1.6);
@@ -1475,6 +1474,12 @@ function prepareShot(){ REACT = null; setTimeout(moodUI, 0);
       S.aim = p && bd < 25 ? [p[0], p[1]] : [B[0] + (H.pin[0] - B[0])*carry/dPin, B[2] + (H.pin[1] - B[2])*carry/dPin]; }
     else S.aim = [H.pin[0], H.pin[1]];
   }
+}
+function prepareShot(){ REACT = null; setTimeout(moodUI, 0);
+  setTreeLOD([[S.ball[0], S.ball[2], 70], [H.pin[0], H.pin[1], 45]]);
+  setTimeout(saveRound, 0); mode = 'aim'; camMode = 'caddie'; look.yaw = look.pitch = 0;
+  shotSetup();
+  const B = S.ball;
   const T = shotDir(); placeGolfer(B, T, S.club, S.putt);
   teeM.visible = S.lie === 5 && !S.putt && S.swing && S.swing.k !== 'chip'; teeM.position.set(B[0], H.height(B[0], B[2]), B[2]); teeM.rotation.set((Math.random() - .5)*.06, 0, (Math.random() - .5)*.06); golfer.root.visible = true; bag.visible = !S.putt; caddieA.root.visible = !S.putt; ballM.visible = true; ballM.position.set(B[0], B[1], B[2]); tracer.visible = false;
   buildBlades(H, B[0], B[2]);
@@ -1516,7 +1521,7 @@ function hit(M){
   const GREAT = (() => { const g = grade(RAW); return Math.abs(RAW.p - targetP()) <= .02 && Math.abs(RAW.path) < .016 && g.tempo === 'Perfect'; })();
   /* on the challenge a great swing repeats: what little power and path error it has is damped, like a pro's tight dispersion */
   if (ROUND && ROUND.hio && GREAT){ const k = (window.__hioQ || HIO_Q)[4] ?? 1, tp = targetP(); M.p = tp + (M.p - tp)*k; M.path *= k; }
-  const r = rngF((ROUND.seed ^ (ROUND.hole*977 + S.strokes*131 + 7 + (ROUND.hio ? (ROUND.balls + 1)*104729 + (ROUND.simN || 0)*7919 : 0))) >>> 0), B = S.ball, T = shotDir(), c = S.club, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
+  const r = rngF((ROUND.seed ^ (ROUND.hole*977 + S.strokes*131 + 7 + (ROUND.hio ? (ROUND.balls + 1)*104729 + (ROUND.simN || 0)*7919 : 0) + (ROUND.rs || 0))) >>> 0), B = S.ball, T = shotDir(), c = S.club, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
   const Gd = easeGrade(grade(M)), onMark = Math.abs(M.p - targetP()) <= .04, clean = Math.abs(M.path) < .03 && (Gd.tempo === 'Perfect' || Gd.tempo === 'Good');
   /* a clean swing should be rewarded: random scatter shrinks a lot when power, tempo and path are all good (the player's skill still matters, just less) */
   const HQ = ROUND.hio ? (window.__hioQ || HIO_Q) : null, ezP = !HQ && diff === 'easy' && clean && onMark, qS = HQ ? (GREAT ? HQ[0] : clean && onMark ? HQ[1] : clean || onMark ? HQ[2] : HQ[3]) : ezP ? .12 : clean && onMark ? .4 : clean || onMark ? .7 : 1, kS = (ROUND.kS || 1)*DF().kS*qS*carMoodK(); let v, o;
@@ -1584,6 +1589,7 @@ function autoTick(now){ const a = SWG.auto; if (!a) return; const t = now/1000;
   if (SWG.ph === 'back'){ SWG.p = clamp((t - a.t0)/.95*PSc(), 0, 1.2); if (a.target != null && SWG.p >= a.target){ SWG.p = a.target; autoRelease(); } knob(SWG.p/PSc()*FULL); }
   else if (SWG.ph === 'down'){ SWG.x = clamp((t - a.td0)/.27, 0, 1); knob(SWG.p/PSc()*FULL*(1 - SWG.x)); if (SWG.x >= 1){ SWG.ph = 'imp'; $('pad').classList.add('hide'); const r = Math.random; hit(a.npc ? {p:SWG.p, tb:a.npc.tb, td:a.npc.td, path:a.npc.path} : {p:SWG.p, tb:a.tb, td:.27*(1 + (r() - .5)*.1), path:(r() - .5)*.04}); } } }
 function finishShot(){
+  if (ROUND && ROUND.lg) return lgFinish(shot.sim.res);
   if (ROUND && ROUND.hio) return hioFinish(shot.sim.res);
   if (ROUND && ROUND.range) return rangeFinish(shot.sim.res);
   const res = shot.sim.res; let msg = '', sub = '', cls = '';
@@ -1645,7 +1651,8 @@ function shareTxt(){ const {t} = toPar(), tot = ROUND.scores.reduce((a, b) => a 
   return `Caddie ${ROUND.daily ? ROUND.date : '(random)'} · ${ROUND.pars.length} holes\n${tot} (${parTxt(t)})\n${em}`; }
 
 /* ======================= UI ======================= */
-function hud(){ if (!H) return; if (ROUND && ROUND.hio){ const b = hioBest(ROUND); $('hHole').textContent = ROUND.practice ? 'Practice' : 'Ace Challenge'; $('hPar').textContent = `Hole ${H.num} · Par 3 · ${H.yards} yds`; $('hTot').textContent = b == null ? '–' : hioDist(b); $('hThru').textContent = `Ball ${Math.min(ROUND.balls + (mode === 'flight' ? 0 : 1), HIO_BALLS)} of ${HIO_BALLS}`; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = 'Tee'; return; }
+function hud(){ if (!H) return; if (ROUND && ROUND.lg){ const L = ROUND.lg, R = RIVALS[L.ri]; $('hHole').textContent = 'vs ' + R.n.split(' ')[0]; $('hPar').textContent = `${lgKindTxt(R)} · Hole ${H.num} · ${H.yards} yds`; $('hTot').textContent = L.turn === 'riv' ? R.n.split(' ')[0] : 'You'; $('hThru').textContent = R.kind === 'match' ? (L.up === 0 ? 'All square' : `${L.up > 0 ? 'You' : R.n.split(' ')[0]} ${Math.abs(L.up)} up`) : `Ball ${Math.min(Math.floor(L.k/2) + 1, lgAttempts())} of ${lgAttempts()}`; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = S ? LIE[S.tee ? 5 : H.lie(S.ball[0], S.ball[2])] : ''; return; }
+  if (ROUND && ROUND.hio){ const b = hioBest(ROUND); $('hHole').textContent = ROUND.practice ? 'Practice' : 'Ace Challenge'; $('hPar').textContent = `Hole ${H.num} · Par 3 · ${H.yards} yds`; $('hTot').textContent = b == null ? '–' : hioDist(b); $('hThru').textContent = `Ball ${Math.min(ROUND.balls + (mode === 'flight' ? 0 : 1), HIO_BALLS)} of ${HIO_BALLS}`; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = 'Tee'; return; }
   if (ROUND && ROUND.range){ $('hHole').textContent = 'Practice range'; $('hPar').textContent = `Ball ${(ROUND.balls || 0) + 1}`; $('hTot').textContent = '–'; $('hThru').textContent = 'Range'; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = 'Mat'; return; }
   $('hHole').textContent = `Hole ${H.num}`; $('hPar').textContent = `Par ${H.par} · ${H.yards} yds`; const {t, n} = toPar(); $('hTot').textContent = parTxt(t); $('hThru').textContent = `Thru ${n}` + (ROUND?.career && n ? ' · ' + posTxt(carLive()) : '');
   $('hShot').textContent = mode === 'holed' ? 'Holed' : `Shot ${S ? S.strokes + (mode === 'flight' ? 0 : 1) : 1}`; $('hLie').textContent = S ? LIE[S.tee ? 5 : H.lie(S.ball[0], S.ball[2])] : ''; }
@@ -2330,7 +2337,7 @@ SND.land = (lie = 1) => { if (lie === 3) return strike([{d:.12, fc:3000, q:.4, a
   strike([{d:.05, fc:420, q:.7, a:.45}, {f:110, d:.06, a:.3, bend:.8}, {d:.04, fc:1800, q:.8, a:.08}], .65); };
 
 /* ======================= save / resume, green reading ======================= */
-function saveRound(){ if (!ROUND || !S || !H || ROUND.range || ROUND.hio) return; try { store.set('saved', {v:1, R:ROUND, S:{ball:S.ball, strokes:S.strokes, tee:S.tee, prev:S.prev, prevLie:S.prevLie, st:S.st}, at:Date.now()}); } catch(e){} }
+function saveRound(){ if (!ROUND || !S || !H || ROUND.range || ROUND.hio || ROUND.lg) return; try { store.set('saved', {v:1, R:ROUND, S:{ball:S.ball, strokes:S.strokes, tee:S.tee, prev:S.prev, prevLie:S.prevLie, st:S.st}, at:Date.now()}); } catch(e){} }
 function clearSaved(){ store.set('saved', null); }
 function savedInfo(){ const sv = store.get('saved', null); if (!sv || sv.v !== 1 || !sv.R) return null; let t = 0; sv.R.scores.forEach((s, i) => { if (s != null) t += s - sv.R.pars[i]; });
   return {sv, txt:`Hole ${sv.R.hole + 1} of ${sv.R.pars.length} · ${t === 0 ? 'E' : t > 0 ? '+' + t : t}${sv.R.career ? ` · career${sv.R.career.rnd != null ? ' round ' + (sv.R.career.rnd + 1) : ''}` : ''}`}; }
@@ -2507,7 +2514,7 @@ function caddiePlace(B, T, t){ if (!caddieA.root.visible || WALK) return; const 
   /* on the green he reads from well behind the golfer and off to the side, so his eyes see the line, not the golfer's back */
   if (S && S.putt){ const x = B[0] - T[0]*3.6 - rx*1.4, z = B[2] - T[1]*3.6 - rz*1.4; caddieStand(x, z, Math.atan2(H.pin[0] - x, H.pin[1] - z), t); return; }
   caddieStand(bx - rx*.55, bz - rz*.55, Math.atan2(T[0], T[1]) + .35, t); }
-function walkWanted(){ return !(ROUND && (ROUND.range || ROUND.hio)) && VIEW === 'tv' && walkOn && !S.putt && S.ball && H && mode !== 'holed'; }
+function walkWanted(){ return !(ROUND && (ROUND.range || ROUND.hio || ROUND.lg)) && VIEW === 'tv' && walkOn && !S.putt && S.ball && H && mode !== 'holed'; }
 function walkStart(done){ const B = S.ball, T = shotDir(), rx = -T[1], rz = T[0], end = GS.root.slice();
   const sG = [end[0] - T[0]*3.6 - rx*.7, end[2] - T[1]*3.6 - rz*.7], [bx, bz] = bagSpot(B, T), cEnd = [bx - rx*.55, bz - rz*.55], sC = [cEnd[0] - T[0]*2.4 - rx*.9, cEnd[1] - T[1]*2.4 - rz*.9];
   WALK = {t:0, dur:2.9, sG, eG:[end[0], end[2]], sC, eC:cEnd, T, done, bag:[bx, bz]};
@@ -3175,7 +3182,7 @@ function lockerApply(){ const O = LOCKER_OPTS, L = LOCKER; L.h = O.height[L.heig
   if (REMY.M.Shoes) REMY.M.Shoes.color.set(O.shoes[L.shoes][1]);
   const g = O.glove[L.glove][1]; REMY.uGloveOn.value = g ? 1 : 0; if (g) REMY.uGlove.value.set(g); }
 function lockerUI(){ const box = document.getElementById('lkBody'); if (!box) return; const lab = {shirt:'Shirt', pants:'Trousers', hat:'Hat', cap:'Hat color', shades:'Sunglasses', shoes:'Shoes', glove:'Glove', ball:'Ball', bag:'Bag', height:'Height', build:'Build'};
-  box.innerHTML = LK_KEYS.map(k => `<div class="lkRow"><b>${lab[k]}</b><div class="chips">${LOCKER_OPTS[k].map(([n, v], i) => `<button data-k="${k}" data-i="${i}" class="${LOCKER[k] === i ? 'on' : ''}">${typeof v === 'string' && v[0] === '#' ? `<span class="sw" style="background:${v}"></span>` : ''}${n}</button>`).join('')}</div></div>`).join('');
+  box.innerHTML = LK_KEYS.map(k => `<div class="lkRow"><b>${lab[k]}</b><div class="chips">${LOCKER_OPTS[k].map(([n, v], i) => `<button data-k="${k}" data-i="${i}" class="${LOCKER[k] === i ? 'on' : ''}" ${typeof lkLocked === 'function' && lkLocked(k, i) ? 'disabled title="Win it in Beat the Legend"' : ''}>${typeof v === 'string' && v[0] === '#' ? `<span class="sw" style="background:${v}"></span>` : ''}${typeof lkLocked === 'function' && lkLocked(k, i) ? '🔒 ' : ''}${n}</button>`).join('')}</div></div>`).join('');
   box.querySelectorAll('button').forEach(b => b.onclick = () => { LOCKER[b.dataset.k] = +b.dataset.i; store.set('locker', Object.fromEntries(LK_KEYS.map(k => [k, LOCKER[k]]))); lockerApply(); lockerUI(); }); }
 { const b = document.getElementById('bLocker'); if (b) b.onclick = () => { lockerUI(); document.getElementById('lockerM').classList.remove('hide'); };
   const c = document.getElementById('lkClose'); if (c) c.onclick = () => document.getElementById('lockerM').classList.add('hide'); }
@@ -3298,7 +3305,7 @@ let dramaOn = store.get('drama', true), DRAMA = null;
 const DR = {slow:.33, lead:.95, post:.32, near:.3, pass:.15};
 /* short putts only when it is to win: the last hole of an event's final round, or a playoff */
 function dramaWin(){ const C = ROUND && ROUND.career; if (!C) return false; if (ROUND.po) return true; return C.rnd === C.rounds - 1 && ROUND.hole === ROUND.pars.length - 1; }
-function dramaPlan(sh){ if (!dramaOn || !sh || !H || !ROUND || ROUND.range) return null;
+function dramaPlan(sh){ if (!dramaOn || !sh || !H || !ROUND || ROUND.range || (ROUND.lg && (ROUND.lg.turn === 'riv' || ROUND.lg.sim))) return null;
   const P = sh.sim.pts, pin = H.pin, res = sh.sim.res, ev = sh.sim.ev, cupE = ev.find(e => e.type === 'cup'), lipE = ev.find(e => e.type === 'lip');
   const t0 = sh.putt ? 0 : (sh.sim.landed ? sh.sim.landed[3] : 0); let best = 1e9, bt = null;
   for (const q of P){ if (q[3] < t0) continue; if (q[1] - H.height(q[0], q[2]) > .3) continue; const d = Math.hypot(q[0] - pin[0], q[2] - pin[1]); if (d < best){ best = d; bt = q[3]; } }
@@ -3343,6 +3350,197 @@ $('skip').addEventListener('click', () => { if (DRAMA) dramaSkip(); });
 document.addEventListener('pointerdown', e => { if (DRAMA && !e.target.closest('#pauseM, #pause, #mute, #fs, #view')) dramaSkip(); }, true);
 $('pDrama').onclick = () => { dramaOn = !dramaOn; store.set('drama', dramaOn); pauseLbls(); };
 window.__drama = {dramaPlan, get DRAMA(){ return DRAMA; }, DR};
+
+/* ======================= Beat the Legend =======================
+   A ladder of ten original, fictional rivals. Every rival shot goes through the same shot setup, the same caddie read
+   and hit() as yours: only his swing (how close he gets to the mark, his path, his tempo) and the error in his read come
+   from his skill. Nothing is rigged; skipping just plays his remaining shots instantly with the same physics. */
+const LG_LIVE = 3; /* rivals open in this build */
+const hBy = (k, par, yds) => { const i = COURSES[k].holes.findIndex(h => h[0] === par && Math.round(h[1]) === yds); return i < 0 ? COURSES[k].holes.findIndex(h => h[0] === par) : i; };
+const RIVALS = [
+  {n:'Benny Pruitt', nick:'The Weekend Hacker', pers:'showman', str:'Big talk, loose swing', kind:'ctp', s:.06, course:'pacific', hole:[3, 106], balls:3,
+    look:{shirt:3, pants:1, hat:0, cap:3, shades:2, shoes:3, ball:2}, prize:['ball', 'Sunburst', '#ffb02e'],
+    talk:{intro:["I've had two lessons, so you're in trouble.", "Short hole, big moment. My kind of hole."], lead:["Beat that, rookie!", "Did you see that? Did EVERYONE see that?"], trail:["Warming up, warming up.", "Lucky bounce. Totally lucky."], win:["Tell your friends Benny got you!"], lose:["Fine. You can have the next one, too. Wait, no."]}},
+  {n:'Marla Quince', nick:'The Metronome', pers:'steady', str:'Putting', bonus:{putt:.05}, kind:'putt', s:.1, course:'magnolia', hole:[3, 155], spots:[12, 25, 40],
+    look:{shirt:1, pants:3, hat:1, cap:1, shades:0, shoes:0, ball:0}, prize:['shades', 'Green mirror', '#2f8a5a'],
+    talk:{intro:["Same stroke, every time. Let's see yours.", "Greens don't lie."], lead:["Pace is everything.", "Tick, tock."], trail:["Hm. Good roll.", "Still plenty of putts left."], win:["Practice your lag putting."], lose:["Well rolled. Truly."]}},
+  {n:'Tank Okafor', nick:'The Cannon', pers:'fiery', str:'Driving', bonus:{drive:.12}, kind:'drive', s:.25, course:'magnolia', hole:[4, 445], balls:3,
+    look:{shirt:2, pants:4, hat:0, cap:2, shades:1, shoes:1, ball:4}, prize:['shoes', 'Gold', '#c9a23a'],
+    talk:{intro:["Grip it and rip it. Fairway's optional.", "I hit it so far I need a passport."], lead:["Ha! That one's still rolling!", "You hit it like you're scared of it."], trail:["I'll find the fairway this time. Probably.", "Okay, okay. Now I'm angry."], win:["Hit the gym, then call me."], lose:["You out-drove THE CANNON? Rematch. Soon."]}},
+  {n:'Reggie Fairweather', nick:'The Professor', pers:'thinker', str:'Reading the wind', bonus:{read:.25}, kind:'ctp', s:.32, course:'magnolia', hole:[3, 170], balls:3,
+    look:{shirt:4, pants:1, hat:1, cap:4, shades:0, shoes:3, ball:0}, prize:['cap', 'Purple', '#5b3d8a'],
+    talk:{intro:["Wind's at nine miles an hour, quartering. You did know that?", "Golf is geometry. You bring the swing, I bring the math."], lead:["As calculated.", "Physics never misses."], trail:["Interesting. An outlier.", "My numbers were right. My hands were not."], win:["Study the flag. Every time."], lose:["Your read was better than mine. Remarkable."]}},
+  {n:'Lotte Brandvold', nick:'The Grinder', pers:'grinder', str:'Scrambling', bonus:{short:.25}, kind:'match', s:.35, course:'magnolia', holes:[2, 3, 4],
+    look:{shirt:5, pants:0, hat:2, cap:0, shades:3, shoes:2, ball:0}, prize:['glove', 'Red', '#b8333a'],
+    talk:{intro:["I don't do pretty. I do par.", "Miss a green against me and I'll still beat you."], lead:["Up-and-down. Again.", "Every hole is a fight."], trail:["I've come back from worse.", "Long way to go."], win:["Scrappy wins."], lose:["Good. You earned that one."]}},
+  {n:'Nico Sarabia', nick:'Silk', pers:'nervy', str:'Long putts', bonus:{putt:.25}, kind:'putt', s:.38, course:'saguaro', hole:[3, 185], spots:[15, 30, 45],
+    look:{shirt:6, pants:2, hat:1, cap:0, shades:2, shoes:0, ball:3}, prize:['shirt', 'Gold', '#c9a23a'],
+    talk:{intro:["Long putts are like music. Smooth.", "Lag it close and pray. That's your plan, right?"], lead:["Silky.", "Feel it. Don't think it."], trail:["My hands are shaking, a little.", "Don't look at me."], win:["Smooth wins."], lose:["You've got touch. I hate that."]}},
+  {n:'Ike Hollister', nick:'Hurricane', pers:'fiery', str:'Driving into the wind', bonus:{drive:.25}, kind:'drive', s:.4, course:'strand', hole:[5, 570], balls:3, aggr:.05,
+    look:{shirt:3, pants:4, hat:0, cap:2, shades:1, shoes:1, ball:1}, prize:['bag', 'Camo', '#4b5a3a', '#c8b48e'],
+    talk:{intro:["Wind? I AM the wind.", "Links golf, baby. Keep it low or keep it home."], lead:["Through the wind like it wasn't there!", "That's a hurricane."], trail:["Gust got it.", "Next one's going to the moon."], win:["Learn to flight it."], lose:["You beat me in my own weather."]}},
+  {n:'Priya Castellane', nick:'Ice', pers:'steady', str:'Iron play', bonus:{irons:.25}, kind:'match', s:.44, course:'pacific', holes:[15, 16, 17],
+    look:{shirt:1, pants:4, hat:1, cap:2, shades:1, shoes:1, ball:0}, prize:['pants', 'Burgundy', '#6e2430'],
+    talk:{intro:["Fairway, green, two putts. Repeat.", "I don't get nervous. I get greens."], lead:["Green in regulation.", "Cold."], trail:["Fine. One bad hole.", "I'll settle."], win:["Fairways and greens."], lose:["Impressive. Ice cracks, apparently."]}},
+  {n:'Juno Varga', nick:'Showtime', pers:'showman', str:'Short irons', bonus:{irons:.3}, kind:'ctp', s:.5, course:'ponte', hole:[3, 137], balls:3,
+    look:{shirt:6, pants:2, hat:0, cap:3, shades:3, shoes:4, ball:3}, prize:['ball', 'Midnight', '#202024'],
+    talk:{intro:["Island green, big crowd. It's showtime.", "I've aced this hole. Twice. On purpose."], lead:["Take a picture!", "Crowd loves me."], trail:["The water's just for drama.", "Wait for the encore."], win:["Thank you, thank you!"], lose:["You stole my show!"]}},
+  {n:'Silas Thorne', nick:'The Legend', pers:'steady', str:'Everything', bonus:{putt:.1, irons:.1, short:.1}, kind:'match', s:.6, course:'strand', holes:'nine',
+    look:{shirt:5, pants:1, hat:0, cap:0, shades:0, shoes:3, ball:0}, prize:['bag', 'Legend', '#0e3b24', '#e8c547'],
+    talk:{intro:["Forty years on tour. I've seen every shot you've got.", "Nine holes, son. Show me who you are."], lead:["That's how it's done.", "Experience, kid."], trail:["Now it's a match.", "Good. Make me work."], win:["Come back when you're ready."], lose:["Well played. The ladder is yours."]}}];
+const LG_KIND = {ctp:'Closest to the pin', putt:'Putting contest', drive:'Long drive', match:'3-hole match'};
+const lgKindTxt = R => R.holes === 'nine' ? '9-hole match' : LG_KIND[R.kind];
+let LGP = Object.assign({beat:0, tries:{}, wins:{}}, store.get('legend', {}));
+function lgSave(){ store.set('legend', LGP); }
+/* the prizes go in the Locker, locked until won */
+const LK_LOCKED = {};
+RIVALS.forEach((R, i) => { const [k, n, ...v] = R.prize; LOCKER_OPTS[k].push([n, ...v]); LK_LOCKED[k + ':' + (LOCKER_OPTS[k].length - 1)] = i; });
+const lkLocked = (k, i) => { const r = LK_LOCKED[k + ':' + i]; return r != null && LGP.beat <= r; };
+for (const k of LK_KEYS) if (lkLocked(k, LOCKER[k])) LOCKER[k] = 0;
+
+/* ---- swings: skill to swing error. s = 0 is a hacker, 1 a machine ---- */
+const gss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random()); };
+const skSd = s => ({p:.08*Math.pow(.1, s), path:.06*Math.pow(.1, s), te:.5*Math.pow(.16, s), read:lerp(2.6, .5, s), cup:lerp(5, 1.2, s)});
+function lgSkill(who, cat){ const L = ROUND.lg; if (who === 'you') return L.youS; const R = RIVALS[L.ri]; return clamp(R.s + ((R.bonus || {})[cat] || 0), 0, 1); }
+const shotCat = () => S.putt ? 'putt' : S.club.k === 'Dr' ? 'drive' : Math.hypot(H.pin[0] - S.ball[0], H.pin[1] - S.ball[2])*YD < 60 ? 'short' : 'irons';
+/* the read: the same caddie advice you get, with this player's own error in it */
+function lgRead(who){ const cat = shotCat(), s = lgSkill(who, cat === 'putt' ? 'putt' : 'read'), sd = skSd(s);
+  if (S.putt){ const best = puttReadBest(); S.cups = Math.round((best + gss()*sd.cup*(1 + Math.hypot(H.pin[0] - S.ball[0], H.pin[1] - S.ball[2])/12)*.5)*2)/2; S.cupsManual = true; return; }
+  if (S.swing.k === 'full'){ S.cadErr = {w:1 + gss()*.12*sd.read*.55, d:gss()*.012*sd.read*.55}; cadApply(); } }
+function lgSwing(who){ const cat = shotCat(), s = lgSkill(who, cat), sd = skSd(s), R = RIVALS[ROUND.lg.ri], pv = who === 'you' ? 1 : (PERS[R.pers] || PERS.steady).var || 1;
+  const last = ROUND.lg.pressure && who !== 'you' && R.pers === 'nervy' ? 1.35 : 1, k = pv*last, tp = targetP() + (cat === 'drive' && who !== 'you' ? (R.aggr || 0) : 0);
+  return {p:Math.max(.05, tp*(1 + gss()*sd.p*k*(S.putt ? 1.2 : 1))), tb:.8, td:.8/(3*Math.exp(gss()*sd.te*k)), path:gss()*sd.path*k*(S.putt ? .6 : 1)}; }
+
+/* ---- the contest ---- */
+function lgHoles(R){ if (R.holes === 'nine') return courseHoles(R.course, 9); if (R.holes) return R.holes; return [hBy(R.course, R.hole[0], R.hole[1])]; }
+function lgStart(ri, opt = {}){ const R = RIVALS[ri], hs = lgHoles(R), seed = hashS('legend-v1/' + ri), r = rngF(seed); ac(); startAmb();
+  LGP.tries[ri] = (LGP.tries[ri] || 0) + 1; if (!opt.sim) lgSave(); lgDress(null);
+  ROUND = {lg:{ri, kind:R.kind, att:LGP.tries[ri], k:0, you:[], riv:[], hole:0, up:0, turn:'you', youS:opt.youS == null ? null : opt.youS, sim:!!opt.sim, po:0},
+    seed, course:R.course, holeIdx:hs.slice(), pars:hs.map(i => COURSES[R.course].holes[i][0]), scores:[], hole:0, date:today(), windBase:(R.kind === 'drive' && R.course === 'strand' ? 9 : 3) + r()*8, windDir:r()*Math.PI*2, good:0, wx:'clear'};
+  if (R.kind === 'drive') ROUND.windDir = hashS('wd' + ri) % 2 ? ROUND.windDir : ROUND.windDir + Math.PI;
+  ROUND.lg.spots = R.kind === 'putt' ? null : null; $('menu').classList.add('hide'); $('lgM').classList.add('hide'); $('lgRes').classList.add('hide');
+  if (opt.sim){ lgLoadSim(0); return lgSimRun(); }
+  startHole(0); }
+/* physics-only load for simulations: same hole, same wind, no drawing */
+const LG_HC = {};
+function lgLoadSim(i){ const C = COURSES[ROUND.course], hi = ROUND.holeIdx[i], key = ROUND.course + '#' + hi + '#' + ROUND.lg.ri; ROUND.hole = i;
+  H = LG_HC[key] || (LG_HC[key] = (() => { const h = makeHole(hashS(ROUND.course + '#' + hi), ROUND.pars[i], hi + 1, 1, C.holes[hi], C.th); h.wind = holeWind(rngF(ROUND.seed + i*31)); h.cupTop = h.height(h.pin[0], h.pin[1]); return h; })()); }
+/* where each attempt starts */
+function lgSpot(){ const L = ROUND.lg, R = RIVALS[L.ri];
+  if (R.kind === 'putt'){ const n = Math.floor(L.k/2), d = R.spots[n]/FT; if (!L.spotXY) L.spotXY = [];
+    if (!L.spotXY[n]){ let pick = null; for (let a = 0; a < 64 && !pick; a++){ const t = (hashS('sp' + L.ri + n) % 628)/100 + a*.7, x = H.pin[0] + Math.cos(t)*d, z = H.pin[1] + Math.sin(t)*d; if (H.lie(x, z) === 2) pick = [x, z]; } L.spotXY[n] = pick || [H.pin[0] - d, H.pin[1]]; }
+    const p = L.spotXY[n]; return {ball:[p[0], H.height(p[0], p[1]) + BR, p[1]], tee:false}; }
+  return {ball:[H.tee[0], H.height(H.tee[0], H.tee[1]) + BR + .03, H.tee[1]], tee:true}; }
+function lgFresh(who){ const L = ROUND.lg, sp = lgSpot(); L.turn = who; S.ball = sp.ball; S.tee = sp.tee; S.strokes = 0; S.prev = null; S.lie = S.tee ? 5 : 2; S.aim = null; L.pressure = lgPressure(); ROUND.rs = (L.att*7919 + L.k*104729 + (who === 'you' ? 0 : 52361) + (L.hole + L.po*31)*613) >>> 0; }
+function lgPressure(){ const L = ROUND.lg, R = RIVALS[L.ri]; if (R.kind === 'match') return L.hole >= ROUND.pars.length - 1 || L.po > 0; return L.k >= lgAttempts()*2 - 2; }
+const lgAttempts = () => { const R = RIVALS[ROUND.lg.ri]; return R.kind === 'putt' ? R.spots.length : R.balls || 3; };
+
+/* ---- one shot by the rival, or by the simulated you ---- */
+function lgAuto(who){ shotSetup(); if (S.putt) S.pace = PACES[RIVALS[ROUND.lg.ri].kind === 'putt' ? 0 : 1]; lgRead(who); if (!S.putt && S.swing.k !== 'full' && typeof shortMark === 'function') shortMark(); return lgSwing(who); }
+/* a shot has finished: score it and move on */
+function lgResolve(res){ const L = ROUND.lg, R = RIVALS[L.ri], who = L.turn;
+  if (R.kind === 'ctp'){ L[who].push(res.type === 'holed' ? 0 : res.type === 'water' || res.type === 'ob' ? null : Math.hypot(res.x - H.pin[0], res.z - H.pin[1])); return 'next'; }
+  if (R.kind === 'putt'){ L[who].push(res.type === 'holed' ? 0 : Math.hypot(res.x - H.pin[0], res.z - H.pin[1])); return 'next'; }
+  if (R.kind === 'drive'){ const lie = H.lie(res.x, res.z), ok = res.type === 'stop' && (lie === 1 || lie === 6); L[who].push(ok ? Math.hypot(res.x - H.tee[0], res.z - H.tee[1]) : null); return 'next'; }
+  /* match play: play the ball out */
+  if (res.type === 'holed') return 'holed';
+  if (res.type === 'water'){ S.strokes++; const Lp = res.landed || [res.x, res.z]; let x = Lp[0], z = Lp[1]; const dx = S.prev[0] - x, dz = S.prev[2] - z, l = Math.hypot(dx, dz) || 1;
+    for (let k = 0; k < 200; k++){ x += dx/l; z += dz/l; if (H.lie(x, z) !== 4 && !H.water.some(w => H.ell(w, x, z) < 1.08)){ x += dx/l*2; z += dz/l*2; break; } } S.ball = [x, H.height(x, z) + BR, z]; }
+  else if (res.type === 'ob'){ S.strokes++; S.ball = [...S.prev]; S.tee = S.prevLie === 5; }
+  else { S.ball = [res.x, res.y, res.z]; S.tee = false; }
+  if (S.strokes >= ROUND.pars[L.hole] + 4) return 'pickup'; return 'again'; }
+/* the score of a contest so far: + means you lead */
+function lgBest(a, hi){ const v = a.filter(x => x != null); return v.length ? (hi ? Math.max(...v) : Math.min(...v)) : null; }
+function lgMargin(){ const L = ROUND.lg, R = RIVALS[L.ri];
+  if (R.kind === 'ctp'){ const y = lgBest(L.you), r = lgBest(L.riv); return y == null ? (r == null ? 0 : -1) : r == null ? 1 : r - y; }
+  if (R.kind === 'drive'){ const t = a => a.reduce((s, v) => s + (v || 0), 0); return t(L.you) - t(L.riv); }
+  if (R.kind === 'putt'){ const n = Math.min(L.you.length, L.riv.length); let y = 0, r = 0; for (let i = 0; i < n; i++){ y += L.you[i]; r += L.riv[i]; } return r - y; }
+  return L.up; }
+/* what happens next, after a shot is scored */
+function lgAfter(out, live){ const L = ROUND.lg, R = RIVALS[L.ri];
+  if (R.kind !== 'match'){ L.k++; const n = lgAttempts()*2; if (L.k >= n) return lgDone(); return lgTurn(L.k % 2 ? 'riv' : 'you', live); }
+  if (out === 'again') return lgTurn(L.turn, live, true);
+  /* the hole is over for this player */
+  L[L.turn][L.hole + L.po] = S.strokes + (out === 'pickup' ? 1 : 0);
+  if (L.turn === 'you') return lgTurn('riv', live, false, true);
+  const y = L.you[L.hole + L.po], r = L.riv[L.hole + L.po]; L.up += y < r ? 1 : y > r ? -1 : 0; L.last = y < r ? 'you' : y > r ? 'riv' : 'half';
+  const N = ROUND.pars.length, left = N - 1 - L.hole; if (!L.po && (Math.abs(L.up) > left || left === 0) && L.up !== 0) return lgDone();
+  if (!L.po && left === 0 && L.up === 0){ L.po = 1; return lgNewHole(L.hole, live); }
+  if (L.po){ if (L.up !== 0) return lgDone(); L.po++; return lgNewHole((L.hole + L.po - 1) % N, live); }
+  return lgNewHole(L.hole + 1, live); }
+function lgNewHole(i, live){ const L = ROUND.lg; if (!L.po) L.hole = i; L.k = 0;
+  if (!live){ lgLoadSim(i); return lgTurn('you', false, false, true); }
+  L.pendTurn = 'you'; lgDress(null); startHole(i); }
+function lgTurn(who, live, cont, newBall){ const L = ROUND.lg; if (!cont){ lgFresh(who); } else L.turn = who;
+  if (!live){ if (L.sim || who === 'riv'){ const M = lgAuto(who); hit(M); const sh = shot; sh.done = 1; return lgAfter(lgResolve(sh.sim.res), false); } return; }
+  lgDress(who === 'riv' ? RIVALS[L.ri] : null); lgBar();
+  if (who === 'riv'){ lgSay(lgMargin() < 0 ? 'lead' : lgMargin() > 0 ? 'trail' : 'intro', .5); $('lgSkip').classList.remove('hide'); later(() => { if (!ROUND || !ROUND.lg || L.turn !== 'riv') return; const M = lgAuto('riv'); placeGolfer(S.ball, shotDir(), S.club, S.putt); hit(M); }, cont ? 700 : 1100); hidePlayUI(); return; }
+  $('lgSkip').classList.add('hide'); prepareShot(); }
+function hidePlayUI(){ mode = 'wait'; hideCard(); aimVis(false); const B = S.ball; shotSetup(); placeGolfer(B, shotDir(), S.club, S.putt); golfer.root.visible = true; ballM.visible = true; ballM.position.set(B[0], B[1], B[2]); camMode = 'caddie'; }
+/* finishShot hands lg shots here */
+function lgFinish(res){ const L = ROUND.lg, who = L.turn, out = lgResolve(res); lgBar(); lgCallout(res, who, out); mode = 'wait';
+  later(() => { if (!ROUND || !ROUND.lg) return; if (L.skipping) return; lgAfter(out, true); }, who === 'riv' ? 1500 : 2400); }
+function lgCallout(res, who, out){ const L = ROUND.lg, R = RIVALS[L.ri], nm = who === 'you' ? 'You' : R.n.split(' ')[0], last = L[who][L[who].length - 1];
+  if (R.kind === 'ctp') callout(last == null ? 'WET' : last === 0 ? 'IN THE HOLE!' : hioDist(last), nm, last != null && last < 1 ? 'good' : 'gold');
+  else if (R.kind === 'putt') callout(last === 0 ? 'HOLED!' : hioDist(last), `${nm} · putt ${Math.ceil(L[who].length)} of ${R.spots.length}`, last === 0 ? 'good' : 'gold');
+  else if (R.kind === 'drive') callout(last == null ? 'NOT IN PLAY' : Math.round(last*YD) + ' YDS', nm + (last == null ? ' · must finish in the fairway' : ''), last == null ? 'bad' : 'gold');
+  else if (out === 'holed' || out === 'pickup') callout(out === 'pickup' ? 'PICKED UP' : `${S.strokes} ${S.strokes === 1 ? 'stroke' : 'strokes'}`, `${nm} · hole ${L.hole + 1}`, 'gold');
+  if (res.type === 'holed') { SND.roar(.8); crowdReact('cheer', 1); } }
+/* skip: his remaining shots, instantly, with the same physics */
+function lgSkip(){ const L = ROUND && ROUND.lg; if (!L || L.turn !== 'riv') return; L.skipping = true; if (DRAMA) dramaSkip(); if (REPLAY) replayEnd(); $('lgSkip').classList.add('hide');
+  let out; if (mode === 'flight' && shot && !shot.done){ shot.done = 1; out = lgResolve(shot.sim.res); } else out = null;
+  const goOn = () => { L.skipping = false; const R = RIVALS[L.ri];
+    if (out == null){ const M = lgAuto('riv'); hit(M); shot.done = 1; out = lgResolve(shot.sim.res); }
+    while (out === 'again'){ const M = lgAuto('riv'); hit(M); shot.done = 1; out = lgResolve(shot.sim.res); }
+    tracer.visible = false; ballM.position.set(S.ball[0], S.ball[1], S.ball[2]); lgBar(); lgCallout(shot.sim.res, 'riv', out); mode = 'wait'; setTimeout(() => lgAfter(out, true), 900); };
+  goOn(); }
+$('lgSkip').onclick = lgSkip;
+function lgDone(){ const L = ROUND.lg, R = RIVALS[L.ri], m = lgMargin(), win = m > 0 || (m === 0 && R.kind !== 'match' && R.kind !== 'drive' && lgTieWin()); L.win = win;
+  if (L.sim) return win;
+  if (win){ LGP.wins[L.ri] = (LGP.wins[L.ri] || 0) + 1; if (LGP.beat === L.ri) LGP.beat = L.ri + 1; lgSave(); } lgDress(null);
+  later(() => lgResult(win), 1600); return win; }
+/* a dead heat in a contest goes to the second-best effort */
+function lgTieWin(){ const L = ROUND.lg, R = RIVALS[L.ri], s = a => a.filter(x => x != null).sort((p, q) => R.kind === 'drive' ? q - p : p - q);
+  const y = s(L.you), r = s(L.riv); for (let i = 1; i < Math.max(y.length, r.length); i++){ if (y[i] == null) return false; if (r[i] == null) return true; if (y[i] !== r[i]) return R.kind === 'drive' ? y[i] > r[i] : y[i] < r[i]; } return false; }
+function lgSimRun(){ const L = ROUND.lg; lgTurn('you', false); return L.win; }
+
+/* ---- what you see ---- */
+function lgDress(R){ if (!R){ if (lgDress.saved){ Object.assign(LOCKER, lgDress.saved); lgDress.saved = null; lockerApply(); } return; }
+  if (!lgDress.saved) lgDress.saved = Object.fromEntries(LK_KEYS.map(k => [k, LOCKER[k]])); Object.assign(LOCKER, lgDress.saved, R.look); lockerApply(); }
+function lgSay(k, delay = 0){ const L = ROUND.lg, R = RIVALS[L.ri], a = R.talk[k]; if (!a) return; const t = a[Math.floor(Math.random()*a.length)], el = $('lgTalk');
+  setTimeout(() => { el.innerHTML = `<b>${R.n}</b><span>“${t}”</span>`; el.classList.add('on'); clearTimeout(lgSay.t); lgSay.t = setTimeout(() => el.classList.remove('on'), 3200); }, delay*1000); }
+function lgFmt(v, kind){ return v == null ? (kind === 'drive' ? 'Missed' : 'Wet') : kind === 'drive' ? Math.round(v*YD) + ' yds' : hioDist(v); }
+function lgBar(){ const L = ROUND.lg, R = RIVALS[L.ri], el = $('lgBar'); if (!el) return; const fn = R.n.split(' ')[0]; let y, r, mid;
+  if (R.kind === 'match'){ const N = ROUND.pars.length; mid = L.up === 0 ? 'All square' : `${L.up > 0 ? 'You' : fn} ${Math.abs(L.up)} up`; y = `Hole ${L.hole + 1}${L.po ? ' · playoff' : ''} of ${N}`; r = L.turn === 'riv' ? fn + ' to play' : 'You to play'; }
+  else if (R.kind === 'putt'){ const n = Math.min(L.you.length, L.riv.length); let ys = 0, rs = 0; for (let i = 0; i < L.you.length; i++) ys += L.you[i]; for (let i = 0; i < L.riv.length; i++) rs += L.riv[i]; y = `You ${hioDist(ys) === 'IN THE HOLE' ? '0 ft' : hioDist(ys)}`; r = `${fn} ${hioDist(rs) === 'IN THE HOLE' ? '0 ft' : hioDist(rs)}`; mid = `Putt ${Math.min(Math.floor(L.k/2) + 1, R.spots.length)} of ${R.spots.length} · ${R.spots[Math.min(Math.floor(L.k/2), R.spots.length - 1)]} ft · total left`; }
+  else if (R.kind === 'drive'){ const t = a => Math.round(a.reduce((s, v) => s + (v || 0), 0)*YD); y = `You ${t(L.you)} yds`; r = `${fn} ${t(L.riv)} yds`; mid = `Drive ${Math.min(Math.floor(L.k/2) + 1, lgAttempts())} of ${lgAttempts()} · fairway yards add up`; }
+  else { y = `You ${L.you.length ? lgFmt(lgBest(L.you), R.kind) : '–'}`; r = `${fn} ${L.riv.length ? lgFmt(lgBest(L.riv), R.kind) : '–'}`; mid = `Ball ${Math.min(Math.floor(L.k/2) + 1, lgAttempts())} of ${lgAttempts()} · closest wins`; }
+  el.innerHTML = `<div class="${L.turn === 'you' ? 'on' : ''}">${y}</div><em>${mid}</em><div class="${L.turn === 'riv' ? 'on' : ''}">${r}</div>`; el.classList.remove('hide'); }
+function lgResult(win){ const L = ROUND.lg, R = RIVALS[L.ri], nxt = RIVALS[L.ri + 1]; mode = 'over'; camMode = 'menu'; hideCard(); aimVis(false); $('hud').classList.add('hide'); $('lgBar').classList.add('hide'); $('lgSkip').classList.add('hide');
+  $('lrT').textContent = win ? `You beat ${R.n.split(' ')[0]}!` : `${R.n.split(' ')[0]} wins`; $('lrS').textContent = `${R.nick} · ${lgKindTxt(R)}`;
+  const fn = R.n.split(' ')[0];
+  if (R.kind === 'match') $('lrBody').innerHTML = `<table class="sc"><tr><th>Hole</th>${L.you.map((_, i) => `<th>${i < ROUND.pars.length ? i + 1 : 'PO'}</th>`).join('')}</tr><tr><td>You</td>${L.you.map((v, i) => `<td class="${v < L.riv[i] ? 'w' : ''}">${v}</td>`).join('')}</tr><tr><td>${fn}</td>${L.riv.map((v, i) => `<td class="${v < L.you[i] ? 'w' : ''}">${v ?? '–'}</td>`).join('')}</tr></table><p>${L.up === 0 ? 'All square' : (L.up > 0 ? 'You won ' : fn + ' won ') + Math.abs(L.up) + ' up'}</p>`;
+  else $('lrBody').innerHTML = `<table class="sc"><tr><th></th>${L.you.map((_, i) => `<th>${R.kind === 'putt' ? R.spots[i] + ' ft' : 'Ball ' + (i + 1)}</th>`).join('')}</tr><tr><td>You</td>${L.you.map(v => `<td>${lgFmt(v, R.kind)}</td>`).join('')}</tr><tr><td>${fn}</td>${L.riv.map(v => `<td>${lgFmt(v, R.kind)}</td>`).join('')}</tr></table>`;
+  const [pk, pn] = R.prize; $('lrPrize').innerHTML = win ? `🏆 New in your Locker: <b>${pn} ${({ball:'ball', shades:'sunglasses', shoes:'shoes', cap:'hat', glove:'glove', shirt:'shirt', bag:'bag', pants:'trousers'})[pk]}</b>${nxt && L.ri + 1 < LG_LIVE ? `<br>Next up: <b>${nxt.n}</b>, ${nxt.nick}` : L.ri === RIVALS.length - 1 ? '<br><b>You beat The Legend. The ladder is yours.</b>' : ''}` : `“${R.talk.win[0]}”`;
+  $('lrRetry').classList.toggle('hide', win); $('lrNext').classList.toggle('hide', !win || !nxt || L.ri + 1 >= LG_LIVE); if (nxt) $('lrNext').textContent = `Next: ${nxt.n.split(' ')[0]}`;
+  lgSay(win ? 'lose' : 'win', .3); $('lgRes').classList.remove('hide'); }
+$('lrRetry').onclick = () => lgStart(ROUND.lg.ri);
+$('lrNext').onclick = () => lgIntro(ROUND.lg.ri + 1);
+$('lrLadder').onclick = () => { $('lgRes').classList.add('hide'); lgLadder(); };
+function lgLadder(){ lgLeave(); mode = 'menu'; camMode = 'menu'; $('menu').classList.add('hide'); $('hud').classList.add('hide'); hideCard(); aimVis(false);
+  $('lgList').innerHTML = RIVALS.map((R, i) => { const open = i < LG_LIVE, beat = LGP.beat > i, cur = LGP.beat === i && open;
+    return `<button class="lgRow ${beat ? 'beat' : cur ? 'cur' : 'lock'}" data-i="${i}" ${open && i <= LGP.beat ? '' : 'disabled'}><span class="n">${i + 1}</span><span class="t"><b>${R.n}</b><small>${R.nick} · ${lgKindTxt(R)}</small><small>${(PERS[R.pers] || {}).n || ''} · strength: ${R.str}</small></span><span class="st">${beat ? '✓' : cur ? 'Play' : open ? '🔒' : 'Soon'}</span></button>`; }).join('');
+  $('lgList').querySelectorAll('button').forEach(b => b.onclick = () => lgIntro(+b.dataset.i)); $('lgM').classList.remove('hide'); }
+function lgIntro(i){ const R = RIVALS[i]; $('lgRes').classList.add('hide'); $('lgM').classList.add('hide'); $('liName').textContent = R.n; $('liNick').textContent = R.nick;
+  $('liInfo').innerHTML = `<p><b>${lgKindTxt(R)}</b> · ${R.kind === 'ctp' ? `${R.balls} balls each on a ${COURSES[R.course].holes[lgHoles(R)[0]][1]}-yard par 3. Closest ball wins.` : R.kind === 'putt' ? `One putt each from ${R.spots.join(', ')} feet. Least total distance left wins.` : R.kind === 'drive' ? `${R.balls} drives each. Every drive that finishes in the fairway adds its yards; a miss scores zero. Most total yards wins.` : `Match play: win the most holes. All square goes to sudden death.`}</p><p>${(PERS[R.pers] || {}).n} · strength: ${R.str}</p><p class="quote">“${R.talk.intro[Math.floor(Math.random()*R.talk.intro.length)]}”</p><p class="pz">Win: ${R.prize[1]} ${({ball:'ball', shades:'sunglasses', shoes:'shoes', cap:'hat', glove:'glove', shirt:'shirt', bag:'bag', pants:'trousers'})[R.prize[0]]} for your Locker</p>`;
+  $('liGo').onclick = () => { $('lgI').classList.add('hide'); lgStart(i); }; $('lgI').classList.remove('hide'); }
+$('liBack').onclick = () => { $('lgI').classList.add('hide'); lgLadder(); };
+$('lgBack').onclick = () => { $('lgM').classList.add('hide'); showMenu(); };
+$('lrMenu').onclick = () => { $('lgRes').classList.add('hide'); showMenu(); };
+$('bLegend').onclick = () => lgLadder();
+function lgLeave(){ lgDress(null); $('lgBar').classList.add('hide'); $('lgSkip').classList.add('hide'); $('lgTalk').classList.remove('on'); }
+function lgMenuTxt(){ const b = $('bLegend'); if (b) b.innerHTML = `Beat the Legend<small>${LGP.beat >= RIVALS.length ? 'Ladder complete 🏆' : `Rival ${LGP.beat + 1} of ${RIVALS.length}: ${RIVALS[Math.min(LGP.beat, RIVALS.length - 1)].n}`}</small>`; }
+window.__lg = {RIVALS, lgStart, get LGP(){ return LGP; }, lgLadder, lgSkip, lgMargin, skSd, get L(){ return ROUND && ROUND.lg; }};
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
@@ -3359,7 +3557,7 @@ function frame(now){
   if (WALK) walkTick(dt, now);
   if (REPLAY && shot) replayTick(dt);
   else if (mode === 'flight' && shot){
-    let rate = 1; if (shot.sim.landed && shot.t > shot.sim.landed[3] + 2.5 && !(shot.drama && !shot.drama.done)) rate = 2.2; rate = dramaRate(rate, dt); shot.t += dt*rate;
+    let rate = 1; if (shot.sim.landed && shot.t > shot.sim.landed[3] + 2.5 && !(shot.drama && !shot.drama.done)) rate = 2.2; rate = dramaRate(rate, dt); if (ROUND && ROUND.lg && ROUND.lg.turn === 'riv') rate *= 2.4; shot.t += dt*rate;
     while (shot.evI < shot.sim.ev.length && shot.sim.ev[shot.evI].t <= shot.t){ const e = shot.sim.ev[shot.evI++]; if (e.type === 'splash') SND.splash(); else if (e.type === 'tree') SND.tree(); else if (e.type === 'land'){ if (!shot.putt) showLM(e); const q = ballAt(shot.t); SND.land(H.lie(q[0], q[2])); } else if (e.type === 'cup') SND.cup(); }
     golferPose(swingAt('follow', clamp(shot.t/(shot.putt ? .7 : 1.0), 0, 1), shot.p, shot.putt, shot.kind));
     { const p = ballAt(shot.t); ballM.position.set(p[0], p[1], p[2]); if (!shot.putt) drawTracer(shot.sim.pts, shot.t); camMode = 'flight'; }
@@ -3415,7 +3613,7 @@ function frame(now){
 }
 
 /* ======================= menu ======================= */
-function showMenu(){ hioLeave(); setTimeout(hioMenuTxt, 0); mode = 'menu'; camMode = 'menu'; $('menu').classList.remove('hide'); $('over').classList.add('hide'); $('hud').classList.add('hide'); hideCard(); aimVis(false); tracer.visible = false;
+function showMenu(){ hioLeave(); if (typeof lgLeave === 'function') lgLeave(); setTimeout(() => typeof lgMenuTxt === 'function' && lgMenuTxt(), 0); setTimeout(hioMenuTxt, 0); mode = 'menu'; camMode = 'menu'; $('menu').classList.remove('hide'); $('over').classList.add('hide'); $('hud').classList.add('hide'); hideCard(); aimVis(false); tracer.visible = false;
   const d = store.get('daily', null), dd = d && d.date === today();
   $('dTitle').textContent = `Today's round · ${new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}`;
   $('dDesc').textContent = dd ? `You shot ${d.tot} (${parTxt(d.t)}) on ${d.n} holes today. Play it again or try a random course.` : `${COURSES[dailyCourse()].n}, ${nHoles === 18 ? 'all 18' : 'the signature nine'}. Same course and wind for everyone today. ${COURSES[dailyCourse()].desc}`;
