@@ -108,6 +108,16 @@ body.simple #swings,body.simple #shapes{display:none}
 #hioBalls,#hioStats{display:flex;gap:6px;justify-content:center;margin:6px 0}#hioBalls div,#hioStats div{flex:1;max-width:88px;background:#ffffff10;border:1px solid #ffffff1c;border-radius:10px;padding:6px 4px}#hioBalls div.best{border-color:#ffe27a;background:#ffe27a1f}
 #hioBalls small,#hioStats small{display:block;font-size:11px;color:#cfd8c6}#hioBalls b{font:700 17px/1.1 Teko,sans-serif;white-space:nowrap}#hioStats b{display:block;font:700 28px/1 Teko,sans-serif}#hioStats em{font-size:11px;font-style:normal;color:#cfd8c6}#hioNote{font-size:14px;color:#e8e4d0;margin:10px auto;max-width:330px}
 #drBars i{position:fixed;left:0;right:0;height:11vh;background:#000;z-index:4;pointer-events:none;transition:transform .45s ease}#drBars i:first-child{top:0;transform:translateY(-100%)}#drBars i:last-child{bottom:0;transform:translateY(100%)}#drBars.on i{transform:none}
+#bLegend small{display:block;font:600 12px/1.2 Barlow,sans-serif;margin-top:3px;opacity:.85}
+.lgH{font:700 46px/.95 Teko,sans-serif;margin:4px 0}#lgM,#lgI,#lgRes{background:linear-gradient(180deg,#160b0df2,#2a1014f7 45%,#10261afa)}
+#lgList{display:flex;flex-direction:column;gap:6px;margin:8px 0}.lgRow{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:8px 10px;border-radius:12px;border:1px solid #ffffff22;background:#ffffff0d;color:#fff;font:inherit}
+.lgRow .n{flex:none;width:26px;height:26px;border-radius:50%;background:#ffffff1a;display:flex;align-items:center;justify-content:center;font:700 16px/1 Teko,sans-serif}.lgRow .t{flex:1;min-width:0}.lgRow b{display:block;font-size:15px}.lgRow small{display:block;font-size:11.5px;color:#d9d2c4}
+.lgRow .st{flex:none;font-weight:700;font-size:13px}.lgRow.cur{border-color:#ffe27a;background:#ffe27a1c}.lgRow.cur .st{color:#ffe27a}.lgRow.beat .st{color:#6fdc5a}.lgRow.lock{opacity:.5}
+#liInfo p{margin:6px 0}#liInfo .quote{font-style:italic;color:#ffe27a;font-size:16px}#liInfo .pz{font-size:13px;color:#cfd8c6}#lrBody .sc{margin:8px auto}#lrBody td.w{color:#6fdc5a;font-weight:700}#lrPrize{font-size:15px;line-height:1.4}
+#lgBar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 66px);z-index:6;display:flex;align-items:center;gap:6px;background:#1a0c0ee8;border:1px solid #ffffff22;border-radius:10px;padding:5px 8px;font-size:13px;color:#fff;pointer-events:none}
+#lgBar div{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.65}#lgBar div:last-child{text-align:right}#lgBar div.on{opacity:1;color:#ffe27a}#lgBar em{flex:none;max-width:42%;font-style:normal;font-size:11px;color:#d9d2c4;text-align:center;line-height:1.15}
+#lgTalk{position:fixed;left:12px;right:70px;top:calc(env(safe-area-inset-top) + 108px);z-index:7;background:#fff;color:#1a1a12;border-radius:14px;padding:8px 12px;font-size:14px;line-height:1.3;box-shadow:0 6px 18px #0007;opacity:0;transform:translateY(-6px);transition:.25s;pointer-events:none}#lgTalk.on{opacity:1;transform:none}#lgTalk b{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#c8102e}
+#lgSkip{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 18px);z-index:9;font:700 15px/1 Barlow,sans-serif;padding:11px 16px;border-radius:999px;border:0;background:#ffe27a;color:#1a1a12;box-shadow:0 4px 14px #0007}
 #coach{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 196px);z-index:8;background:#103020f0;border:1px solid #ffe27a88;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35;color:#fff;box-shadow:0 6px 20px #0008;pointer-events:none}#coach i{display:block;font-style:normal;font-weight:700;color:#ffe27a;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}#coach b{color:#ffe27a}
 #career,#cres,#hioM,#hioW{background:linear-gradient(180deg,#0b1d13f2,#10261af7 40%,#10261afa)}
 #career .in,#cres .in{padding-top:calc(env(safe-area-inset-top) + 24px)}
@@ -234,6 +244,7 @@ body.simple #swings,body.simple #shapes{display:none}
     <div class="chips" id="holesPick" style="justify-content:center;margin-bottom:10px"><button data-n="9" class="on">9 holes</button><button data-n="18">18 holes</button></div>
     <button class="big hide" id="bResume" style="background:#6fdc5a;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"></button>
     <button class="big" id="bHio" style="background:#f5c542;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05">Hole-in-One Challenge</button>
+    <button class="big" id="bLegend" style="background:#c8102e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05">Beat the Legend</button>
     <button class="big" id="bCareer">Career mode</button>
     <button class="big" id="bDaily" style="background:var(--cream)">Play today's round</button>
     <button class="big" id="bRange" style="background:#1d4a33;color:#fff">Practice range</button>
@@ -305,7 +316,23 @@ body.simple #swings,body.simple #shapes{display:none}
   </div>
 </section>
 <div id="coach" class="hide"></div>
+<div id="lgBar" class="hide"></div>
+<div id="lgTalk"></div>
+<button id="lgSkip" class="hide">Skip ▶▶</button>
 <div id="drBars"><i></i><i></i></div>
+<section id="lgM" class="screen hide">
+  <div class="in"><h2 class="lgH">Beat the Legend</h2><p class="sub">Ten rivals. Beat each one to face the next, and win something for your Locker.</p>
+    <div id="lgList"></div><button class="ghost" id="lgBack">Menu</button></div>
+</section>
+<section id="lgI" class="screen hide">
+  <div class="in" style="text-align:center"><p class="sub" id="liNick" style="margin:0;color:#ffe27a;letter-spacing:.1em;text-transform:uppercase;font-weight:700"></p><h2 class="lgH" id="liName"></h2>
+    <div class="card" id="liInfo"></div><button class="big" id="liGo">Play</button><button class="ghost" id="liBack">Ladder</button></div>
+</section>
+<section id="lgRes" class="screen hide">
+  <div class="in" style="text-align:center"><h2 class="lgH" id="lrT"></h2><p class="sub" id="lrS"></p><div id="lrBody"></div><p id="lrPrize"></p>
+    <button class="big" id="lrRetry">Try again</button><button class="big" id="lrNext">Next rival</button>
+    <div class="row2"><button class="ghost" id="lrLadder">Ladder</button><button class="ghost" id="lrMenu">Menu</button></div></div>
+</section>
 <section id="over" class="screen hide">
   <div class="in">
     <div class="res"><h2 id="oT" style="font:700 54px/.9 Teko,sans-serif;margin:0">Round complete</h2><p class="sub" id="oS"></p>
@@ -318,8 +345,8 @@ body.simple #swings,body.simple #shapes{display:none}
 
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => { const send = () => reg.active && reg.active.postMessage({cache:[location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) || /fonts\.(googleapis|gstatic)\.com/.test(u))]}); send(); setTimeout(send, 15000); }).catch(() => {}));</script>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = '0b5d7b29b1'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = '7c6b432d1c'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=0b5d7b29b1"></script>
+<script type="module" src="./golf.js?v=7c6b432d1c"></script>
 </body>
 </html>
