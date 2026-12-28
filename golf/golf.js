@@ -364,6 +364,7 @@ const COARSE = matchMedia && matchMedia('(pointer: coarse)').matches;
 /* ======================= renderer ======================= */
 const canvas = $('gl');
 const R = new THREE.WebGLRenderer({canvas, antialias:false, powerPreference:'high-performance', stencil:false});
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); setTimeout(() => { if (R.getContext().isContextLost() && window.__glLost) window.__glLost(); }, 2500); });
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .9; R.outputColorSpace = THREE.SRGBColorSpace;
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
@@ -3677,5 +3678,5 @@ window.__course = (key, hi) => { nHoles = 18; ROUND = useCourse({daily:false, se
 window.__g = {TOPK, GPOLE, R, FP, bag, fpActive, caddieA, applyWx, lbShow, lbOpen, ballPos: () => ballM.position.toArray(), camPos: () => cam.position.toArray(), get camMode(){ return camMode; }, replayStart, get REPLAY(){ return REPLAY; }, cardOpen, endRound, get ROUND(){ return ROUND; }, reactPose, readPose, crowdReact, puttSolve, puttReadBest, puttSpeed, rollTo, puttDir, PSV, PACES, simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
 
 /* ready: drop the loading screen */
-{ const bt = document.getElementById('boot'); if (bt){ bt.style.opacity = '0'; setTimeout(() => bt.remove(), 400); } try { localStorage.setItem('pocketread.golf.booted', '1'); } catch(e){} }
+window.__booted = true; { const bt = document.getElementById('boot'); if (bt && !window.__bootFailed){ bt.style.opacity = '0'; setTimeout(() => bt.remove(), 400); } try { localStorage.setItem('pocketread.golf.booted', '1'); } catch(e){} }
 window.__g.golferPose = golferPose;
