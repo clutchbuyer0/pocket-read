@@ -3266,7 +3266,7 @@ function hioEnd(){ const R = ROUND, best = hioBest(R), first = !store.get('onboa
 function hioShareTxt(){ const day = hioDay(), shots = day ? day.shots : [], best = shots.filter(s => s != null).length ? Math.min(...shots.filter(s => s != null)) : null, T = hioToday(), C = COURSES[T.course];
   const em = shots.map(s => s == null ? '💧' : s === 0 ? '🕳️' : s < .91 ? '🟩' : s < 3 ? '🟨' : s < 9 ? '🟧' : '⬜').join('');
   const dt = new Date(T.d + 'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric'});
-  return `⛳ Caddie Hole-in-One Challenge · ${dt}\n${best === 0 ? '🕳️ HOLE IN ONE!' : '🎯 Closest: ' + (best == null ? 'no ball on' : hioDist(best))} · ${C.short || C.n} #${T.hi + 1}\n${em}${HIO.streak > 1 ? `  🔥 ${HIO.streak}-day streak` : ''}\n${HIO_URL}`; }
+  return `⛳ Caddie Hole-in-One Challenge · ${dt}\n${best === 0 ? '🕳️ HOLE IN ONE!' : '🎯 Closest: ' + (best == null ? 'no ball on' : hioDist(best))} · ${C.short || C.n} #${T.hi + 1}\n${em}${HIO.streak > 1 ? `  🔥 ${HIO.streak}-day streak` : ''}${window.CRAZY ? '' : '\n' + HIO_URL}`; }
 function copyText(t, btn, label){ const done = () => { btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = label, 1600); };
   const fall = () => { try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); if (ok) return done(); } catch(e){} prompt('Copy your result:', t); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fall); else fall(); }
@@ -3295,6 +3295,7 @@ function startHioAt(k, hi){ const T = hioToday(); startHio(true); ROUND.course =
 window.__hio.startHioAt = startHioAt;
 window.__sim = {get S(){ return S; }, get H(){ return H; }, get ROUND(){ return ROUND; }, get shot(){ return shot; }, cadApply, hit, targetP, setMode: m => { mode = m; }, get mode(){ return mode; }, endIntro};
 window.__CLUBS = CLUBS;
+window.__hioShare = () => hioShareTxt();
 
 /* ======================= the big moment =======================
    When the ball is struck the physics already knows the whole path. If it will drop, catch the lip, or pass or finish
@@ -3727,6 +3728,7 @@ $('bTalk').onclick = () => { const o = ['voice', 'captions', 'off']; talkMode = 
 $('bGfx').onclick = () => { const order = ['auto', 'high', 'med', 'low']; gfxMode = order[(order.indexOf(gfxMode) + 1) % 4]; store.set('gfx', gfxMode); applyGfx(); if (H){ buildWater(H); if (S) buildBlades(H, S.ball[0], S.ball[2]); } };
 const fsToggle = () => { const d = document; if (!d.fullscreenElement) d.documentElement.requestFullscreen?.().catch(() => {}); else d.exitFullscreen?.(); };
 $('fs').onclick = fsToggle; $('bFs2').onclick = fsToggle;
+if (window.CRAZY){ $('fs').remove(); $('bFs2').remove(); } /* the portal has its own full screen */
 $('mute').onclick = () => { muted = !muted; store.set('mute', muted); if (muted) talkStop(); if (amb) amb.gain.value = muted ? 0 : .5; if (rainG) rainG.g.gain.value = muted ? 0 : RAIN_VOL; $('mute').style.opacity = muted ? .5 : 1; };
 $('mute').style.opacity = muted ? .5 : 1;
 $('oMenu').onclick = showMenu;
