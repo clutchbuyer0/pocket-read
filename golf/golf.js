@@ -1301,7 +1301,7 @@ function golferPose(st){
   const cg = clubGs[GS.club.k]; cg.position.copy(gw); cg.quaternion.setFromRotationMatrix(m);
   cg.updateMatrixWorld(); return cg.localToWorld(cg.userData.head.position.clone()).addScaledVector(tw, .0214 + cg.userData.fd); /* where the ball sits against the face */
 }
-function placeGolfer(B, T, club, putt){
+function placeGolfer(B, T, club, putt){ setTimeout(hud, 0);
   for (const k in clubGs) clubGs[k].visible = false; clubGs[club.k].visible = true;
   GS.B = B; GS.T = T; GS.club = club; GS.putt = putt; GS.qRel = null; GS.DcL = null; GS.mRel = null; GS.mClip = null; GS.mDir0 = null; GS.root = [B[0] + T[1]*.6, H.height(B[0], B[2]), B[2] - T[0]*.6];
   for (let i=0;i<6;i++){ const h2 = golferPose(0, 0); GS.root[0] += B[0] - h2.x; GS.root[2] += B[2] - h2.z; GS.root[1] = H.height(GS.root[0], GS.root[2]); }
@@ -1476,7 +1476,7 @@ function prepareShot(){ REACT = null; setTimeout(moodUI, 0);
   const T = shotDir(); placeGolfer(B, T, S.club, S.putt);
   teeM.visible = S.lie === 5 && !S.putt && S.swing && S.swing.k !== 'chip'; teeM.position.set(B[0], H.height(B[0], B[2]), B[2]); teeM.rotation.set((Math.random() - .5)*.06, 0, (Math.random() - .5)*.06); golfer.root.visible = true; bag.visible = !S.putt; caddieA.root.visible = !S.putt; ballM.visible = true; ballM.position.set(B[0], B[1], B[2]); tracer.visible = false;
   buildBlades(H, B[0], B[2]);
-  hud(); const go = () => { if (diff !== 'pro' && !S.putt && S.swing.k === 'full') cadApply(); showCard(); aimVis(true); setTimeout(() => { if (mode === 'aim') TALK.setup(); }, 500); };
+  hud(); const go = () => { if (diff !== 'pro' && !S.putt && S.swing.k === 'full') cadApply(); hud(); showCard(); aimVis(true); setTimeout(() => { if (mode === 'aim') TALK.setup(); }, 500); };
   if (walkWanted()) walkStart(go); else go();
 }
 function aimVis(on){ aimRing.visible = aimDot.visible = aimBeam.visible = carryRing.visible = on && !S?.putt; puttLine.visible = on && !!S?.putt; }
@@ -1642,7 +1642,7 @@ function shareTxt(){ const {t} = toPar(), tot = ROUND.scores.reduce((a, b) => a 
   return `Caddie ${ROUND.daily ? ROUND.date : '(random)'} · ${ROUND.pars.length} holes\n${tot} (${parTxt(t)})\n${em}`; }
 
 /* ======================= UI ======================= */
-function hud(){ if (!H) return; if (ROUND && ROUND.hio){ const b = hioBest(ROUND); $('hHole').textContent = ROUND.practice ? 'Ace Challenge · practice' : 'Ace Challenge'; $('hPar').textContent = `Hole ${H.num} · Par 3 · ${H.yards} yds`; $('hTot').textContent = b == null ? '–' : hioDist(b); $('hThru').textContent = `Ball ${Math.min(ROUND.balls + (mode === 'flight' ? 0 : 1), HIO_BALLS)} of ${HIO_BALLS}`; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = 'Tee'; return; }
+function hud(){ if (!H) return; if (ROUND && ROUND.hio){ const b = hioBest(ROUND); $('hHole').textContent = ROUND.practice ? 'Practice' : 'Ace Challenge'; $('hPar').textContent = `Hole ${H.num} · Par 3 · ${H.yards} yds`; $('hTot').textContent = b == null ? '–' : hioDist(b); $('hThru').textContent = `Ball ${Math.min(ROUND.balls + (mode === 'flight' ? 0 : 1), HIO_BALLS)} of ${HIO_BALLS}`; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = 'Tee'; return; }
   if (ROUND && ROUND.range){ $('hHole').textContent = 'Practice range'; $('hPar').textContent = `Ball ${(ROUND.balls || 0) + 1}`; $('hTot').textContent = '–'; $('hThru').textContent = 'Range'; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = 'Mat'; return; }
   $('hHole').textContent = `Hole ${H.num}`; $('hPar').textContent = `Par ${H.par} · ${H.yards} yds`; const {t, n} = toPar(); $('hTot').textContent = parTxt(t); $('hThru').textContent = `Thru ${n}` + (ROUND?.career && n ? ' · ' + posTxt(carLive()) : '');
   $('hShot').textContent = mode === 'holed' ? 'Holed' : `Shot ${S ? S.strokes + (mode === 'flight' ? 0 : 1) : 1}`; $('hLie').textContent = S ? LIE[S.tee ? 5 : H.lie(S.ball[0], S.ball[2])] : ''; }
