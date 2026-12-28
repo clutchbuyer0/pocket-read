@@ -3355,7 +3355,7 @@ window.__drama = {dramaPlan, get DRAMA(){ return DRAMA; }, DR};
    A ladder of ten original, fictional rivals. Every rival shot goes through the same shot setup, the same caddie read
    and hit() as yours: only his swing (how close he gets to the mark, his path, his tempo) and the error in his read come
    from his skill. Nothing is rigged; skipping just plays his remaining shots instantly with the same physics. */
-const LG_LIVE = 3; /* rivals open in this build */
+const LG_LIVE = 9; /* rivals open in this build */
 const hBy = (k, par, yds) => { const i = COURSES[k].holes.findIndex(h => h[0] === par && Math.round(h[1]) === yds); return i < 0 ? COURSES[k].holes.findIndex(h => h[0] === par) : i; };
 const RIVALS = [
   {n:'Benny Pruitt', nick:'The Weekend Hacker', pers:'showman', str:'Big talk, loose swing', kind:'ctp', s:.06, course:'pacific', hole:[3, 106], balls:3,
@@ -3367,24 +3367,24 @@ const RIVALS = [
   {n:'Tank Okafor', nick:'The Cannon', pers:'fiery', str:'Driving', bonus:{drive:.12}, kind:'drive', s:.25, course:'magnolia', hole:[4, 445], balls:3,
     look:{shirt:2, pants:4, hat:0, cap:2, shades:1, shoes:1, ball:4}, prize:['shoes', 'Gold', '#c9a23a'],
     talk:{intro:["Grip it and rip it. Fairway's optional.", "I hit it so far I need a passport."], lead:["Ha! That one's still rolling!", "You hit it like you're scared of it."], trail:["I'll find the fairway this time. Probably.", "Okay, okay. Now I'm angry."], win:["Hit the gym, then call me."], lose:["You out-drove THE CANNON? Rematch. Soon."]}},
-  {n:'Reggie Fairweather', nick:'The Professor', pers:'thinker', str:'Reading the wind', bonus:{read:.25}, kind:'ctp', s:.32, course:'magnolia', hole:[3, 170], balls:3,
+  {n:'Reggie Fairweather', nick:'The Professor', pers:'thinker', str:'Reading the wind', bonus:{read:.25}, kind:'ctp', s:.2, course:'magnolia', hole:[3, 170], balls:3,
     look:{shirt:4, pants:1, hat:1, cap:4, shades:0, shoes:3, ball:0}, prize:['cap', 'Purple', '#5b3d8a'],
     talk:{intro:["Wind's at nine miles an hour, quartering. You did know that?", "Golf is geometry. You bring the swing, I bring the math."], lead:["As calculated.", "Physics never misses."], trail:["Interesting. An outlier.", "My numbers were right. My hands were not."], win:["Study the flag. Every time."], lose:["Your read was better than mine. Remarkable."]}},
-  {n:'Lotte Brandvold', nick:'The Grinder', pers:'grinder', str:'Scrambling', bonus:{short:.25}, kind:'match', s:.35, course:'magnolia', holes:[2, 3, 4],
+  {n:'Lotte Brandvold', nick:'The Grinder', pers:'grinder', str:'Scrambling', bonus:{short:.2}, kind:'match', s:.2, course:'magnolia', holes:[2, 3, 4],
     look:{shirt:5, pants:0, hat:2, cap:0, shades:3, shoes:2, ball:0}, prize:['glove', 'Red', '#b8333a'],
     talk:{intro:["I don't do pretty. I do par.", "Miss a green against me and I'll still beat you."], lead:["Up-and-down. Again.", "Every hole is a fight."], trail:["I've come back from worse.", "Long way to go."], win:["Scrappy wins."], lose:["Good. You earned that one."]}},
-  {n:'Nico Sarabia', nick:'Silk', pers:'nervy', str:'Long putts', bonus:{putt:.25}, kind:'putt', s:.38, course:'saguaro', hole:[3, 185], spots:[15, 30, 45],
+  {n:'Nico Sarabia', nick:'Silk', pers:'nervy', str:'Long putts', bonus:{putt:.05}, kind:'putt', s:.45, course:'saguaro', hole:[3, 185], spots:[15, 30, 45],
     look:{shirt:6, pants:2, hat:1, cap:0, shades:2, shoes:0, ball:3}, prize:['shirt', 'Gold', '#c9a23a'],
     talk:{intro:["Long putts are like music. Smooth.", "Lag it close and pray. That's your plan, right?"], lead:["Silky.", "Feel it. Don't think it."], trail:["My hands are shaking, a little.", "Don't look at me."], win:["Smooth wins."], lose:["You've got touch. I hate that."]}},
-  {n:'Ike Hollister', nick:'Hurricane', pers:'fiery', str:'Driving into the wind', bonus:{drive:.25}, kind:'drive', s:.4, course:'strand', hole:[5, 570], balls:3, aggr:.05,
+  {n:'Ike Hollister', nick:'Hurricane', pers:'fiery', str:'Driving into the wind', bonus:{drive:.05}, kind:'drive', s:.58, course:'strand', hole:[5, 570], balls:3,
     look:{shirt:3, pants:4, hat:0, cap:2, shades:1, shoes:1, ball:1}, prize:['bag', 'Camo', '#4b5a3a', '#c8b48e'],
     talk:{intro:["Wind? I AM the wind.", "Links golf, baby. Keep it low or keep it home."], lead:["Through the wind like it wasn't there!", "That's a hurricane."], trail:["Gust got it.", "Next one's going to the moon."], win:["Learn to flight it."], lose:["You beat me in my own weather."]}},
   {n:'Priya Castellane', nick:'Ice', pers:'steady', str:'Iron play', bonus:{irons:.25}, kind:'match', s:.44, course:'pacific', holes:[15, 16, 17],
     look:{shirt:1, pants:4, hat:1, cap:2, shades:1, shoes:1, ball:0}, prize:['pants', 'Burgundy', '#6e2430'],
     talk:{intro:["Fairway, green, two putts. Repeat.", "I don't get nervous. I get greens."], lead:["Green in regulation.", "Cold."], trail:["Fine. One bad hole.", "I'll settle."], win:["Fairways and greens."], lose:["Impressive. Ice cracks, apparently."]}},
-  {n:'Juno Varga', nick:'Showtime', pers:'showman', str:'Short irons', bonus:{irons:.3}, kind:'ctp', s:.5, course:'ponte', hole:[3, 137], balls:3,
+  {n:'Juno Varga', nick:'Showtime', pers:'showman', str:'Short irons', bonus:{irons:.25, putt:.1}, kind:'match', s:.6, course:'ponte', holes:[15, 16, 17],
     look:{shirt:6, pants:2, hat:0, cap:3, shades:3, shoes:4, ball:3}, prize:['ball', 'Midnight', '#202024'],
-    talk:{intro:["Island green, big crowd. It's showtime.", "I've aced this hole. Twice. On purpose."], lead:["Take a picture!", "Crowd loves me."], trail:["The water's just for drama.", "Wait for the encore."], win:["Thank you, thank you!"], lose:["You stole my show!"]}},
+    talk:{intro:["Island green, big crowd. It's showtime.", "Three holes, one island. Try not to get wet."], lead:["Take a picture!", "Crowd loves me."], trail:["The water's just for drama.", "Wait for the encore."], win:["Thank you, thank you!"], lose:["You stole my show!"]}},
   {n:'Silas Thorne', nick:'The Legend', pers:'steady', str:'Everything', bonus:{putt:.1, irons:.1, short:.1}, kind:'match', s:.6, course:'strand', holes:'nine',
     look:{shirt:5, pants:1, hat:0, cap:0, shades:0, shoes:3, ball:0}, prize:['bag', 'Legend', '#0e3b24', '#e8c547'],
     talk:{intro:["Forty years on tour. I've seen every shot you've got.", "Nine holes, son. Show me who you are."], lead:["That's how it's done.", "Experience, kid."], trail:["Now it's a match.", "Good. Make me work."], win:["Come back when you're ready."], lose:["Well played. The ladder is yours."]}}];
@@ -3405,7 +3405,7 @@ function lgSkill(who, cat){ const L = ROUND.lg; if (who === 'you') return L.youS
 const shotCat = () => S.putt ? 'putt' : S.club.k === 'Dr' ? 'drive' : Math.hypot(H.pin[0] - S.ball[0], H.pin[1] - S.ball[2])*YD < 60 ? 'short' : 'irons';
 /* the read: the same caddie advice you get, with this player's own error in it */
 function lgRead(who){ const cat = shotCat(), s = lgSkill(who, cat === 'putt' ? 'putt' : 'read'), sd = skSd(s);
-  if (S.putt){ const best = puttReadBest(); S.cups = Math.round((best + gss()*sd.cup*(1 + Math.hypot(H.pin[0] - S.ball[0], H.pin[1] - S.ball[2])/12)*.5)*2)/2; S.cupsManual = true; return; }
+  if (S.putt){ const best = puttReadBest(); S.cups = Math.round((best + gss()*sd.cup*(.2 + Math.hypot(H.pin[0] - S.ball[0], H.pin[1] - S.ball[2])/9)*.5)*2)/2; S.cupsManual = true; return; }
   if (S.swing.k === 'full'){ S.cadErr = {w:1 + gss()*.12*sd.read*.55, d:gss()*.012*sd.read*.55}; cadApply(); } }
 function lgSwing(who){ const cat = shotCat(), s = lgSkill(who, cat), sd = skSd(s), R = RIVALS[ROUND.lg.ri], pv = who === 'you' ? 1 : (PERS[R.pers] || PERS.steady).var || 1;
   const last = ROUND.lg.pressure && who !== 'you' && R.pers === 'nervy' ? 1.35 : 1, k = pv*last, tp = targetP() + (cat === 'drive' && who !== 'you' ? (R.aggr || 0) : 0);
@@ -3431,12 +3431,12 @@ function lgSpot(){ const L = ROUND.lg, R = RIVALS[L.ri];
     if (!L.spotXY[n]){ let pick = null; for (let a = 0; a < 64 && !pick; a++){ const t = (hashS('sp' + L.ri + n) % 628)/100 + a*.7, x = H.pin[0] + Math.cos(t)*d, z = H.pin[1] + Math.sin(t)*d; if (H.lie(x, z) === 2) pick = [x, z]; } L.spotXY[n] = pick || [H.pin[0] - d, H.pin[1]]; }
     const p = L.spotXY[n]; return {ball:[p[0], H.height(p[0], p[1]) + BR, p[1]], tee:false}; }
   return {ball:[H.tee[0], H.height(H.tee[0], H.tee[1]) + BR + .03, H.tee[1]], tee:true}; }
-function lgFresh(who){ const L = ROUND.lg, sp = lgSpot(); L.turn = who; S.ball = sp.ball; S.tee = sp.tee; S.strokes = 0; S.prev = null; S.lie = S.tee ? 5 : 2; S.aim = null; L.pressure = lgPressure(); ROUND.rs = (L.att*7919 + L.k*104729 + (who === 'you' ? 0 : 52361) + (L.hole + L.po*31)*613) >>> 0; }
+function lgFresh(who){ const L = ROUND.lg, sp = lgSpot(); L.tap = 0; L.turn = who; S.ball = sp.ball; S.tee = sp.tee; S.strokes = 0; S.prev = null; S.lie = S.tee ? 5 : 2; S.aim = null; L.pressure = lgPressure(); ROUND.rs = (L.att*7919 + L.k*104729 + (who === 'you' ? 0 : 52361) + (L.hole + L.po*31)*613) >>> 0; }
 function lgPressure(){ const L = ROUND.lg, R = RIVALS[L.ri]; if (R.kind === 'match') return L.hole >= ROUND.pars.length - 1 || L.po > 0; return L.k >= lgAttempts()*2 - 2; }
 const lgAttempts = () => { const R = RIVALS[ROUND.lg.ri]; return R.kind === 'putt' ? R.spots.length : R.balls || 3; };
 
 /* ---- one shot by the rival, or by the simulated you ---- */
-function lgAuto(who){ shotSetup(); if (S.putt) S.pace = PACES[RIVALS[ROUND.lg.ri].kind === 'putt' ? 0 : 1]; lgRead(who); if (!S.putt && S.swing.k !== 'full' && typeof shortMark === 'function') shortMark(); return lgSwing(who); }
+function lgAuto(who){ S.markP = null; shotSetup(); if (S.putt) S.pace = PACES[RIVALS[ROUND.lg.ri].kind === 'putt' ? 0 : 1]; lgRead(who); if (!S.putt && S.swing.k !== 'full' && typeof shortMark === 'function') shortMark(); return lgSwing(who); }
 /* a shot has finished: score it and move on */
 function lgResolve(res){ const L = ROUND.lg, R = RIVALS[L.ri], who = L.turn;
   if (R.kind === 'ctp'){ L[who].push(res.type === 'holed' ? 0 : res.type === 'water' || res.type === 'ob' ? null : Math.hypot(res.x - H.pin[0], res.z - H.pin[1])); return 'next'; }
@@ -3447,7 +3447,7 @@ function lgResolve(res){ const L = ROUND.lg, R = RIVALS[L.ri], who = L.turn;
   if (res.type === 'water'){ S.strokes++; const Lp = res.landed || [res.x, res.z]; let x = Lp[0], z = Lp[1]; const dx = S.prev[0] - x, dz = S.prev[2] - z, l = Math.hypot(dx, dz) || 1;
     for (let k = 0; k < 200; k++){ x += dx/l; z += dz/l; if (H.lie(x, z) !== 4 && !H.water.some(w => H.ell(w, x, z) < 1.08)){ x += dx/l*2; z += dz/l*2; break; } } S.ball = [x, H.height(x, z) + BR, z]; }
   else if (res.type === 'ob'){ S.strokes++; S.ball = [...S.prev]; S.tee = S.prevLie === 5; }
-  else { S.ball = [res.x, res.y, res.z]; S.tee = false; }
+  else { S.ball = [res.x, res.y, res.z]; S.tee = false; if (Math.hypot(res.x - H.pin[0], res.z - H.pin[1]) < .46 && H.lie(res.x, res.z) === 2){ S.strokes++; L.tap = 1; return 'holed'; } }
   if (S.strokes >= ROUND.pars[L.hole] + 4) return 'pickup'; return 'again'; }
 /* the score of a contest so far: + means you lead */
 function lgBest(a, hi){ const v = a.filter(x => x != null); return v.length ? (hi ? Math.max(...v) : Math.min(...v)) : null; }
@@ -3457,7 +3457,7 @@ function lgMargin(){ const L = ROUND.lg, R = RIVALS[L.ri];
   if (R.kind === 'putt'){ const n = Math.min(L.you.length, L.riv.length); let y = 0, r = 0; for (let i = 0; i < n; i++){ y += L.you[i]; r += L.riv[i]; } return r - y; }
   return L.up; }
 /* what happens next, after a shot is scored */
-function lgAfter(out, live){ const L = ROUND.lg, R = RIVALS[L.ri];
+function lgAfter(out, live){ const L = ROUND.lg, R = RIVALS[L.ri]; if (window.__lgLog && window.__lgLog.length < 40) window.__lgLog.push([L.turn, out, S.strokes, S.lie, S.putt, S.club && S.club.k, Math.round(Math.hypot(H.pin[0] - S.ball[0], H.pin[1] - S.ball[2])*10)/10, shot && shot.sim.res.type].join(','));
   if (R.kind !== 'match'){ L.k++; const n = lgAttempts()*2; if (L.k >= n) return lgDone(); return lgTurn(L.k % 2 ? 'riv' : 'you', live); }
   if (out === 'again') return lgTurn(L.turn, live, true);
   /* the hole is over for this player */
@@ -3472,9 +3472,9 @@ function lgNewHole(i, live){ const L = ROUND.lg; if (!L.po) L.hole = i; L.k = 0;
   if (!live){ lgLoadSim(i); return lgTurn('you', false, false, true); }
   L.pendTurn = 'you'; lgDress(null); startHole(i); }
 function lgTurn(who, live, cont, newBall){ const L = ROUND.lg; if (!cont){ lgFresh(who); } else L.turn = who;
-  if (!live){ if (L.sim || who === 'riv'){ const M = lgAuto(who); hit(M); const sh = shot; sh.done = 1; return lgAfter(lgResolve(sh.sim.res), false); } return; }
+  if (!live){ if (L.sim || who === 'riv'){ L.nextSim = () => { const M = lgAuto(who); hit(M); const sh = shot; sh.done = 1; lgAfter(lgResolve(sh.sim.res), false); }; } return; }
   lgDress(who === 'riv' ? RIVALS[L.ri] : null); lgBar();
-  if (who === 'riv'){ lgSay(lgMargin() < 0 ? 'lead' : lgMargin() > 0 ? 'trail' : 'intro', .5); $('lgSkip').classList.remove('hide'); later(() => { if (!ROUND || !ROUND.lg || L.turn !== 'riv') return; const M = lgAuto('riv'); placeGolfer(S.ball, shotDir(), S.club, S.putt); hit(M); }, cont ? 700 : 1100); hidePlayUI(); return; }
+  if (who === 'riv'){ lgSay(lgMargin() < 0 ? 'lead' : lgMargin() > 0 ? 'trail' : 'intro', .5); $('lgSkip').classList.remove('hide'); later(() => { if (!ROUND || !ROUND.lg || L.turn !== 'riv') return; const M = lgAuto('riv'); placeGolfer(S.ball, shotDir(), S.club, S.putt); hit(M); $('fb').classList.add('hide'); }, cont ? 700 : 1100); hidePlayUI(); return; }
   $('lgSkip').classList.add('hide'); prepareShot(); }
 function hidePlayUI(){ mode = 'wait'; hideCard(); aimVis(false); const B = S.ball; shotSetup(); placeGolfer(B, shotDir(), S.club, S.putt); golfer.root.visible = true; ballM.visible = true; ballM.position.set(B[0], B[1], B[2]); camMode = 'caddie'; }
 /* finishShot hands lg shots here */
@@ -3484,7 +3484,7 @@ function lgCallout(res, who, out){ const L = ROUND.lg, R = RIVALS[L.ri], nm = wh
   if (R.kind === 'ctp') callout(last == null ? 'WET' : last === 0 ? 'IN THE HOLE!' : hioDist(last), nm, last != null && last < 1 ? 'good' : 'gold');
   else if (R.kind === 'putt') callout(last === 0 ? 'HOLED!' : hioDist(last), `${nm} · putt ${Math.ceil(L[who].length)} of ${R.spots.length}`, last === 0 ? 'good' : 'gold');
   else if (R.kind === 'drive') callout(last == null ? 'NOT IN PLAY' : Math.round(last*YD) + ' YDS', nm + (last == null ? ' · must finish in the fairway' : ''), last == null ? 'bad' : 'gold');
-  else if (out === 'holed' || out === 'pickup') callout(out === 'pickup' ? 'PICKED UP' : `${S.strokes} ${S.strokes === 1 ? 'stroke' : 'strokes'}`, `${nm} · hole ${L.hole + 1}`, 'gold');
+  else if (out === 'holed' || out === 'pickup') callout(out === 'pickup' ? 'PICKED UP' : (L.tap ? 'TAP-IN · ' : '') + `${S.strokes} ${S.strokes === 1 ? 'stroke' : 'strokes'}`, `${nm} · hole ${L.hole + 1}`, 'gold');
   if (res.type === 'holed') { SND.roar(.8); crowdReact('cheer', 1); } }
 /* skip: his remaining shots, instantly, with the same physics */
 function lgSkip(){ const L = ROUND && ROUND.lg; if (!L || L.turn !== 'riv') return; L.skipping = true; if (DRAMA) dramaSkip(); if (REPLAY) replayEnd(); $('lgSkip').classList.add('hide');
@@ -3502,7 +3502,9 @@ function lgDone(){ const L = ROUND.lg, R = RIVALS[L.ri], m = lgMargin(), win = m
 /* a dead heat in a contest goes to the second-best effort */
 function lgTieWin(){ const L = ROUND.lg, R = RIVALS[L.ri], s = a => a.filter(x => x != null).sort((p, q) => R.kind === 'drive' ? q - p : p - q);
   const y = s(L.you), r = s(L.riv); for (let i = 1; i < Math.max(y.length, r.length); i++){ if (y[i] == null) return false; if (r[i] == null) return true; if (y[i] !== r[i]) return R.kind === 'drive' ? y[i] > r[i] : y[i] < r[i]; } return false; }
-function lgSimRun(){ const L = ROUND.lg; lgTurn('you', false); return L.win; }
+function lgQuiet(on){ if (on){ if (lgQuiet.s) return; lgQuiet.s = {snd:{...SND}, cr:window.crowdReact, hud:window.hud}; for (const k in SND) if (typeof SND[k] === 'function') SND[k] = () => {}; }
+  else if (lgQuiet.s){ Object.assign(SND, lgQuiet.s.snd); lgQuiet.s = null; } }
+function lgSimRun(){ const L = ROUND.lg; L.nextSim = null; lgQuiet(true); lgTurn('you', false); let n = 0; while (L.nextSim && n++ < 3000){ const f = L.nextSim; L.nextSim = null; f(); } lgQuiet(false); L.simShots = n; return L.win; }
 
 /* ---- what you see ---- */
 function lgDress(R){ if (!R){ if (lgDress.saved){ Object.assign(LOCKER, lgDress.saved); lgDress.saved = null; lockerApply(); } return; }
@@ -3515,8 +3517,8 @@ function lgBar(){ const L = ROUND.lg, R = RIVALS[L.ri], el = $('lgBar'); if (!el
   else if (R.kind === 'putt'){ const n = Math.min(L.you.length, L.riv.length); let ys = 0, rs = 0; for (let i = 0; i < L.you.length; i++) ys += L.you[i]; for (let i = 0; i < L.riv.length; i++) rs += L.riv[i]; y = `You ${hioDist(ys) === 'IN THE HOLE' ? '0 ft' : hioDist(ys)}`; r = `${fn} ${hioDist(rs) === 'IN THE HOLE' ? '0 ft' : hioDist(rs)}`; mid = `Putt ${Math.min(Math.floor(L.k/2) + 1, R.spots.length)} of ${R.spots.length} · ${R.spots[Math.min(Math.floor(L.k/2), R.spots.length - 1)]} ft · total left`; }
   else if (R.kind === 'drive'){ const t = a => Math.round(a.reduce((s, v) => s + (v || 0), 0)*YD); y = `You ${t(L.you)} yds`; r = `${fn} ${t(L.riv)} yds`; mid = `Drive ${Math.min(Math.floor(L.k/2) + 1, lgAttempts())} of ${lgAttempts()} · fairway yards add up`; }
   else { y = `You ${L.you.length ? lgFmt(lgBest(L.you), R.kind) : '–'}`; r = `${fn} ${L.riv.length ? lgFmt(lgBest(L.riv), R.kind) : '–'}`; mid = `Ball ${Math.min(Math.floor(L.k/2) + 1, lgAttempts())} of ${lgAttempts()} · closest wins`; }
-  el.innerHTML = `<div class="${L.turn === 'you' ? 'on' : ''}">${y}</div><em>${mid}</em><div class="${L.turn === 'riv' ? 'on' : ''}">${r}</div>`; el.classList.remove('hide'); }
-function lgResult(win){ const L = ROUND.lg, R = RIVALS[L.ri], nxt = RIVALS[L.ri + 1]; mode = 'over'; camMode = 'menu'; hideCard(); aimVis(false); $('hud').classList.add('hide'); $('lgBar').classList.add('hide'); $('lgSkip').classList.add('hide');
+  document.body.classList.add('lgOn'); el.innerHTML = `<div class="${L.turn === 'you' ? 'on' : ''}">${y}</div><em>${mid}</em><div class="${L.turn === 'riv' ? 'on' : ''}">${r}</div>`; el.classList.remove('hide'); }
+function lgResult(win){ const L = ROUND.lg, R = RIVALS[L.ri], nxt = RIVALS[L.ri + 1]; mode = 'over'; camMode = 'menu'; hideCard(); aimVis(false); $('hud').classList.add('hide'); $('lgBar').classList.add('hide'); document.body.classList.remove('lgOn'); $('lgSkip').classList.add('hide');
   $('lrT').textContent = win ? `You beat ${R.n.split(' ')[0]}!` : `${R.n.split(' ')[0]} wins`; $('lrS').textContent = `${R.nick} · ${lgKindTxt(R)}`;
   const fn = R.n.split(' ')[0];
   if (R.kind === 'match') $('lrBody').innerHTML = `<table class="sc"><tr><th>Hole</th>${L.you.map((_, i) => `<th>${i < ROUND.pars.length ? i + 1 : 'PO'}</th>`).join('')}</tr><tr><td>You</td>${L.you.map((v, i) => `<td class="${v < L.riv[i] ? 'w' : ''}">${v}</td>`).join('')}</tr><tr><td>${fn}</td>${L.riv.map((v, i) => `<td class="${v < L.you[i] ? 'w' : ''}">${v ?? '–'}</td>`).join('')}</tr></table><p>${L.up === 0 ? 'All square' : (L.up > 0 ? 'You won ' : fn + ' won ') + Math.abs(L.up) + ' up'}</p>`;
@@ -3538,7 +3540,7 @@ $('liBack').onclick = () => { $('lgI').classList.add('hide'); lgLadder(); };
 $('lgBack').onclick = () => { $('lgM').classList.add('hide'); showMenu(); };
 $('lrMenu').onclick = () => { $('lgRes').classList.add('hide'); showMenu(); };
 $('bLegend').onclick = () => lgLadder();
-function lgLeave(){ lgDress(null); $('lgBar').classList.add('hide'); $('lgSkip').classList.add('hide'); $('lgTalk').classList.remove('on'); }
+function lgLeave(){ document.body.classList.remove('lgOn'); lgDress(null); $('lgBar').classList.add('hide'); $('lgSkip').classList.add('hide'); $('lgTalk').classList.remove('on'); }
 function lgMenuTxt(){ const b = $('bLegend'); if (b) b.innerHTML = `Beat the Legend<small>${LGP.beat >= RIVALS.length ? 'Ladder complete 🏆' : `Rival ${LGP.beat + 1} of ${RIVALS.length}: ${RIVALS[Math.min(LGP.beat, RIVALS.length - 1)].n}`}</small>`; }
 window.__lg = {RIVALS, lgStart, get LGP(){ return LGP; }, lgLadder, lgSkip, lgMargin, skSd, get L(){ return ROUND && ROUND.lg; }};
 let VOFF = 0, PAUSED = false;
