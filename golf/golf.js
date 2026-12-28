@@ -3355,7 +3355,7 @@ window.__drama = {dramaPlan, get DRAMA(){ return DRAMA; }, DR};
    A ladder of ten original, fictional rivals. Every rival shot goes through the same shot setup, the same caddie read
    and hit() as yours: only his swing (how close he gets to the mark, his path, his tempo) and the error in his read come
    from his skill. Nothing is rigged; skipping just plays his remaining shots instantly with the same physics. */
-const LG_LIVE = 9; /* rivals open in this build */
+const LG_LIVE = 10; /* rivals open in this build */
 const hBy = (k, par, yds) => { const i = COURSES[k].holes.findIndex(h => h[0] === par && Math.round(h[1]) === yds); return i < 0 ? COURSES[k].holes.findIndex(h => h[0] === par) : i; };
 const RIVALS = [
   {n:'Benny Pruitt', nick:'The Weekend Hacker', pers:'showman', str:'Big talk, loose swing', kind:'ctp', s:.06, course:'pacific', hole:[3, 106], balls:3,
@@ -3385,7 +3385,7 @@ const RIVALS = [
   {n:'Juno Varga', nick:'Showtime', pers:'showman', str:'Short irons', bonus:{irons:.25, putt:.1}, kind:'match', s:.6, course:'ponte', holes:[15, 16, 17],
     look:{shirt:6, pants:2, hat:0, cap:3, shades:3, shoes:4, ball:3}, prize:['ball', 'Midnight', '#202024'],
     talk:{intro:["Island green, big crowd. It's showtime.", "Three holes, one island. Try not to get wet."], lead:["Take a picture!", "Crowd loves me."], trail:["The water's just for drama.", "Wait for the encore."], win:["Thank you, thank you!"], lose:["You stole my show!"]}},
-  {n:'Silas Thorne', nick:'The Legend', pers:'steady', str:'Everything', bonus:{putt:.1, irons:.1, short:.1}, kind:'match', s:.6, course:'strand', holes:'nine',
+  {n:'Silas Thorne', nick:'The Legend', pers:'steady', str:'Everything', bonus:{putt:.1, irons:.1, short:.1}, kind:'match', s:.64, course:'strand', holes:'nine',
     look:{shirt:5, pants:1, hat:0, cap:0, shades:0, shoes:3, ball:0}, prize:['bag', 'Legend', '#0e3b24', '#e8c547'],
     talk:{intro:["Forty years on tour. I've seen every shot you've got.", "Nine holes, son. Show me who you are."], lead:["That's how it's done.", "Experience, kid."], trail:["Now it's a match.", "Good. Make me work."], win:["Come back when you're ready."], lose:["Well played. The ladder is yours."]}}];
 const LG_KIND = {ctp:'Closest to the pin', putt:'Putting contest', drive:'Long drive', match:'3-hole match'};
@@ -3464,7 +3464,7 @@ function lgAfter(out, live){ const L = ROUND.lg, R = RIVALS[L.ri]; if (window.__
   L[L.turn][L.hole + L.po] = S.strokes + (out === 'pickup' ? 1 : 0);
   if (L.turn === 'you') return lgTurn('riv', live, false, true);
   const y = L.you[L.hole + L.po], r = L.riv[L.hole + L.po]; L.up += y < r ? 1 : y > r ? -1 : 0; L.last = y < r ? 'you' : y > r ? 'riv' : 'half';
-  const N = ROUND.pars.length, left = N - 1 - L.hole; if (!L.po && (Math.abs(L.up) > left || left === 0) && L.up !== 0) return lgDone();
+  const N = ROUND.pars.length, left = N - 1 - L.hole; if (!L.po && (Math.abs(L.up) > left || left === 0) && L.up !== 0){ L.left = left; return lgDone(); }
   if (!L.po && left === 0 && L.up === 0){ L.po = 1; return lgNewHole(L.hole, live); }
   if (L.po){ if (L.up !== 0) return lgDone(); L.po++; return lgNewHole((L.hole + L.po - 1) % N, live); }
   return lgNewHole(L.hole + 1, live); }
@@ -3513,15 +3513,15 @@ function lgSay(k, delay = 0){ const L = ROUND.lg, R = RIVALS[L.ri], a = R.talk[k
   setTimeout(() => { el.innerHTML = `<b>${R.n}</b><span>“${t}”</span>`; el.classList.add('on'); clearTimeout(lgSay.t); lgSay.t = setTimeout(() => el.classList.remove('on'), 3200); }, delay*1000); }
 function lgFmt(v, kind){ return v == null ? (kind === 'drive' ? 'Missed' : 'Wet') : kind === 'drive' ? Math.round(v*YD) + ' yds' : hioDist(v); }
 function lgBar(){ const L = ROUND.lg, R = RIVALS[L.ri], el = $('lgBar'); if (!el) return; const fn = R.n.split(' ')[0]; let y, r, mid;
-  if (R.kind === 'match'){ const N = ROUND.pars.length; mid = L.up === 0 ? 'All square' : `${L.up > 0 ? 'You' : fn} ${Math.abs(L.up)} up`; y = `Hole ${L.hole + 1}${L.po ? ' · playoff' : ''} of ${N}`; r = L.turn === 'riv' ? fn + ' to play' : 'You to play'; }
+  if (R.kind === 'match'){ const N = ROUND.pars.length; mid = L.up === 0 ? 'All square' : `${L.up > 0 ? 'You' : fn} ${Math.abs(L.up)} up`; y = L.po ? `Sudden death · hole ${L.po}` : `Hole ${L.hole + 1} of ${N}`; r = L.turn === 'riv' ? fn + ' to play' : 'You to play'; }
   else if (R.kind === 'putt'){ const n = Math.min(L.you.length, L.riv.length); let ys = 0, rs = 0; for (let i = 0; i < L.you.length; i++) ys += L.you[i]; for (let i = 0; i < L.riv.length; i++) rs += L.riv[i]; y = `You ${hioDist(ys) === 'IN THE HOLE' ? '0 ft' : hioDist(ys)}`; r = `${fn} ${hioDist(rs) === 'IN THE HOLE' ? '0 ft' : hioDist(rs)}`; mid = `Putt ${Math.min(Math.floor(L.k/2) + 1, R.spots.length)} of ${R.spots.length} · ${R.spots[Math.min(Math.floor(L.k/2), R.spots.length - 1)]} ft · total left`; }
   else if (R.kind === 'drive'){ const t = a => Math.round(a.reduce((s, v) => s + (v || 0), 0)*YD); y = `You ${t(L.you)} yds`; r = `${fn} ${t(L.riv)} yds`; mid = `Drive ${Math.min(Math.floor(L.k/2) + 1, lgAttempts())} of ${lgAttempts()} · fairway yards add up`; }
   else { y = `You ${L.you.length ? lgFmt(lgBest(L.you), R.kind) : '–'}`; r = `${fn} ${L.riv.length ? lgFmt(lgBest(L.riv), R.kind) : '–'}`; mid = `Ball ${Math.min(Math.floor(L.k/2) + 1, lgAttempts())} of ${lgAttempts()} · closest wins`; }
   document.body.classList.add('lgOn'); el.innerHTML = `<div class="${L.turn === 'you' ? 'on' : ''}">${y}</div><em>${mid}</em><div class="${L.turn === 'riv' ? 'on' : ''}">${r}</div>`; el.classList.remove('hide'); }
-function lgResult(win){ const L = ROUND.lg, R = RIVALS[L.ri], nxt = RIVALS[L.ri + 1]; mode = 'over'; camMode = 'menu'; hideCard(); aimVis(false); $('hud').classList.add('hide'); $('lgBar').classList.add('hide'); document.body.classList.remove('lgOn'); $('lgSkip').classList.add('hide');
-  $('lrT').textContent = win ? `You beat ${R.n.split(' ')[0]}!` : `${R.n.split(' ')[0]} wins`; $('lrS').textContent = `${R.nick} · ${lgKindTxt(R)}`;
+function lgResult(win){ const L = ROUND.lg, R = RIVALS[L.ri], nxt = RIVALS[L.ri + 1]; if (win && L.ri === RIVALS.length - 1){ SND.roar(1.6); crowdReact('cheer', 2); } mode = 'over'; camMode = 'menu'; hideCard(); aimVis(false); $('hud').classList.add('hide'); $('lgBar').classList.add('hide'); document.body.classList.remove('lgOn'); $('lgSkip').classList.add('hide');
+  $('lrT').textContent = win ? (L.ri === RIVALS.length - 1 ? 'You beat The Legend!' : `You beat ${R.n.split(' ')[0]}!`) : `${R.n.split(' ')[0]} wins`; $('lrS').textContent = `${R.nick} · ${lgKindTxt(R)}`;
   const fn = R.n.split(' ')[0];
-  if (R.kind === 'match') $('lrBody').innerHTML = `<table class="sc"><tr><th>Hole</th>${L.you.map((_, i) => `<th>${i < ROUND.pars.length ? i + 1 : 'PO'}</th>`).join('')}</tr><tr><td>You</td>${L.you.map((v, i) => `<td class="${v < L.riv[i] ? 'w' : ''}">${v}</td>`).join('')}</tr><tr><td>${fn}</td>${L.riv.map((v, i) => `<td class="${v < L.you[i] ? 'w' : ''}">${v ?? '–'}</td>`).join('')}</tr></table><p>${L.up === 0 ? 'All square' : (L.up > 0 ? 'You won ' : fn + ' won ') + Math.abs(L.up) + ' up'}</p>`;
+  if (R.kind === 'match') $('lrBody').innerHTML = `<table class="sc"><tr><th>Hole</th>${L.you.map((_, i) => `<th>${i < ROUND.pars.length ? i + 1 : 'PO'}</th>`).join('')}</tr><tr><td>You</td>${L.you.map((v, i) => `<td class="${v < L.riv[i] ? 'w' : ''}">${v}</td>`).join('')}</tr><tr><td>${fn}</td>${L.riv.map((v, i) => `<td class="${v < L.you[i] ? 'w' : ''}">${v ?? '–'}</td>`).join('')}</tr></table><p>${(L.up > 0 ? 'You won ' : fn + ' won ') + (L.po ? `on hole ${L.po} of sudden death` : L.left ? `${Math.abs(L.up)} & ${L.left}` : Math.abs(L.up) + ' up')}</p>`;
   else $('lrBody').innerHTML = `<table class="sc"><tr><th></th>${L.you.map((_, i) => `<th>${R.kind === 'putt' ? R.spots[i] + ' ft' : 'Ball ' + (i + 1)}</th>`).join('')}</tr><tr><td>You</td>${L.you.map(v => `<td>${lgFmt(v, R.kind)}</td>`).join('')}</tr><tr><td>${fn}</td>${L.riv.map(v => `<td>${lgFmt(v, R.kind)}</td>`).join('')}</tr></table>`;
   const [pk, pn] = R.prize; $('lrPrize').innerHTML = win ? `🏆 New in your Locker: <b>${pn} ${({ball:'ball', shades:'sunglasses', shoes:'shoes', cap:'hat', glove:'glove', shirt:'shirt', bag:'bag', pants:'trousers'})[pk]}</b>${nxt && L.ri + 1 < LG_LIVE ? `<br>Next up: <b>${nxt.n}</b>, ${nxt.nick}` : L.ri === RIVALS.length - 1 ? '<br><b>You beat The Legend. The ladder is yours.</b>' : ''}` : `“${R.talk.win[0]}”`;
   $('lrRetry').classList.toggle('hide', win); $('lrNext').classList.toggle('hide', !win || !nxt || L.ri + 1 >= LG_LIVE); if (nxt) $('lrNext').textContent = `Next: ${nxt.n.split(' ')[0]}`;
