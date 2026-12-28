@@ -15,7 +15,7 @@ self.addEventListener('message', e => { const L = ((e.data && e.data.cache) || [
 const timeout = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('slow')), ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
-  const url = new URL(req.url); if (url.origin !== location.origin) return;
+  const url = new URL(req.url); if (url.origin !== location.origin || url.pathname.includes('/crazygames/')) return; /* the portal build looks after itself */
   const isVer = url.pathname.endsWith('/version.txt'), fresh = req.mode === 'navigate' || isVer, key = isVer ? './version.txt' : req;
   if (fresh){ e.respondWith((async () => { const c = await caches.open(CACHE), net = fetch(req).then(async r => { if (r.ok) await put(c, isVer ? './version.txt' : (req.mode === 'navigate' ? './' : req), r.clone()); return r; });
       e.waitUntil(net.catch(() => {}));

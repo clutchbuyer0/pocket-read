@@ -1,0 +1,5 @@
+/* Barlow and Teko (SIL Open Font License, see fonts/OFL-*.txt), served with the game so it never waits on another site */
+@font-face{font-family:'Barlow';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/barlow-500.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-600.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/barlow-700.woff2) format('woff2')}
+@font-face{font-family:'Teko';font-style:normal;font-weight:500 700;font-display:swap;src:url(fonts/teko.woff2) format('woff2')}

@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>window.CRAZY = true;</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Pocket Read: Caddie</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#10261a">
+<link href="shared/fonts.css" rel="stylesheet">
+<link rel="stylesheet" href="shared/ui.css">
+<style>
+:root{--bg:#10261a;--bg2:#183824;--acc:#e8c547;--acc2:#ffe27a;--accd:#9c7f1c;--cream:#f3f1e6}
+#menu h1{text-shadow:0 6px 0 #1f5a33,0 12px 30px #000a}
+.big{color:#1a1a12}
+#hud .tm{grid-template-columns:auto}
+#hud .l b{color:#fff}
+.card2{position:fixed;left:0;right:0;bottom:0;z-index:7;background:color-mix(in srgb,var(--bg) 94%,transparent);border-top:3px solid var(--acc);border-radius:16px 16px 0 0;padding:10px 12px calc(env(safe-area-inset-bottom) + 12px);box-shadow:0 -8px 30px #0009;backdrop-filter:blur(6px);max-width:880px;margin:0 auto}
+@media (min-width:900px){.card2{bottom:14px;border-radius:16px;border:2px solid #ffffff22;border-top:3px solid var(--acc)}}
+.info{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.info div{background:#ffffff10;border-radius:10px;padding:5px 8px 4px;min-height:52px}
+.info small{display:block;font-size:11px;font-weight:700;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
+.info b{display:block;font:600 24px/1 Teko,sans-serif;padding-top:3px;white-space:nowrap}
+.info em{font-style:normal;font-size:12px;font-weight:700;opacity:.85;display:block;line-height:1.1}
+.wind{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin-right:3px}
+.chips{margin:0 0 8px;max-width:none}
+.chips button{height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;padding:0 11px;min-width:52px}
+.chips button small{font-size:11px;opacity:.75;margin-top:2px}
+.chips button.dim{opacity:.35}
+.dimRow{opacity:.45}
+body.simple #swings,body.simple #shapes{display:none}
+.readBtn{display:block;width:100%;margin:2px 0 6px;background:#ffe27a1f;border:1px solid #ffe27a66;border-radius:10px;color:#ffe27a;font-family:inherit;font-size:14px;font-weight:700;line-height:1.2;padding:8px 10px;min-height:40px;cursor:pointer;white-space:nowrap}.readBtn:empty{display:none}
+#lm{position:fixed;left:10px;right:64px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:6;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#000b;border-radius:14px;padding:8px;pointer-events:none;border-top:3px solid var(--acc)}
+#lm div{text-align:center}#lm small{display:block;font-size:10px;font-weight:700;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
+#lm b{display:block;font:600 24px/1 Teko,sans-serif;padding-top:3px;color:#fff}#lm i{font-style:normal;font-size:13px;opacity:.7;margin-left:2px}
+#bResume small{font:600 14px Barlow,sans-serif;margin-top:3px;opacity:.8}
+#view{position:fixed;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + var(--hud) + 168px);width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--bg) 82%,transparent);z-index:6;display:grid;place-items:center;color:#fff}#view svg{width:22px;height:22px}#view[data-v=golfer],#view[data-v=caddie]{color:#ffe27a}
+#pause{position:fixed;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + var(--hud) + 116px);width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--bg) 82%,transparent);z-index:6;display:grid;place-items:center}
+#pause svg{width:20px;height:20px}#pause.hide{display:none}
+#pauseM{position:fixed;inset:0;z-index:20;background:#0b1a10f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px}
+#pauseM.hide{display:none}#pauseM h2{margin:0 0 6px;font:700 56px/1 Teko,sans-serif;color:#fff}
+#pauseM button{width:min(340px,90vw);height:52px;border-radius:14px;background:#ffffff14;box-shadow:inset 0 0 0 2px #ffffff30;font-weight:700;font-size:17px}
+#pauseM #pResume{background:var(--acc);color:#1a1a12;box-shadow:0 4px 0 var(--accd);font:700 27px/1 Teko,sans-serif;padding-top:4px}
+#menu .sub{padding:0 52px}
+@media (min-width:600px){#menu .sub{padding:0}}
+#shapes button[data-h="low"]{margin-left:10px}
+.ctl{display:flex;gap:8px;align-items:center}
+.ctl .go{flex:1;height:54px;border-radius:14px;background:var(--acc);color:#1a1a12;font:700 27px/1 Teko,sans-serif;padding-top:4px;box-shadow:0 4px 0 var(--accd)}
+.ctl .sm{height:54px;padding:0 14px;border-radius:14px;background:#ffffff14;font-weight:700;font-size:15px;box-shadow:inset 0 0 0 2px #ffffff30}
+.aimrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.aimrow button{width:48px;height:44px;border-radius:12px;background:#ffffff14;font:700 24px/1 Teko,sans-serif;box-shadow:inset 0 0 0 2px #ffffff30}
+.aimrow div{flex:1;text-align:center;font-weight:700}
+.aimrow div b{display:block;font:600 26px/1 Teko,sans-serif;color:var(--acc2)}
+.tip{font-size:13px;opacity:.8;margin:0 0 8px;text-align:center}
+#rf{position:fixed;inset:0;z-index:30;touch-action:none;color:#fff;font-family:Barlow,system-ui,sans-serif}
+#rf .rfLens{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 45%,transparent 0 37vmin,rgba(0,0,0,.55) 38vmin,#050806 44vmin)}
+#rf .rfRet{position:absolute;left:50%;top:45%;width:64px;height:64px;margin:-32px 0 0 -32px;border:2px solid #ff5a3a;border-radius:50%;pointer-events:none;box-shadow:0 0 6px #000a}
+#rf .rfRet i,#rf .rfRet b{position:absolute;background:#ff5a3a;left:50%;top:50%}#rf .rfRet i{width:2px;height:96px;margin:-48px 0 0 -1px;clip-path:polygon(0 0,100% 0,100% 33%,0 33%,0 67%,100% 67%,100% 100%,0 100%)}#rf .rfRet b{height:2px;width:96px;margin:-1px 0 0 -48px;clip-path:polygon(0 0,33% 0,33% 100%,0 100%,0 0,67% 0,100% 0,100% 100%,67% 100%)}
+#rf.lock .rfRet{border-color:#7dff8a;transform:scale(.85);transition:transform .12s}#rf.lock .rfRet i,#rf.lock .rfRet b{background:#7dff8a}
+#rf .rfBox{position:absolute;left:50%;top:calc(45% + 54px);transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 1px 4px #000}
+#rfRead{font:700 44px/1 Teko,system-ui,sans-serif;color:#ff8a6a}#rf.lock #rfRead{color:#9dffaa}#rfSub{font-size:14px;opacity:.9;margin-top:2px}
+#rf .rfHelp{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 70px);text-align:center;font-size:13px;opacity:.75;pointer-events:none}
+#rf .rfBtns{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 22px);display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px}
+#rf .rfBtns button{font:600 15px Barlow,system-ui,sans-serif;padding:11px 16px;border-radius:22px;border:1px solid #ffffff44;background:#0b1a10cc;color:#fff}#rf .rfBtns button.go{background:#e8c547;color:#1b1b0b;border:0}
+#boot{position:fixed;inset:0;z-index:50;background:#0b1a10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;font-family:Barlow,system-ui,sans-serif;text-align:center;padding:24px;transition:opacity .35s}
+#boot b{font:700 30px/1 Teko,system-ui,sans-serif;letter-spacing:.5px}.bfail{width:46px;height:46px;border-radius:50%;background:#e8c547;color:#1a1a12;font:700 32px/46px Teko,sans-serif}#bootRetry{margin-top:8px;font:700 18px/1 Barlow,sans-serif;padding:14px 30px;border-radius:12px;border:0;background:#e8c547;color:#1a1a12;cursor:pointer}#boot small{opacity:.75;max-width:300px;font-size:14px}
+.bspin{width:44px;height:44px;border-radius:50%;border:4px solid #ffffff22;border-top-color:#ffe27a;animation:bsp 0.9s linear infinite}@keyframes bsp{to{transform:rotate(360deg)}}
+#cadTip{text-align:center;line-height:1.3;white-space:normal}
+#book{position:fixed;inset:0;z-index:8;background:#0b1a10;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px)}
+#book canvas{flex:1;width:100%;max-width:620px;min-height:0;touch-action:none;border-radius:12px;background:#183824}
+#book .bh{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:620px;margin-bottom:8px}
+#book h2{margin:0;font:700 34px/.9 Teko,sans-serif}
+#book .bh button{height:44px;padding:0 18px;border-radius:12px;background:var(--acc);color:#1a1a12;font-weight:700}
+#book p{margin:8px 0 0;font-size:13px;opacity:.85;text-align:center}
+#bkNudge{display:flex;gap:6px;width:100%;max-width:620px;margin-top:8px}
+#bkNudge button{flex:1;height:42px;border-radius:10px;background:#ffffff14;border:1px solid #ffffff2a;color:#fff;font:700 16px Barlow,sans-serif}
+#holecard{position:fixed;left:50%;top:33%;transform:translateX(-50%);z-index:6;text-align:center;pointer-events:none}
+#holecard div{font:700 clamp(50px,14vw,92px)/.85 Teko,sans-serif;color:#fff;text-shadow:0 4px 0 #0007,0 0 30px #0008}
+#holecard small{display:inline-block;margin-top:8px;font:700 17px Barlow,sans-serif;padding:5px 14px;border-radius:999px;background:#000b}
+#skip{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 22px);transform:translateX(-50%);z-index:7;height:46px;padding:0 22px;border-radius:999px;background:#000b;font-weight:700;box-shadow:inset 0 0 0 2px #ffffff40}
+.sc{width:100%;border-collapse:collapse;font-weight:700;font-size:14px;margin:6px 0 14px}
+.sc td,.sc th{padding:5px 2px;text-align:center;border-bottom:1px solid #ffffff1c}
+.sc th{font-size:11px;opacity:.7}
+#replayTag{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:9;background:#c8102e;color:#fff;font:700 20px/1 Teko,sans-serif;letter-spacing:.08em;padding:5px 10px 3px;border-radius:6px;box-shadow:0 4px 14px #0007;animation:rpb 1.2s infinite}@keyframes rpb{50%{opacity:.75}}
+#turnUp{display:none}@media (orientation:landscape) and (max-height:520px) and (pointer:coarse){#turnUp{display:flex;position:fixed;inset:0;z-index:100;background:#0d2114;align-items:center;justify-content:center;text-align:center}#turnUp b{display:block;font:700 34px/1 Teko,sans-serif;color:#ffe27a}#turnUp small{opacity:.75}}
+#lb{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 60px);z-index:9;width:min(250px,64vw);background:#0b1a10e8;border:1px solid #ffffff22;border-left:3px solid var(--acc);border-radius:8px;padding:6px 8px 4px;font-size:12.5px;box-shadow:0 6px 18px #0008;animation:lbIn .35s ease-out}
+@keyframes lbIn{from{transform:translateX(-30px);opacity:0}}
+#lb table,#lbFull table{width:100%;border-collapse:collapse}#lb td,#lbFull td{padding:2px 3px;white-space:nowrap}#lb td:nth-child(2),#lbFull td:nth-child(2){overflow:hidden;text-overflow:ellipsis;max-width:120px;width:100%}
+#lb td:nth-child(3),#lbFull td:nth-child(3){text-align:right;font-weight:700}#lb td:nth-child(4),#lbFull td:nth-child(4){text-align:right;opacity:.65;font-size:11px;min-width:18px}
+#lb .me,#lbFull .me{background:#e8c54733;color:#ffe27a;font-weight:700}#lb .gap td,#lbFull .gap td{text-align:center;opacity:.5;padding:0}#lb .g,#lbFull .g{color:#8dff6a}#lb .b,#lbFull .b{color:#ff8a6a}
+.lbh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px}.lbh b{font:700 17px/1 Teko,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbh small{font-size:9.5px;letter-spacing:.12em;opacity:.7}
+#lbM{position:fixed;inset:0;z-index:40;background:#0d2114;overflow:auto;padding:calc(env(safe-area-inset-top) + 18px) 14px 24px}#lbM .in{max-width:520px;margin:0 auto}#lbFull{font-size:15px}#lbFull td{padding:6px 4px;border-bottom:1px solid #ffffff14}#lbFull .lbh b{font-size:30px}
+.sc .b{color:#ff8a6a}.sc .g{color:#8dff6a}.sc .e{color:var(--acc2)}
+.sc span{display:inline-block;min-width:20px;line-height:18px;padding:1px}.sc .c1{border:2px solid currentColor;border-radius:50%}.sc .c2{border:4px double currentColor;border-radius:50%}.sc .q1{border:2px solid currentColor}.sc .q2{border:4px double currentColor}
+.sc tr.mini td,.sc tr.mini th{font-size:11px;opacity:.65;padding-top:2px}
+.stg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 12px}.stg div{background:#ffffff12;border-radius:10px;padding:7px 4px 5px;text-align:center}.stg b{display:block;font:700 24px/1 Teko,sans-serif;color:var(--acc2)}.stg small{font-size:10.5px;opacity:.75}
+#lockerM .lkRow{margin:0 0 6px}#lockerM .lkRow b{display:block;font-size:14px;margin:0 0 4px;opacity:.85}#lockerM .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start}#lockerM .sw{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid #0006;margin-bottom:3px}
+#scoreM,#statsM,#lockerM{position:fixed;inset:0;z-index:40;background:#0d2114;overflow:auto;padding:calc(env(safe-area-inset-top) + 18px) 14px 24px}#scoreM .in,#statsM .in,#lockerM .in{max-width:520px;margin:0 auto}#scoreM h2,#statsM h2,#lockerM h2{font:700 40px/1 Teko,sans-serif;margin:0 0 2px;color:#fff}.scw{overflow-x:auto}
+#callout small{max-width:90vw;white-space:normal}
+#cv{pointer-events:none}
+.ch{font:700 54px/.9 Teko,sans-serif;margin:0;text-align:center}
+#bHio small{display:block;font:600 12px/1.2 Barlow,sans-serif;margin-top:3px;opacity:.8}
+#hioBig{margin:10px 0 8px}#hioBig small{display:block;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#cfd8c6}#hioBig b{display:block;font:700 64px/.95 Teko,sans-serif;color:#ffe27a}
+#hioBalls,#hioStats{display:flex;gap:6px;justify-content:center;margin:6px 0}#hioBalls div,#hioStats div{flex:1;max-width:88px;background:#ffffff10;border:1px solid #ffffff1c;border-radius:10px;padding:6px 4px}#hioBalls div.best{border-color:#ffe27a;background:#ffe27a1f}
+#hioBalls small,#hioStats small{display:block;font-size:11px;color:#cfd8c6}#hioBalls b{font:700 17px/1.1 Teko,sans-serif;white-space:nowrap}#hioStats b{display:block;font:700 28px/1 Teko,sans-serif}#hioStats em{font-size:11px;font-style:normal;color:#cfd8c6}#hioNote{font-size:14px;color:#e8e4d0;margin:10px auto;max-width:330px}
+#drBars i{position:fixed;left:0;right:0;height:11vh;background:#000;z-index:4;pointer-events:none;transition:transform .45s ease}#drBars i:first-child{top:0;transform:translateY(-100%)}#drBars i:last-child{bottom:0;transform:translateY(100%)}#drBars.on i{transform:none}
+#bLegend small{display:block;font:600 12px/1.2 Barlow,sans-serif;margin-top:3px;opacity:.85}
+.lgH{font:700 46px/.95 Teko,sans-serif;margin:4px 0}#lgM,#lgI,#lgRes{background:linear-gradient(180deg,#160b0df2,#2a1014f7 45%,#10261afa)}
+#lgList{display:flex;flex-direction:column;gap:6px;margin:8px 0}.lgRow{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:8px 10px;border-radius:12px;border:1px solid #ffffff22;background:#ffffff0d;color:#fff;font:inherit}
+.lgRow .n{flex:none;width:26px;height:26px;border-radius:50%;background:#ffffff1a;display:flex;align-items:center;justify-content:center;font:700 16px/1 Teko,sans-serif}.lgRow .t{flex:1;min-width:0}.lgRow b{display:block;font-size:15px}.lgRow small{display:block;font-size:11.5px;color:#d9d2c4}
+.lgRow .st{flex:none;font-weight:700;font-size:13px}.lgRow.cur{border-color:#ffe27a;background:#ffe27a1c}.lgRow.cur .st{color:#ffe27a}.lgRow.beat .st{color:#6fdc5a}.lgRow.lock{opacity:.5}
+#liInfo p{margin:6px 0}#liInfo .quote{font-style:italic;color:#ffe27a;font-size:16px}#liInfo .pz{font-size:13px;color:#cfd8c6}#lrBody .sc{margin:8px auto}#lrBody td.w{color:#6fdc5a;font-weight:700}#lrPrize{font-size:15px;line-height:1.4}
+#lgBar{position:fixed;left:8px;right:62px;top:calc(env(safe-area-inset-top) + var(--hud) + 8px);z-index:6;display:flex;align-items:center;gap:6px;background:#1a0c0ee8;border:1px solid #ffffff22;border-radius:10px;padding:5px 8px;font-size:13px;color:#fff;pointer-events:none}
+#lgBar div{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.65}#lgBar div:last-child{text-align:right}#lgBar div.on{opacity:1;color:#ffe27a}#lgBar em{flex:none;max-width:42%;font-style:normal;font-size:11px;color:#d9d2c4;text-align:center;line-height:1.15}
+#lgTalk{position:fixed;left:12px;right:70px;top:calc(env(safe-area-inset-top) + var(--hud) + 48px);z-index:7;background:#fff;color:#1a1a12;border-radius:14px;padding:8px 12px;font-size:14px;line-height:1.3;box-shadow:0 6px 18px #0007;opacity:0;transform:translateY(-6px);transition:.25s;pointer-events:none}#lgTalk.on{opacity:1;transform:none}#lgTalk b{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#c8102e}
+#lgSkip{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 18px);z-index:9;font:700 15px/1 Barlow,sans-serif;padding:11px 16px;border-radius:999px;border:0;background:#ffe27a;color:#1a1a12;box-shadow:0 4px 14px #0007}
+body.lgOn #fb{top:calc(env(safe-area-inset-top) + var(--hud) + 46px)}
+/* laptops and tablets held sideways: the caddie card becomes a side panel */
+.kbd{display:none}
+@media (orientation:landscape) and (min-width:760px) and (min-height:400px){
+  .card2{left:10px;right:auto;top:calc(env(safe-area-inset-top) + var(--hud) + 8px);bottom:10px;width:clamp(292px,30vw,440px);max-width:none;margin:0;border-radius:14px;border:2px solid #ffffff22;border-top:3px solid var(--acc);padding:8px 10px 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  .card2 .info{grid-template-columns:repeat(2,1fr);gap:5px;margin-bottom:6px}.card2 .info div{min-height:44px}.card2 .info b{font-size:22px}
+  .card2 .chips{gap:5px;margin-bottom:6px}.card2 .chips button{height:40px;padding:0 9px;min-width:44px;font-size:14px}
+  .card2 .ctl{position:sticky;bottom:0;margin:6px -10px 0;padding:8px 10px 10px;background:color-mix(in srgb,var(--bg) 97%,transparent);flex-wrap:wrap}
+  .card2 .ctl .go{flex-basis:100%;order:-1;height:48px}.card2 .ctl .sm{flex:1;height:40px}
+  .card2 .tip{font-size:13px}
+  #lm{left:auto;right:64px;width:min(460px,52vw)}
+  .card2 .chips{flex-wrap:wrap;overflow:visible;margin:0 0 6px}
+  #pauseM{display:grid;grid-template-columns:repeat(2,minmax(0,300px));justify-content:center;align-content:safe center;overflow-y:auto;gap:8px 12px}
+  #pauseM h2{grid-column:1/-1;text-align:center;font-size:44px}#pauseM #pResume{grid-column:1/-1;justify-self:center}#pauseM button{width:100%;height:44px;font-size:15px}
+  #pad p{max-width:520px}
+}
+@media (orientation:landscape) and (min-width:760px) and (min-height:400px) and (hover:hover) and (pointer:fine){ .kbd{display:block;margin:4px 0 0;font-size:12px;line-height:1.35;opacity:.7;text-align:center} }
+@media (orientation:landscape) and (min-width:760px) and (max-height:520px){ .card2 .info small{font-size:10px}.card2 .info em{font-size:11px}.card2 .info b{font-size:20px} .card2 .chips button{height:36px} }
+#menu .mini{display:flex;gap:8px;margin-top:4px}#menu .mini button{flex:1;height:44px;border-radius:12px;background:#ffffff14;box-shadow:inset 0 0 0 2px #ffffff30;font-weight:700;font-size:15px;color:#fff;cursor:pointer}
+#bQR small,#bHio small,#bLegend small{display:block;font:600 12px/1.2 Barlow,sans-serif;margin-top:3px;opacity:.8}#bQR{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.subH{font:700 46px/.95 Teko,sans-serif;margin:4px 0 10px;text-align:center}#qrM .lbl,#setM .lbl{margin:12px 0 6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.7;text-align:center}
+#qrM,#setM{background:linear-gradient(180deg,#0b1a10f0,#10261af7)}#qrM .in,#setM .in{max-width:640px;margin:0 auto}
+@media (max-height:520px){#menu .in > h1{grid-column:1;grid-row:1 / span 3;align-self:end;margin:0}#menu .in > .sub{grid-column:1;grid-row:4 / span 2;align-self:start}#menu .big{margin-bottom:8px}}
+#qrM .chips,#setM .chips{justify-content:center;flex-wrap:wrap}
+#coach{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 196px);z-index:8;background:#103020f0;border:1px solid #ffe27a88;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35;color:#fff;box-shadow:0 6px 20px #0008;pointer-events:none}#coach i{display:block;font-style:normal;font-weight:700;color:#ffe27a;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}#coach b{color:#ffe27a}
+#career,#cres,#hioM,#hioW{background:linear-gradient(180deg,#0b1d13f2,#10261af7 40%,#10261afa)}
+#career .in,#cres .in{padding-top:calc(env(safe-area-inset-top) + 24px)}
+#career h4,#cres h4{margin:14px 0 4px;font:600 24px/1 Teko,sans-serif;letter-spacing:.03em}
+.camsg{background:#e8c54722;border:1px solid #e8c54766;border-radius:12px;padding:8px 12px;font-weight:600;text-align:center}
+.camsg:empty{display:none}
+.cstats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.cstats div{background:#ffffff10;border-radius:10px;padding:6px 8px;text-align:center}
+.cstats small{display:block;font-size:11px;font-weight:700;opacity:.7;text-transform:uppercase}
+.cstats b{display:block;font:600 26px/1.05 Teko,sans-serif}
+.cstats em{display:block;font-style:normal;font-size:11px;opacity:.8}
+#moodRow{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#d8d4c0;margin:-2px 0 6px;line-height:1.25}#moodRow i{flex:none;width:10px;height:10px;border-radius:50%}#moodRow span{flex:1;min-width:0}#moodRow b{color:#fff}#moodRow em{color:#f0a54a;font-style:normal}#moodRow button{flex:none;font:inherit;font-weight:700;font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid #ffffff33;background:#ffffff14;color:#fff}#moodRow button:disabled{opacity:.4}
+#career .card h3{margin:0 0 2px}#career .card p{margin:2px 0}
+#career .evLb{width:100%;border-collapse:collapse;font-weight:700;font-size:13px;margin:6px 0 2px}#career .evLb td{padding:3px 2px;text-align:center;border-bottom:1px solid #ffffff1c}#career .evLb tr.me td{color:var(--acc2);background:#e8c5471a}
+.tiny{font-size:12px;opacity:.75}
+.bar{height:10px;border-radius:6px;background:#ffffff1c;overflow:hidden;margin:6px 0 2px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#e8735a,#e8c547,#7fdc6a)}
+.sc tr.me td{color:var(--acc2);background:#e8c5471a}
+.offer{display:flex;align-items:center;gap:10px;background:#ffffff10;border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.offer div{flex:1}.offer b{display:block}.offer small{opacity:.75}
+.offer button{height:40px;padding:0 14px;border-radius:10px;background:var(--acc);color:#1a1a12;font-weight:700}
+#booth{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + var(--hud) + 78px);z-index:6;max-width:min(78vw,420px);pointer-events:none;opacity:0;transform:translateX(-12px);transition:opacity .25s,transform .25s}
+#booth.on{opacity:1;transform:none}
+#booth b{display:inline-block;font:700 12px Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;background:var(--acc);color:#1a1a12;padding:3px 9px;border-radius:6px 6px 0 0}
+#booth span{display:block;font:600 15px/1.3 Barlow,sans-serif;background:#000c;padding:7px 11px;border-radius:0 10px 10px 10px;box-shadow:0 2px 10px #0006}
+#pad{position:fixed;inset:var(--hud) 0 0 0;z-index:7;touch-action:none;cursor:grab}
+#trk{position:absolute;left:50%;width:56px;margin-left:-28px;border-radius:28px;background:linear-gradient(#ffffff26,#ffffff0c);box-shadow:inset 0 0 0 2px #ffffff40;pointer-events:none}
+#trk i{position:absolute;left:-14px;right:-14px;height:3px;border-radius:2px;background:#fff}
+#mkZone{background:#6fdc5a66!important;box-shadow:0 0 10px #6fdc5a;border-radius:4px!important}
+#trk i::after{content:attr(data-t);position:absolute;left:100%;margin-left:8px;top:-9px;font:700 13px Barlow,sans-serif;white-space:nowrap;color:#fff;text-shadow:0 1px 3px #000}
+#mkTgt{background:var(--acc)!important;height:5px!important;box-shadow:0 0 10px var(--acc)}
+#mkTgt::after{color:var(--acc2)!important}
+#knob{position:absolute;left:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d8d8d0 60%,#aaa);box-shadow:0 4px 14px #000a}
+#pad p{position:absolute;left:0;right:0;top:14px;margin:0 auto;max-width:440px;text-align:center;font-weight:700;font-size:15px;background:#000b;border-radius:14px;padding:8px 14px;pointer-events:none}
+#pad .pb{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;justify-content:center;gap:10px}
+#pad .pb button{height:46px;padding:0 18px;border-radius:999px;background:#000b;font-weight:700;box-shadow:inset 0 0 0 2px #ffffff40}
+#fb{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + var(--hud) + 12px);max-width:calc(100vw - 86px);z-index:6;display:flex;gap:6px;background:#000c;border-radius:14px;padding:8px;pointer-events:none}
+#fb div{min-width:74px;text-align:center;padding:2px 4px}
+#fb small{display:block;font-size:11px;font-weight:700;opacity:.7;text-transform:uppercase}
+#fb b{display:block;font:600 26px/1 Teko,sans-serif;padding-top:3px}
+#fb em{display:block;font-style:normal;font-size:12px;font-weight:700;opacity:.8}
+#fb .g{color:#8dff6a}#fb .b{color:#ff8a6a}
+</style>
+</head>
+<body>
+<div id="rf" class="hide"><div class="rfLens"></div><div class="rfRet"><i></i><b></b></div>
+  <div class="rfBox"><div id="rfRead">- - -</div><div id="rfSub"></div></div>
+  <div class="rfHelp">Drag to aim at anything · the flag locks on</div>
+  <div class="rfBtns"><button id="rfPin">Flag</button><button id="rfZoom">4x</button><button id="rfSet" class="go">Aim here</button><button id="rfClose">Done</button></div></div>
+<div id="boot"><div class="bspin"></div><b>Setting up the course…</b><small id="bootTip">The first start takes a few seconds. After that it opens fast, even with no signal.</small></div>
+<script>try { if (localStorage.getItem('pocketread.golf.booted')) document.getElementById('bootTip').textContent = ''; } catch(e){}
+/* if the game can't start, say why and offer a retry instead of spinning forever */
+(() => { const fail = window.__bootFail = (t, m) => { if (window.__bootFailed) return; window.__bootFailed = 1; let b = document.getElementById('boot');
+    if (!b){ b = document.createElement('div'); b.id = 'boot'; document.body.appendChild(b); } b.style.opacity = '1';
+    b.innerHTML = '<div class="bfail">!</div><b></b><small></small><button id="bootRetry">Try again</button>'; b.querySelector('b').textContent = t; b.querySelector('small').textContent = m;
+    b.querySelector('button').onclick = () => location.reload(); };
+  const started = () => !document.getElementById('boot') || window.__booted;
+  let ok = false; try { const c = document.createElement('canvas'); ok = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch(e){}
+  window.__noGL = !ok;
+  if (!ok) addEventListener('DOMContentLoaded', () => fail("3D graphics aren't available", "This browser or device can't show 3D right now. Turn on hardware acceleration in your browser settings, update the browser, or try another one."));
+  addEventListener('error', e => { if (!started()) fail("The game couldn't load", 'Check your connection and try again.' + (e && e.message ? ' (' + String(e.message).slice(0, 90) + ')' : '')); }, true);
+  addEventListener('unhandledrejection', e => { if (!started()) fail("The game couldn't load", 'Check your connection and try again.'); });
+  setTimeout(() => { if (!started()) fail('This is taking too long', 'Loading stalled. Check your connection and try again.'); }, 45000);
+  window.__glLost = () => fail('The graphics stopped responding', 'Your device ran out of graphics memory. Try again, and pick Low graphics in Settings if it keeps happening.'); })();
+</script>
+<canvas id="gl"></canvas>
+<canvas id="cv"></canvas>
+<div id="hud" class="hide">
+  <div class="l"><b id="hHole">Hole 1</b><span id="hPar">Par 4 · 410 yds</span></div>
+  <div class="mid"><b id="hTot">E</b><span id="hThru">Thru 0</span></div>
+  <div class="r"><b id="hShot">Shot 1</b><span id="hLie">Tee</span></div>
+</div>
+<button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button>
+<button id="pause" aria-label="Pause" class="hide"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+<button id="view" aria-label="Camera view" class="hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/></svg></button>
+<button id="fs" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+<div id="callout"></div>
+<div id="booth"></div>
+<div id="holecard" class="hide"></div>
+<button id="skip" class="hide">Skip</button>
+<div id="replayTag" class="hide">▶ REPLAY</div>
+<div id="turnUp"><div><b>Turn your phone upright</b><small>Caddie plays in portrait.</small></div></div>
+<div id="lb" class="hide"></div>
+<div id="lbM" class="hide"><div class="in"><div id="lbFull"></div><button class="big" id="lbClose">Back</button></div></div>
+
+<div id="card" class="card2 hide">
+  <div id="moodRow" class="hide"></div>
+  <div class="info">
+    <div><small id="iDistL">To pin</small><b id="iDist">0</b><em id="iDist2"></em></div>
+    <div><small>Wind</small><b id="iWind">0</b><em id="iWind2"></em></div>
+    <div><small>Elevation</small><b id="iElev">0</b><em id="iElev2"></em></div>
+    <div><small>Lie</small><b id="iLie">Tee</b><em id="iLie2"></em></div>
+  </div>
+  <div id="shotUI">
+    <div class="chips" id="clubs"></div>
+    <div class="chips" id="swings"></div>
+    <div class="chips" id="shapes"></div>
+    <button id="moreShots" class="readBtn" type="button"></button>
+    <button id="cadTip" class="readBtn cad hide" type="button"></button>
+    <p class="tip" id="aimTip">Tap the course or open the book to pick a target.</p>
+  </div>
+  <div id="puttUI" class="hide">
+    <div class="aimrow"><button id="aL" aria-label="Aim left">◀</button><div><small>Aim</small><b id="aimTxt">Center cup</b></div><button id="aR" aria-label="Aim right">▶</button></div>
+    <button id="aimRead" class="readBtn" type="button"></button>
+    <div class="chips" id="paces"></div>
+  </div>
+  <p class="kbd">Space swing · ← → aim · ↑ ↓ club · B book · R rangefinder · V view · Esc pause</p>
+  <div class="ctl"><button class="sm" id="bBook">Yardage book</button><button class="sm" id="bRF">Rangefinder</button><button class="go" id="bGo">Address the ball</button></div>
+</div>
+
+<div id="lm" class="hide"></div>
+<div id="pauseM" class="hide"><h2>Paused</h2><button id="pResume">Resume</button><button id="pSwing"></button><button id="pDiff"></button><button id="pRole"></button><button id="pTalk"></button><button id="pDrama"></button><button id="pGfx"></button><button id="pWalk"></button><button id="pView"></button><button id="pCard">Scorecard</button><button id="pLb" class="hide">Leaderboard</button><button id="pRestart">Restart this hole</button><button id="pQuit">Save &amp; quit to menu</button></div>
+<div id="pad" class="hide"><div id="trk"><i id="mkFull" data-t="Full"></i><i id="mkTgt"></i><i id="mkZone" class="hide"></i><b id="knob"></b></div>
+  <p id="padTxt">Pull down, then push up through the ball.</p>
+  <div class="pb"><button id="padBack">Back to the bag</button><button id="padAuto">Press &amp; hold: auto swing</button></div></div>
+<div id="fb" class="hide"></div>
+
+<div id="scoreM" class="hide"><div class="in"><h2 id="scT">Scorecard</h2><p class="sub" id="scS"></p><div class="scw"><table class="sc" id="scCard"></table></div><div id="scStats"></div><button class="big" id="scClose">Back</button></div></div>
+<div id="lockerM" class="hide"><div class="in"><h2>Locker</h2><p style="opacity:.8;margin:0 0 10px">Dress your golfer and pick your ball. Saved for every round.</p><div id="lkBody"></div><button class="big" id="lkClose">Done</button></div></div>
+<div id="statsM" class="hide"><div class="in"><h2>Your stats</h2><div id="stBody"></div><button class="big" id="stClose">Back</button></div></div>
+<section id="book" class="hide">
+  <div class="bh"><h2 id="bkT">Hole 1</h2><button id="bkClose">Done</button></div>
+  <canvas id="bk"></canvas>
+  <div id="bkNudge"><button data-s="-3">◀</button><button data-a="-10">−10</button><button data-a="-5">−5</button><button data-a="5">+5</button><button data-a="10">+10</button><button data-s="3">▶</button></div>
+  <p>Drag the yellow target. The caddie picks the club as you move it (Easy and Normal). Numbers on the line show where bunkers, water and the green start and end.</p>
+</section>
+
+<section id="menu" class="screen">
+  <div class="in">
+    <h1>CADDIE</h1>
+    <p class="sub">You're on the bag. Read the wind, pick the club and the line, and keep your player under par.</p>
+    <button class="big" id="bHio" style="background:#f5c542;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05">Hole-in-One Challenge</button>
+    <button class="big" id="bLegend" style="background:#c8102e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05">Beat the Legend</button>
+    <button class="big" id="bCareer">Career mode</button>
+    <button class="big" id="bQR" style="background:var(--cream)">Quick Round<small>today's course, any course, or practice</small></button>
+    <div class="mini"><button id="bLocker">Locker</button><button id="bStats">Stats</button><button id="bSet">Settings</button></div>
+  </div>
+</section>
+<section id="qrM" class="screen hide">
+  <div class="in"><h2 class="subH">Quick Round</h2>
+    <button class="big hide" id="bResume" style="background:#6fdc5a;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"></button>
+    <div class="card"><h3 id="dTitle">Today's round</h3><p id="dDesc">Nine holes.</p></div>
+    <button class="big" id="bDaily" style="background:var(--cream)">Play today's round</button>
+    <p class="lbl">Or pick a course</p>
+    <div class="chips" id="coursePick" style="justify-content:center;margin-bottom:6px;flex-wrap:wrap"><button data-c="daily">Today's<small>course</small></button><button data-c="magnolia">Magnolia<small>pines</small></button><button data-c="ponte">Ponte Palms<small>island 17</small></button><button data-c="pacific">Pacific<small>cliffs</small></button><button data-c="strand">Old Strand<small>links</small></button><button data-c="saguaro">Saguaro<small>desert</small></button><button data-c="random">Random<small>new layout</small></button></div>
+    <div class="chips" id="holesPick" style="justify-content:center;margin-bottom:10px"><button data-n="9" class="on">9 holes</button><button data-n="18">18 holes</button></div>
+    <button class="ghost" id="bQuick">Play the course picked above</button>
+    <button class="big" id="bRange" style="background:#1d4a33;color:#fff">Practice range</button>
+    <button class="ghost" id="qrBack">Back</button></div>
+</section>
+<section id="setM" class="screen hide">
+  <div class="in"><h2 class="subH">Settings</h2>
+    <p class="lbl">Caddie card</p><div class="chips" id="cardPick" style="justify-content:center;margin-bottom:6px"><button data-k="simple">Simple card<small>club picked for you</small></button><button data-k="full">Full card<small>every shot type</small></button></div>
+    <p class="lbl">Who swings</p><div class="chips" id="rolePick" style="justify-content:center;margin-bottom:6px"><button data-r="both" class="on">Caddie &amp; player<small>you swing</small></button><button data-r="caddie">Caddie only<small>he swings</small></button></div>
+    <p class="lbl">Swing style</p><div class="chips" id="swingPick" style="justify-content:center;margin-bottom:6px"><button data-s="swipe" class="on">Swipe<small>pull &amp; push</small></button><button data-s="meter">Tap meter<small>3 taps</small></button><button data-s="hold">Hold<small>hold &amp; let go</small></button></div>
+    <p class="lbl">Difficulty</p><div class="chips" id="diffPick" style="justify-content:center;margin-bottom:6px"><button data-d="easy">Easy</button><button data-d="normal" class="on">Normal</button><button data-d="pro">Pro</button></div>
+    <div class="row2"><button class="ghost" id="bGfx">Graphics: Auto</button><button class="ghost" id="bFs2">Full screen</button></div>
+    <button class="ghost" id="bTalk">Commentary: Voice</button>
+    
+    
+    <p class="lbl">How to play</p>
+    <ul class="how">
+      <li><b>1</b><span>Check distance, wind, elevation and lie. The golfer hits the club you give him; what the wind and the slope do is on you.</span></li>
+      <li><b>2</b><span>Pick a target by tapping the course or the yardage book. Knockdowns fly lower and fight the wind.</span></li>
+      <li><b>3</b><span>Then swing it: pull down to the mark for the backswing and push straight up through the ball. Tempo and a straight path matter; swipe off line to draw or fade it. (Hold Space on a keyboard.)</span></li>
+      <li><b>4</b><span>On the green, read the slope: choose how many cups to aim outside the hole and how firm to hit it.</span></li>
+    </ul>
+    <button class="ghost" id="setBack">Back</button></div>
+</section>
+
+<section id="career" class="screen hide">
+  <div class="in">
+    <h2 class="ch">CAREER</h2>
+    <p class="sub" id="caTier"></p>
+    <p class="camsg" id="caMsg"></p>
+    <div class="cstats" id="caStats"></div>
+    <div class="card" id="caPlayer"></div>
+    <div class="card" id="caEvent"></div>
+    <h4 id="caOffersH" class="hide">Offers</h4>
+    <div id="caOffers"></div>
+    <button class="big" id="caPlay">Play this event</button>
+    <h4>Money list</h4>
+    <table class="sc" id="caList"></table>
+    <h4>Recent events</h4>
+    <table class="sc" id="caHist"></table>
+    <div class="row2"><button class="ghost" id="caBack">Menu</button><button class="ghost" id="caReset">New career</button></div>
+    <p class="tiny">Your player's skill sets how much his shots scatter. Good calls build his trust in you; good finishes build your reputation, and better players will ask you to carry their bag.</p>
+  </div>
+</section>
+
+<section id="cres" class="screen hide">
+  <div class="in">
+    <h2 id="crT" class="ch">1st place</h2>
+    <p class="sub" id="crS"></p>
+    <table class="sc" id="crBoard"></table>
+    <div class="cstats" id="crPay"></div>
+    <p class="camsg" id="crNext"></p>
+    <button class="big" id="crGo">Continue</button>
+  </div>
+</section>
+
+<section id="hioW" class="screen hide">
+  <div class="in" style="text-align:center">
+    <h1>CADDIE</h1>
+    <p class="sub">You're on the bag for a tour pro. First job: <b>today's Hole-in-One Challenge</b>.</p>
+    <div class="card"><h3>One par 3 · five balls</h3><p id="hwHole"></p><p>Same pin and wind for everyone today. Your closest ball is your score, and an ace takes a perfect read and a perfect swing.</p></div>
+    <button class="big" id="hwGo">Let's go</button>
+    <button class="ghost" id="hwSkip">Skip to the menu</button>
+  </div>
+</section>
+<section id="hioM" class="screen hide">
+  <div class="in" style="text-align:center">
+    <h2 id="hioT" style="font:700 54px/.9 Teko,sans-serif;margin:0">Today's challenge</h2><p class="sub" id="hioS"></p>
+    <div id="hioBig"></div>
+    <div id="hioBalls"></div>
+    <div id="hioStats"></div>
+    <p id="hioNote"></p>
+    <button class="big" id="hioShare">Share result</button>
+    <button class="ghost" id="hioCareer">Try Career mode</button>
+    <div class="row2"><button class="ghost" id="hioAgain">Practice this hole</button><button class="ghost" id="hioMenu">Menu</button></div>
+  </div>
+</section>
+<div id="coach" class="hide"></div>
+<div id="lgBar" class="hide"></div>
+<div id="lgTalk"></div>
+<button id="lgSkip" class="hide">Skip ▶▶</button>
+<div id="drBars"><i></i><i></i></div>
+<section id="lgM" class="screen hide">
+  <div class="in"><h2 class="lgH">Beat the Legend</h2><p class="sub">Ten rivals. Beat each one to face the next, and win something for your Locker.</p>
+    <div id="lgList"></div><button class="ghost" id="lgBack">Menu</button></div>
+</section>
+<section id="lgI" class="screen hide">
+  <div class="in" style="text-align:center"><p class="sub" id="liNick" style="margin:0;color:#ffe27a;letter-spacing:.1em;text-transform:uppercase;font-weight:700"></p><h2 class="lgH" id="liName"></h2>
+    <div class="card" id="liInfo"></div><button class="big" id="liGo">Play</button><button class="ghost" id="liBack">Ladder</button></div>
+</section>
+<section id="lgRes" class="screen hide">
+  <div class="in" style="text-align:center"><h2 class="lgH" id="lrT"></h2><p class="sub" id="lrS"></p><div id="lrBody"></div><p id="lrPrize"></p>
+    <button class="big" id="lrRetry">Try again</button><button class="big" id="lrNext">Next rival</button>
+    <div class="row2"><button class="ghost" id="lrLadder">Ladder</button><button class="ghost" id="lrMenu">Menu</button></div></div>
+</section>
+<section id="over" class="screen hide">
+  <div class="in">
+    <div class="res"><h2 id="oT" style="font:700 54px/.9 Teko,sans-serif;margin:0">Round complete</h2><p class="sub" id="oS"></p>
+    <table class="sc" id="oCard"></table>
+    <div id="oStats"></div>
+    <p id="oNote"></p>
+    <div class="btns"><button class="big" id="oShare">Copy result</button><button class="ghost" id="oMenu">Menu</button></div></div>
+  </div>
+</section>
+
+
+
+<script type="module" src="./golf.js?v=c463699870"></script>
+</body>
+</html>
