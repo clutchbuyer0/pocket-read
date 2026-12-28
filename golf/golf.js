@@ -3308,10 +3308,10 @@ function dramaPlan(sh){ if (!dramaOn || !sh || !H || !ROUND || ROUND.range) retu
   /* the moment of truth: the drop, the lip, or the closest it comes (or where it stops, if it dies beside the hole) */
   let tc = cupE ? cupE.t : lipE ? lipE.t : bt; if (tc == null) return null; if (kind === 'near' && fin < DR.near && fin <= best + .02) tc = Math.min(sh.sim.T, Math.max(tc, sh.sim.T - .25));
   const ts = Math.max(.12, tc - DR.lead); return {kind, ts, tc, te:tc + DR.post, on:false, done:false, beat:0}; }
-function dramaStart(){ const D = shot.drama; D.on = true; DRAMA = D; talkStop(); $('skip').classList.remove('hide');
+function dramaStart(){ const D = shot.drama; D.on = true; DRAMA = D; talkStop(); $('skip').classList.remove('hide'); $('drBars').classList.add('on');
   D.amb0 = amb ? amb.gain.value : 0; const a = ac(); if (a && amb && !muted){ amb.gain.cancelScheduledValues(a.currentTime); amb.gain.setTargetAtTime(.05, a.currentTime, .25); }
   if (typeof CROWD !== 'undefined') CROWD.hush = 1; D.fov0 = cam.fov; }
-function dramaStop(){ const D = DRAMA; if (!D) return; D.on = false; D.done = true; DRAMA = null; $('skip').classList.add('hide');
+function dramaStop(){ const D = DRAMA; if (!D) return; D.on = false; D.done = true; DRAMA = null; $('skip').classList.add('hide'); $('drBars').classList.remove('on');
   const a = ac(); if (a && amb && !muted){ amb.gain.cancelScheduledValues(a.currentTime); amb.gain.setTargetAtTime(D.amb0 || .5, a.currentTime, .35); }
   if (typeof CROWD !== 'undefined') CROWD.hush = 0; if (D.fov0 && !fpActive()){ cam.fov = D.fov0; cam.updateProjectionMatrix(); } }
 /* the payoff, at the moment the ball drops or slides by */
@@ -3332,7 +3332,10 @@ function dramaCam(dt){ const D = DRAMA; if (!D || !D.on || fpActive()) return fa
   let dx = pin[0] - p[0], dz = pin[1] - p[2], l = Math.hypot(dx, dz); if (l < .25){ dx = shot.T[0]; dz = shot.T[1]; l = 1; } dx /= l; dz /= l;
   const u = clamp((shot.t - D.ts)/Math.max(.01, D.tc - D.ts), 0, 1), back = lerp(2.4, 1.05, u), rx = -dz, rz = dx;
   const cx = p[0] - dx*back + rx*.18, cz = p[2] - dz*back + rz*.18, gy = H.height(cx, cz), air = p[1] - H.height(p[0], p[2]);
-  camT.p.set(cx, Math.max(gy + .16, gy + .16 + air*.6), cz); const py = H.height(pin[0], pin[1]); camT.l.set(lerp(p[0], pin[0], .55), lerp(p[1], py, .55) + .02, lerp(p[2], pin[1], .55));
+  const py = H.height(pin[0], pin[1]); camT.p.set(cx, gy + .16, cz); camT.l.set(lerp(p[0], pin[0], .55), lerp(p[1], py, .55) + .02, lerp(p[2], pin[1], .55));
+  /* still in the air: sit low beside the cup, short of it, and let the ball drop into the frame */
+  const wa = smooth(.12, .7, air); if (wa > 0){ const T = shot.T, sx = -T[1], sz = T[0], ax = pin[0] - T[0]*2.6 + sx*1.5, az = pin[1] - T[1]*2.6 + sz*1.5;
+    camT.p.lerp(V3(ax, H.height(ax, az) + .28, az), wa); camT.l.lerp(V3(lerp(pin[0], p[0], .35), lerp(py + .1, p[1], .4), lerp(pin[1], p[2], .35)), wa); }
   const f = (D.fov0 || 60)*lerp(1, .62, smooth(0, 1, u)); if (Math.abs(cam.fov - f) > .05){ cam.fov = f; cam.updateProjectionMatrix(); }
   return true; }
 function dramaSkip(){ const D = DRAMA; if (!D) return; D.skipped = true; dramaStop(); }

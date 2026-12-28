@@ -107,6 +107,7 @@ body.simple #swings,body.simple #shapes{display:none}
 #hioBig{margin:10px 0 8px}#hioBig small{display:block;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#cfd8c6}#hioBig b{display:block;font:700 64px/.95 Teko,sans-serif;color:#ffe27a}
 #hioBalls,#hioStats{display:flex;gap:6px;justify-content:center;margin:6px 0}#hioBalls div,#hioStats div{flex:1;max-width:88px;background:#ffffff10;border:1px solid #ffffff1c;border-radius:10px;padding:6px 4px}#hioBalls div.best{border-color:#ffe27a;background:#ffe27a1f}
 #hioBalls small,#hioStats small{display:block;font-size:11px;color:#cfd8c6}#hioBalls b{font:700 17px/1.1 Teko,sans-serif;white-space:nowrap}#hioStats b{display:block;font:700 28px/1 Teko,sans-serif}#hioStats em{font-size:11px;font-style:normal;color:#cfd8c6}#hioNote{font-size:14px;color:#e8e4d0;margin:10px auto;max-width:330px}
+#drBars i{position:fixed;left:0;right:0;height:11vh;background:#000;z-index:4;pointer-events:none;transition:transform .45s ease}#drBars i:first-child{top:0;transform:translateY(-100%)}#drBars i:last-child{bottom:0;transform:translateY(100%)}#drBars.on i{transform:none}
 #coach{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 196px);z-index:8;background:#103020f0;border:1px solid #ffe27a88;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35;color:#fff;box-shadow:0 6px 20px #0008;pointer-events:none}#coach i{display:block;font-style:normal;font-weight:700;color:#ffe27a;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}#coach b{color:#ffe27a}
 #career,#cres,#hioM,#hioW{background:linear-gradient(180deg,#0b1d13f2,#10261af7 40%,#10261afa)}
 #career .in,#cres .in{padding-top:calc(env(safe-area-inset-top) + 24px)}
@@ -304,6 +305,7 @@ body.simple #swings,body.simple #shapes{display:none}
   </div>
 </section>
 <div id="coach" class="hide"></div>
+<div id="drBars"><i></i><i></i></div>
 <section id="over" class="screen hide">
   <div class="in">
     <div class="res"><h2 id="oT" style="font:700 54px/.9 Teko,sans-serif;margin:0">Round complete</h2><p class="sub" id="oS"></p>
@@ -316,8 +318,8 @@ body.simple #swings,body.simple #shapes{display:none}
 
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => { const send = () => reg.active && reg.active.postMessage({cache:[location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) || /fonts\.(googleapis|gstatic)\.com/.test(u))]}); send(); setTimeout(send, 15000); }).catch(() => {}));</script>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = 'd14d23e26a'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = '0b5d7b29b1'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=d14d23e26a"></script>
+<script type="module" src="./golf.js?v=0b5d7b29b1"></script>
 </body>
 </html>
