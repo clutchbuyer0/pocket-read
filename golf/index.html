@@ -67,7 +67,7 @@ body.simple #swings,body.simple #shapes{display:none}
 #rf .rfBtns{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 22px);display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px}
 #rf .rfBtns button{font:600 15px Barlow,system-ui,sans-serif;padding:11px 16px;border-radius:22px;border:1px solid #ffffff44;background:#0b1a10cc;color:#fff}#rf .rfBtns button.go{background:#e8c547;color:#1b1b0b;border:0}
 #boot{position:fixed;inset:0;z-index:50;background:#0b1a10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;font-family:Barlow,system-ui,sans-serif;text-align:center;padding:24px;transition:opacity .35s}
-#boot b{font:700 30px/1 Teko,system-ui,sans-serif;letter-spacing:.5px}#boot small{opacity:.75;max-width:300px;font-size:14px}
+#boot b{font:700 30px/1 Teko,system-ui,sans-serif;letter-spacing:.5px}.bfail{width:46px;height:46px;border-radius:50%;background:#e8c547;color:#1a1a12;font:700 32px/46px Teko,sans-serif}#bootRetry{margin-top:8px;font:700 18px/1 Barlow,sans-serif;padding:14px 30px;border-radius:12px;border:0;background:#e8c547;color:#1a1a12;cursor:pointer}#boot small{opacity:.75;max-width:300px;font-size:14px}
 .bspin{width:44px;height:44px;border-radius:50%;border:4px solid #ffffff22;border-top-color:#ffe27a;animation:bsp 0.9s linear infinite}@keyframes bsp{to{transform:rotate(360deg)}}
 #cadTip{text-align:center;line-height:1.3;white-space:normal}
 #book{position:fixed;inset:0;z-index:8;background:#0b1a10;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px)}
@@ -168,7 +168,21 @@ body.lgOn #fb{top:calc(env(safe-area-inset-top) + var(--hud) + 46px)}
   <div class="rfHelp">Drag to aim at anything · the flag locks on</div>
   <div class="rfBtns"><button id="rfPin">Flag</button><button id="rfZoom">4x</button><button id="rfSet" class="go">Aim here</button><button id="rfClose">Done</button></div></div>
 <div id="boot"><div class="bspin"></div><b>Setting up the course…</b><small id="bootTip">The first start takes a few seconds. After that it opens fast, even with no signal.</small></div>
-<script>try { if (localStorage.getItem('pocketread.golf.booted')) document.getElementById('bootTip').textContent = ''; } catch(e){}</script>
+<script>try { if (localStorage.getItem('pocketread.golf.booted')) document.getElementById('bootTip').textContent = ''; } catch(e){}
+/* if the game can't start, say why and offer a retry instead of spinning forever */
+(() => { const fail = window.__bootFail = (t, m) => { if (window.__bootFailed) return; window.__bootFailed = 1; let b = document.getElementById('boot');
+    if (!b){ b = document.createElement('div'); b.id = 'boot'; document.body.appendChild(b); } b.style.opacity = '1';
+    b.innerHTML = '<div class="bfail">!</div><b></b><small></small><button id="bootRetry">Try again</button>'; b.querySelector('b').textContent = t; b.querySelector('small').textContent = m;
+    b.querySelector('button').onclick = () => location.reload(); };
+  const started = () => !document.getElementById('boot') || window.__booted;
+  let ok = false; try { const c = document.createElement('canvas'); ok = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch(e){}
+  window.__noGL = !ok;
+  if (!ok) addEventListener('DOMContentLoaded', () => fail("3D graphics aren't available", "This browser or device can't show 3D right now. Turn on hardware acceleration in your browser settings, update the browser, or try another one."));
+  addEventListener('error', e => { if (!started()) fail("The game couldn't load", 'Check your connection and try again.' + (e && e.message ? ' (' + String(e.message).slice(0, 90) + ')' : '')); }, true);
+  addEventListener('unhandledrejection', e => { if (!started()) fail("The game couldn't load", 'Check your connection and try again.'); });
+  setTimeout(() => { if (!started()) fail('This is taking too long', 'Loading stalled. Check your connection and try again.'); }, 45000);
+  window.__glLost = () => fail('The graphics stopped responding', 'Your device ran out of graphics memory. Try again, and pick Low graphics in Settings if it keeps happening.'); })();
+</script>
 <canvas id="gl"></canvas>
 <canvas id="cv"></canvas>
 <div id="hud" class="hide">
@@ -346,8 +360,8 @@ body.lgOn #fb{top:calc(env(safe-area-inset-top) + var(--hud) + 46px)}
 
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => { const send = () => reg.active && reg.active.postMessage({cache:[location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) || /fonts\.(googleapis|gstatic)\.com/.test(u))]}); send(); setTimeout(send, 15000); }).catch(() => {}));</script>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = '946efab050'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = 'fee4247aae'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=946efab050"></script>
+<script type="module" src="./golf.js?v=fee4247aae"></script>
 </body>
 </html>
