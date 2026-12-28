@@ -136,6 +136,12 @@ body.lgOn #fb{top:calc(env(safe-area-inset-top) + var(--hud) + 46px)}
 }
 @media (orientation:landscape) and (min-width:760px) and (min-height:400px) and (hover:hover) and (pointer:fine){ .kbd{display:block;margin:4px 0 0;font-size:12px;line-height:1.35;opacity:.7;text-align:center} }
 @media (orientation:landscape) and (min-width:760px) and (max-height:520px){ .card2 .info small{font-size:10px}.card2 .info em{font-size:11px}.card2 .info b{font-size:20px} .card2 .chips button{height:36px} }
+#menu .mini{display:flex;gap:8px;margin-top:4px}#menu .mini button{flex:1;height:44px;border-radius:12px;background:#ffffff14;box-shadow:inset 0 0 0 2px #ffffff30;font-weight:700;font-size:15px;color:#fff;cursor:pointer}
+#bQR small,#bHio small,#bLegend small{display:block;font:600 12px/1.2 Barlow,sans-serif;margin-top:3px;opacity:.8}#bQR{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.subH{font:700 46px/.95 Teko,sans-serif;margin:4px 0 10px;text-align:center}#qrM .lbl,#setM .lbl{margin:12px 0 6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.7;text-align:center}
+#qrM,#setM{background:linear-gradient(180deg,#0b1a10f0,#10261af7)}#qrM .in,#setM .in{max-width:640px;margin:0 auto}
+@media (max-height:520px){#menu .in > h1{grid-column:1;grid-row:1 / span 3;align-self:end;margin:0}#menu .in > .sub{grid-column:1;grid-row:4 / span 2;align-self:start}#menu .big{margin-bottom:8px}}
+#qrM .chips,#setM .chips{justify-content:center;flex-wrap:wrap}
 #coach{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 196px);z-index:8;background:#103020f0;border:1px solid #ffe27a88;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35;color:#fff;box-shadow:0 6px 20px #0008;pointer-events:none}#coach i{display:block;font-style:normal;font-weight:700;color:#ffe27a;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}#coach b{color:#ffe27a}
 #career,#cres,#hioM,#hioW{background:linear-gradient(180deg,#0b1d13f2,#10261af7 40%,#10261afa)}
 #career .in,#cres .in{padding-top:calc(env(safe-area-inset-top) + 24px)}
@@ -265,35 +271,45 @@ body.lgOn #fb{top:calc(env(safe-area-inset-top) + var(--hud) + 46px)}
 <section id="menu" class="screen">
   <div class="in">
     <h1>CADDIE</h1>
-    <p class="sub">You're on the bag. Read the wind, the lie and the green, pick the club and the line, and keep your player under par.</p>
-    <p id="a2hs" class="hide" style="margin:-4px auto 8px;max-width:330px;font-size:13px;color:#ffe27a;text-align:center">Play it like an app: tap <b>Share</b> <span aria-hidden="true">⬆︎</span>, then <b>Add to Home Screen</b>.</p>
-    <script>{ const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), app = navigator.standalone || matchMedia('(display-mode: standalone)').matches; if (ios && !app) document.getElementById('a2hs').classList.remove('hide'); }</script>
-    <div class="card"><h3 id="dTitle">Today's round</h3><p id="dDesc">Nine holes.</p></div>
-    <div class="chips" id="cardPick" style="justify-content:center;margin-bottom:6px"><button data-k="simple">Simple card<small>club picked for you</small></button><button data-k="full">Full card<small>every shot type</small></button></div>
-    <div class="chips" id="rolePick" style="justify-content:center;margin-bottom:6px"><button data-r="both" class="on">Caddie &amp; player<small>you swing</small></button><button data-r="caddie">Caddie only<small>he swings</small></button></div>
-    <div class="chips" id="swingPick" style="justify-content:center;margin-bottom:6px"><button data-s="swipe" class="on">Swipe<small>pull &amp; push</small></button><button data-s="meter">Tap meter<small>3 taps</small></button><button data-s="hold">Hold<small>hold &amp; let go</small></button></div>
-    <div class="chips" id="diffPick" style="justify-content:center;margin-bottom:6px"><button data-d="easy">Easy</button><button data-d="normal" class="on">Normal</button><button data-d="pro">Pro</button></div>
-    <div class="chips" id="coursePick" style="justify-content:center;margin-bottom:6px;flex-wrap:wrap"><button data-c="daily">Today's<small>course</small></button><button data-c="magnolia">Magnolia<small>pines</small></button><button data-c="ponte">Ponte Palms<small>island 17</small></button><button data-c="pacific">Pacific<small>cliffs</small></button><button data-c="strand">Old Strand<small>links</small></button><button data-c="saguaro">Saguaro<small>desert</small></button><button data-c="random">Random<small>new layout</small></button></div>
-    <div class="chips" id="holesPick" style="justify-content:center;margin-bottom:10px"><button data-n="9" class="on">9 holes</button><button data-n="18">18 holes</button></div>
-    <button class="big hide" id="bResume" style="background:#6fdc5a;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"></button>
+    <p class="sub">You're on the bag. Read the wind, pick the club and the line, and keep your player under par.</p>
     <button class="big" id="bHio" style="background:#f5c542;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05">Hole-in-One Challenge</button>
     <button class="big" id="bLegend" style="background:#c8102e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05">Beat the Legend</button>
     <button class="big" id="bCareer">Career mode</button>
+    <button class="big" id="bQR" style="background:var(--cream)">Quick Round<small>today's course, any course, or practice</small></button>
+    <div class="mini"><button id="bLocker">Locker</button><button id="bStats">Stats</button><button id="bSet">Settings</button></div>
+  </div>
+</section>
+<section id="qrM" class="screen hide">
+  <div class="in"><h2 class="subH">Quick Round</h2>
+    <button class="big hide" id="bResume" style="background:#6fdc5a;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"></button>
+    <div class="card"><h3 id="dTitle">Today's round</h3><p id="dDesc">Nine holes.</p></div>
     <button class="big" id="bDaily" style="background:var(--cream)">Play today's round</button>
-    <button class="big" id="bRange" style="background:#1d4a33;color:#fff">Practice range</button>
+    <p class="lbl">Or pick a course</p>
+    <div class="chips" id="coursePick" style="justify-content:center;margin-bottom:6px;flex-wrap:wrap"><button data-c="daily">Today's<small>course</small></button><button data-c="magnolia">Magnolia<small>pines</small></button><button data-c="ponte">Ponte Palms<small>island 17</small></button><button data-c="pacific">Pacific<small>cliffs</small></button><button data-c="strand">Old Strand<small>links</small></button><button data-c="saguaro">Saguaro<small>desert</small></button><button data-c="random">Random<small>new layout</small></button></div>
+    <div class="chips" id="holesPick" style="justify-content:center;margin-bottom:10px"><button data-n="9" class="on">9 holes</button><button data-n="18">18 holes</button></div>
     <button class="ghost" id="bQuick">Play the course picked above</button>
+    <button class="big" id="bRange" style="background:#1d4a33;color:#fff">Practice range</button>
+    <button class="ghost" id="qrBack">Back</button></div>
+</section>
+<section id="setM" class="screen hide">
+  <div class="in"><h2 class="subH">Settings</h2>
+    <p class="lbl">Caddie card</p><div class="chips" id="cardPick" style="justify-content:center;margin-bottom:6px"><button data-k="simple">Simple card<small>club picked for you</small></button><button data-k="full">Full card<small>every shot type</small></button></div>
+    <p class="lbl">Who swings</p><div class="chips" id="rolePick" style="justify-content:center;margin-bottom:6px"><button data-r="both" class="on">Caddie &amp; player<small>you swing</small></button><button data-r="caddie">Caddie only<small>he swings</small></button></div>
+    <p class="lbl">Swing style</p><div class="chips" id="swingPick" style="justify-content:center;margin-bottom:6px"><button data-s="swipe" class="on">Swipe<small>pull &amp; push</small></button><button data-s="meter">Tap meter<small>3 taps</small></button><button data-s="hold">Hold<small>hold &amp; let go</small></button></div>
+    <p class="lbl">Difficulty</p><div class="chips" id="diffPick" style="justify-content:center;margin-bottom:6px"><button data-d="easy">Easy</button><button data-d="normal" class="on">Normal</button><button data-d="pro">Pro</button></div>
     <div class="row2"><button class="ghost" id="bGfx">Graphics: Auto</button><button class="ghost" id="bFs2">Full screen</button></div>
     <button class="ghost" id="bTalk">Commentary: Voice</button>
-    <button class="ghost" id="bLocker">Locker: your golfer &amp; ball</button>
-    <button class="ghost" id="bStats">Your stats</button>
-    <div class="row2"><a class="ghost" href="../">Football</a></div>
+    <p id="a2hs" class="hide" style="margin:-4px auto 8px;max-width:330px;font-size:13px;color:#ffe27a;text-align:center">Play it like an app: tap <b>Share</b> <span aria-hidden="true">⬆︎</span>, then <b>Add to Home Screen</b>.</p>
+    <script>{ const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), app = navigator.standalone || matchMedia('(display-mode: standalone)').matches; if (ios && !app) document.getElementById('a2hs').classList.remove('hide'); }</script>
+    <div class="row2" id="setLinks"><a class="ghost" href="../">Football</a></div>
+    <p class="lbl">How to play</p>
     <ul class="how">
       <li><b>1</b><span>Check distance, wind, elevation and lie. The golfer hits the club you give him; what the wind and the slope do is on you.</span></li>
       <li><b>2</b><span>Pick a target by tapping the course or the yardage book. Knockdowns fly lower and fight the wind.</span></li>
       <li><b>3</b><span>Then swing it: pull down to the mark for the backswing and push straight up through the ball. Tempo and a straight path matter; swipe off line to draw or fade it. (Hold Space on a keyboard.)</span></li>
       <li><b>4</b><span>On the green, read the slope: choose how many cups to aim outside the hole and how firm to hit it.</span></li>
     </ul>
-  </div>
+    <button class="ghost" id="setBack">Back</button></div>
 </section>
 
 <section id="career" class="screen hide">
@@ -378,8 +394,8 @@ body.lgOn #fb{top:calc(env(safe-area-inset-top) + var(--hud) + 46px)}
 
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => { const send = () => reg.active && reg.active.postMessage({cache:[location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) || /fonts\.(googleapis|gstatic)\.com/.test(u))]}); send(); setTimeout(send, 15000); }).catch(() => {}));</script>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = 'fbe70ca362'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
+window.BUILD = '486d01d1c8'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'ver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
-<script type="module" src="./golf.js?v=fbe70ca362"></script>
+<script type="module" src="./golf.js?v=486d01d1c8"></script>
 </body>
 </html>

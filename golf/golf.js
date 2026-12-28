@@ -3589,6 +3589,16 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (typing(e.target)) return; if (e.key === ' ' && mode === 'address' && !openScreen()){ e.preventDefault(); if (swingMode === 'hold') holdUp(kev); else if (swingMode === 'swipe') autoRelease(); } }, true);
 /* landscape: while the side panel is open, centre the picture in the space beside it */
 function landTick(dt){ const cd = $('card'), on = LANDQ.matches && (mode === 'aim' || mode === 'address') && !cd.classList.contains('hide'), tgt = on ? (cd.getBoundingClientRect().right + 4)/2 : 0; HOFF += (tgt - HOFF)*Math.min(1, dt*6); return HOFF; }
+
+/* ======================= menu: four modes up front, the rest one tap away ======================= */
+let SUB = null;
+function subOpen(id){ SUB = id; for (const k of ['qrM', 'setM']) $(k).classList.toggle('hide', k !== id); $('menu').classList.add('hide'); $(id).scrollTop = 0; }
+function subClose(){ SUB = null; $('qrM').classList.add('hide'); $('setM').classList.add('hide'); }
+$('bQR').onclick = () => { showMenu(); subOpen('qrM'); };
+$('bSet').onclick = () => { showMenu(); subOpen('setM'); };
+$('qrBack').onclick = $('setBack').onclick = () => { subClose(); showMenu(); };
+/* starting anything from a sub screen closes it */
+for (const id of ['bDaily', 'bQuick', 'bRange', 'bResume']) $(id).addEventListener('click', () => subClose(), true);
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
@@ -3669,7 +3679,8 @@ function showMenu(){ hioLeave(); if (typeof lgLeave === 'function') lgLeave(); s
   document.querySelectorAll('#holesPick button').forEach(b => b.classList.toggle('on', +b.dataset.n === nHoles)); document.querySelectorAll('#rolePick button').forEach(b => b.classList.toggle('on', b.dataset.r === role));
   document.querySelectorAll('#swingPick button').forEach(b => b.classList.toggle('on', b.dataset.s === swingMode)); document.querySelectorAll('#diffPick button').forEach(b => b.classList.toggle('on', b.dataset.d === diff));
   $('swingPick').classList.toggle('dimRow', role === 'caddie'); $('diffPick').classList.toggle('dimRow', role === 'caddie');
-  const si = savedInfo(); $('bResume').classList.toggle('hide', !si); if (si) $('bResume').innerHTML = `Resume round<small>${si.txt}</small>`; }
+  const si = savedInfo(); $('bResume').classList.toggle('hide', !si); if (si) $('bResume').innerHTML = `Resume round<small>${si.txt}</small>`;
+  if (typeof SUB !== 'undefined' && SUB){ $('menu').classList.add('hide'); $(SUB).classList.remove('hide'); } }
 $('bResume').onclick = () => { ac(); startAmb(); $('menu').classList.add('hide'); $('over').classList.add('hide'); resumeRound(); };
 /* pause menu */
 const inRound = () => ['intro', 'walk', 'aim', 'address', 'flight', 'holed'].includes(mode);
