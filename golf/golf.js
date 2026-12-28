@@ -1807,8 +1807,7 @@ addEventListener('pointerup', e => { if (!pd) return; const moved = pd.moved, pd
   if (mode === 'flight' && shot){ shot.t = Math.max(shot.t, shot.sim.T - .05); return; }
   if (moved || mode !== 'aim' || S.putt || pd0m !== 'aim') return;
   ray.setFromCamera(new THREE.Vector2(e.clientX/W*2 - 1, -(e.clientY/Hh)*2 + 1), cam); const hitT = ray.intersectObject(terrain, false)[0]; if (hitT) setAim(hitT.point.x, hitT.point.z); });
-addEventListener('keydown', e => { if (e.repeat) return; if (mode === 'aim' && e.key === 'Enter'){ e.preventDefault(); enterAddress(); } else if (mode === 'address' && e.key === ' '){ e.preventDefault(); autoStart(); } else if (mode === 'address' && e.key === 'Escape') leaveAddress(); if (e.key === 'b' && mode === 'aim') openBook(); });
-addEventListener('keyup', e => { if (e.key === ' ' && mode === 'address'){ e.preventDefault(); autoRelease(); } });
+/* keyboard: see the laptop section */
 $('pad').addEventListener('pointerdown', swipeDown); $('pad').addEventListener('pointermove', swipeMove); $('pad').addEventListener('pointerup', swipeUp); $('pad').addEventListener('pointercancel', swipeUp);
 $('padBack').addEventListener('pointerdown', e => e.stopPropagation()); $('padBack').onclick = leaveAddress;
 $('padAuto').addEventListener('pointerdown', e => { e.stopPropagation(); autoStart(true); }); $('padAuto').addEventListener('pointerup', e => { e.stopPropagation(); autoRelease(true); }); $('padAuto').addEventListener('pointercancel', e => { e.stopPropagation(); autoRelease(true); });
@@ -3544,6 +3543,52 @@ $('bLegend').onclick = () => lgLadder();
 function lgLeave(){ document.body.classList.remove('lgOn'); lgDress(null); $('lgBar').classList.add('hide'); $('lgSkip').classList.add('hide'); $('lgTalk').classList.remove('on'); }
 function lgMenuTxt(){ const b = $('bLegend'); if (b) b.innerHTML = `Beat the Legend<small>${LGP.beat >= RIVALS.length ? 'Ladder complete 🏆' : `Rival ${LGP.beat + 1} of ${RIVALS.length}: ${RIVALS[Math.min(LGP.beat, RIVALS.length - 1)].n}`}</small>`; }
 window.__lg = {RIVALS, lgStart, get LGP(){ return LGP; }, lgLadder, lgSkip, lgMargin, skSd, get L(){ return ROUND && ROUND.lg; }};
+
+/* ======================= laptops: keyboard and the landscape side panel ======================= */
+const LANDQ = matchMedia('(orientation:landscape) and (min-width:760px) and (min-height:400px)');
+let HOFF = 0;
+/* keys that would scroll the page (and the site hosting the game) */
+const SCROLLK = new Set([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
+const openScreen = () => [...document.querySelectorAll('#pauseM, .screen, #book, #rf')].find(el => !el.classList.contains('hide') && el.getClientRects().length > 0 && el.id !== 'boot');
+const typing = t => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+const kev = {preventDefault(){}, pointerId:1, currentTarget:{setPointerCapture(){}}};
+function kbAim(dir){ if (mode !== 'aim' || !S) return;
+  if (S.putt) return $(dir < 0 ? 'aL' : 'aR').click();
+  const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]], dx = a[0] - B[0], dz = a[1] - B[2], r = -dir*.026, c = Math.cos(r), s = Math.sin(r);
+  setAim(B[0] + dx*c - dz*s, B[2] + dx*s + dz*c); }
+function kbStep(boxId, dir){ const bs = [...$(boxId).querySelectorAll('button')].filter(b => !b.disabled && !b.classList.contains('dim') && b.offsetParent !== null), i = bs.findIndex(b => b.classList.contains('on'));
+  const n = bs[clamp((i < 0 ? 0 : i) + dir, 0, bs.length - 1)]; if (n && n !== bs[i]) n.click(); }
+addEventListener('keydown', e => {
+  if (typing(e.target)) return;
+  const scr = openScreen();
+  if (SCROLLK.has(e.key)){
+    if (scr){ /* menus: scroll the menu itself, and let Space press a focused button */
+      if (e.key === ' ' && e.target && e.target.tagName === 'BUTTON') return;
+      e.preventDefault(); const el = scr.scrollHeight > scr.clientHeight ? scr : scr.querySelector('.in') || scr, step = {ArrowUp:-60, ArrowDown:60, PageUp:-el.clientHeight*.85, PageDown:el.clientHeight*.85, ' ':el.clientHeight*.85, Home:-1e6, End:1e6}[e.key];
+      if (step) el.scrollBy({top:step, behavior:'smooth'}); return; }
+    e.preventDefault(); }
+  if (e.repeat && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (scr){ if (k === 'Escape' && scr.id === 'pauseM') pauseClose(); else if (k === 'Escape' && scr.id === 'book') $('bkClose') && $('bkClose').click(); else if (k === 'Escape' && scr.id === 'rf') typeof rfClose === 'function' && rfClose();
+    else if (k === 'Enter' && (!e.target || e.target.tagName !== 'BUTTON')){ const b = [...scr.querySelectorAll('button.big')].find(b => b.offsetParent !== null && !b.disabled); if (b){ e.preventDefault(); b.click(); } } return; }
+  if (PAUSED) return;
+  if (k === 'Escape' || k === 'p'){ if (mode === 'address' && k === 'Escape') return leaveAddress(); return inRound() && pauseOpen(); }
+  if (k === 'm') return $('mute') && $('mute').click();
+  if (k === 'v') return inRound() && $('view').click();
+  if (DRAMA && (k === ' ' || k === 'Enter')) return dramaSkip();
+  if (mode === 'intro' && (k === ' ' || k === 'Enter')) return endIntro();
+  if (mode === 'flight' && shot && (k === ' ' || k === 'Enter')){ if (ROUND && ROUND.lg && ROUND.lg.turn === 'riv') return lgSkip(); shot.t = Math.max(shot.t, shot.sim.T - .05); return; }
+  if (mode === 'aim'){
+    if (k === ' ' || k === 'Enter') return enterAddress();
+    if (k === 'ArrowLeft' || k === 'a') return kbAim(-1); if (k === 'ArrowRight' || k === 'd') return kbAim(1);
+    if (k === 'ArrowUp' || k === 'w') return S.putt ? kbStep('paces', 1) : kbStep('clubs', -1);
+    if (k === 'ArrowDown' || k === 's') return S.putt ? kbStep('paces', -1) : kbStep('clubs', 1);
+    if (k === 'b') return openBook(); if (k === 'r') return rfOpen(); return; }
+  if (mode === 'address' && k === ' '){ ac(); if (swingMode === 'meter') return meterDown(kev); if (swingMode === 'hold') return holdDown(kev); return autoStart(); }
+}, true);
+addEventListener('keyup', e => { if (typing(e.target)) return; if (e.key === ' ' && mode === 'address' && !openScreen()){ e.preventDefault(); if (swingMode === 'hold') holdUp(kev); else if (swingMode === 'swipe') autoRelease(); } }, true);
+/* landscape: while the side panel is open, centre the picture in the space beside it */
+function landTick(dt){ const cd = $('card'), on = LANDQ.matches && (mode === 'aim' || mode === 'address') && !cd.classList.contains('hide'), tgt = on ? (cd.getBoundingClientRect().right + 4)/2 : 0; HOFF += (tgt - HOFF)*Math.min(1, dt*6); return HOFF; }
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
@@ -3605,8 +3650,8 @@ function frame(now){
   const f = (mode === 'flight' && shot) ? ballM.position : S ? V3(S.ball[0], S.ball[1], S.ball[2]) : camC.l;
   const fx = lerp(f.x, camC.l.x, .3), fz = lerp(f.z, camC.l.z, .3); sun.target.position.set(fx, H ? H.height(fx, fz) : 0, fz); sun.position.copy(sun.target.position).addScaledVector(SUN, 200); sun.target.updateMatrixWorld();
   /* while the caddie card covers the bottom of the screen, slide the picture up so the hole shows above it */
-  { const cd = $('card'), on = mode === 'aim' && S && !S.putt && !cd.classList.contains('hide'), tgt = on ? Math.min(cd.offsetHeight*.55, Hh*.32) : 0; VOFF += (tgt - VOFF)*Math.min(1, dt*5);
-    if (VOFF > .5) cam.setViewOffset(W, Hh, 0, VOFF, W, Hh); else if (cam.view && cam.view.enabled) cam.clearViewOffset(); }
+  { const cd = $('card'), on = !LANDQ.matches && mode === 'aim' && S && !S.putt && !cd.classList.contains('hide'), tgt = on ? Math.min(cd.offsetHeight*.55, Hh*.32) : 0; VOFF += (tgt - VOFF)*Math.min(1, dt*5); const hx = landTick(PAUSED ? .016 : dt);
+    if (VOFF > .5 || hx > .5) cam.setViewOffset(W, Hh, -hx, VOFF, W, Hh); else if (cam.view && cam.view.enabled) cam.clearViewOffset(); }
   reflTick();
   /* low graphics: draw straight to the screen (no post effects, no extra anti-alias buffer) and refresh shadows every third frame */
   ballOnMesh(); handsTick(); remyTick();
