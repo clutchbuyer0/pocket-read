@@ -1653,7 +1653,7 @@ function shareTxt(){ const {t} = toPar(), tot = ROUND.scores.reduce((a, b) => a 
 
 /* ======================= UI ======================= */
 function hud(){ if (!H) return; if (ROUND && ROUND.lg){ const L = ROUND.lg, R = RIVALS[L.ri]; $('hHole').textContent = 'vs ' + R.n.split(' ')[0]; $('hPar').textContent = `${lgKindTxt(R)} · Hole ${H.num} · ${H.yards} yds`; $('hTot').textContent = L.turn === 'riv' ? R.n.split(' ')[0] : 'You'; $('hThru').textContent = R.kind === 'match' ? (L.up === 0 ? 'All square' : `${L.up > 0 ? 'You' : R.n.split(' ')[0]} ${Math.abs(L.up)} up`) : `Ball ${Math.min(Math.floor(L.k/2) + 1, lgAttempts())} of ${lgAttempts()}`; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = S ? LIE[S.tee ? 5 : H.lie(S.ball[0], S.ball[2])] : ''; return; }
-  if (ROUND && ROUND.hio){ const b = hioBest(ROUND); $('hHole').textContent = ROUND.practice ? 'Practice' : 'Ace Challenge'; $('hPar').textContent = `Hole ${H.num} · Par 3 · ${H.yards} yds`; $('hTot').textContent = b == null ? '–' : hioDist(b); $('hThru').textContent = `Ball ${Math.min(ROUND.balls + (mode === 'flight' ? 0 : 1), HIO_BALLS)} of ${HIO_BALLS}`; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = 'Tee'; return; }
+  if (ROUND && ROUND.hio){ const b = hioBest(ROUND); $('hHole').textContent = ROUND.nb ? 'Closest wins' : ROUND.practice ? 'Practice' : 'Ace Challenge'; $('hPar').textContent = `Hole ${H.num} · Par 3 · ${H.yards} yds`; $('hTot').textContent = b == null ? '–' : hioDist(b); $('hThru').textContent = `Ball ${Math.min(ROUND.balls + (mode === 'flight' ? 0 : 1), HIO_BALLS)} of ${HIO_BALLS}`; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = 'Tee'; return; }
   if (ROUND && ROUND.range){ $('hHole').textContent = 'Practice range'; $('hPar').textContent = `Ball ${(ROUND.balls || 0) + 1}`; $('hTot').textContent = '–'; $('hThru').textContent = 'Range'; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = 'Mat'; return; }
   $('hHole').textContent = `Hole ${H.num}`; $('hPar').textContent = `Par ${H.par} · ${H.yards} yds`; const {t, n} = toPar(); $('hTot').textContent = parTxt(t); $('hThru').textContent = `Thru ${n}` + (ROUND?.career && n ? ' · ' + posTxt(carLive()) : '');
   $('hShot').textContent = mode === 'holed' ? 'Holed' : `Shot ${S ? S.strokes + (mode === 'flight' ? 0 : 1) : 1}`; $('hLie').textContent = S ? LIE[S.tee ? 5 : H.lie(S.ball[0], S.ball[2])] : ''; }
@@ -3281,10 +3281,10 @@ function hioMenuTxt(){ const day = hioDay(), b = $('bHio'); if (!b) return; cons
 const firstTime = (() => { try { return !store.get('onboarded2', false) && !Object.keys(localStorage).some(k => k.startsWith('pocketread.golf.') && !/\.(gfx|mute|talk)$/.test(k)); } catch(e){ return false; } })();
 let coachStep = 0;
 function coach(txt){ const el = $('coach'); if (!txt){ el.classList.add('hide'); return; } el.innerHTML = `<i>Tip ${coachStep}/2</i><span>${txt}</span>`; el.classList.remove('hide'); }
-function coachTick(){ if (!ROUND || !ROUND.hio || !ROUND.coach) return; if (mode === 'aim' && coachStep === 0){ coachStep = 1; coach('Your caddie already picked the club and the line for the wind. Tap <b>Address the ball</b> when you’re ready.'); }
+let coachTick = function(){ if (!ROUND || !ROUND.hio || !ROUND.coach) return; if (mode === 'aim' && coachStep === 0){ coachStep = 1; coach('Your caddie already picked the club and the line for the wind. Tap <b>Address the ball</b> when you’re ready.'); }
   else if (mode === 'address' && coachStep <= 1){ coachStep = 2; coach(swingMode === 'meter' ? 'Tap to start, tap at the top, then tap again right on the <b>yellow mark</b>. Smooth and even goes straight.' : swingMode === 'hold' ? 'Hold to swing back, let go right at the <b>yellow mark</b>. Smooth and even goes straight.' : 'Pull your thumb <b>down</b> to the yellow mark, then push straight <b>up</b> in one smooth move. Straight up goes straight.'); }
-  else if ((mode === 'flight' || mode === 'roll') && coachStep === 2){ coachStep = 3; coach(null); ROUND.coach = false; } }
-setInterval(coachTick, 300);
+  else if ((mode === 'flight' || mode === 'roll') && coachStep === 2){ coachStep = 3; coach(null); ROUND.coach = false; } };
+setInterval(() => coachTick(), 300);
 window.__hio = {startHio, hioEnd, hioShareTxt, hioToday, get HIO(){ return HIO; }, HIO_P3, firstTime};
 function hioWelcome(){ mode = 'menu'; camMode = 'menu'; $('menu').classList.add('hide'); $('hud').classList.add('hide'); hideCard(); aimVis(false); const T = hioToday(), C = COURSES[T.course];
   $('hwHole').textContent = `${C.short || C.n} · hole ${T.hi + 1} · ${Math.round(C.holes[T.hi][1])} yds · par 3`; $('hioW').classList.remove('hide'); }
@@ -3584,7 +3584,7 @@ addEventListener('keydown', e => {
     if (k === 'ArrowLeft' || k === 'a') return kbAim(-1); if (k === 'ArrowRight' || k === 'd') return kbAim(1);
     if (k === 'ArrowUp' || k === 'w') return S.putt ? kbStep('paces', 1) : kbStep('clubs', -1);
     if (k === 'ArrowDown' || k === 's') return S.putt ? kbStep('paces', -1) : kbStep('clubs', 1);
-    if (k === 'b') return openBook(); if (k === 'r') return rfOpen(); return; }
+    if (window.__nbHidden && __nbHidden(k)) return; if (k === 'b') return openBook(); if (k === 'r') return rfOpen(); return; }
   if (mode === 'address' && k === ' '){ ac(); if (swingMode === 'meter') return meterDown(kev); if (swingMode === 'hold') return holdDown(kev); return autoStart(); }
 }, true);
 addEventListener('keyup', e => { if (typing(e.target)) return; if (e.key === ' ' && mode === 'address' && !openScreen()){ e.preventDefault(); if (swingMode === 'hold') holdUp(kev); else if (swingMode === 'swipe') autoRelease(); } }, true);
@@ -3607,6 +3607,48 @@ document.addEventListener('visibilitychange', () => {
   else { last = performance.now(); try { if (AC && AC.state === 'suspended') AC.resume(); } catch(e){} } });
 window.addEventListener('blur', () => { /* a lost focus mid-swing (e.g. alt-tab with Space held) drops the swing back to the bag */ if (mode === 'address' && SWG.ph !== 'addr') leaveAddress(); });
 window.__audio = () => AC ? AC.state : 'none';
+
+/* ======================= a new player's first 30 seconds =======================
+   First visit: one tap on Play puts them on the shortest par 3 in the challenge, on Easy, with the club and the line picked.
+   The card shows only the distance; the one hint is how to swing. Wind, elevation, lie, the yardage book and the
+   rangefinder come back one per ball from ball 3 (the count carries into Try again). It is a practice ball set: today's
+   real challenge stays fresh for later. After 5 balls: the closest one, a big Try again, and the full menu. */
+const NB_ITEMS = [['nbW', 'Wind', '#card .info > div:nth-child(2)'], ['nbE', 'Elevation', '#card .info > div:nth-child(3)'], ['nbL', 'Lie', '#card .info > div:nth-child(4)'], ['nbB', 'Yardage book', '#bBook'], ['nbR', 'Rangefinder', '#bRF']];
+const NB_HOLE = (() => { let best = null; for (const [k, i] of HIO_P3){ const y = COURSES[k].holes[i][1]; if (!best || y < best[2]) best = [k, i, y]; } return best; })();
+let NB = null; /* {prevDiff} while a first-time round is on */
+const nbOn = () => !!(NB && ROUND && ROUND.hio && ROUND.nb);
+function nbReveal(announce){ const n = store.get('nbBalls', 0), B = document.body; let fresh = null;
+  NB_ITEMS.forEach(([cls, name, sel], i) => { const show = n >= 2 + i; if (show && !B.classList.contains(cls)){ B.classList.add(cls); if (announce) fresh = [name, sel]; } });
+  if (fresh){ const el = document.querySelector(fresh[1]); if (el){ el.classList.remove('nbNew'); void el.offsetWidth; el.classList.add('nbNew'); setTimeout(() => el.classList.remove('nbNew'), 4200); }
+    setTimeout(() => callout('New: ' + fresh[0], fresh[0] === 'Wind' ? 'Your caddie already aims for it' : fresh[0] === 'Yardage book' || fresh[0] === 'Rangefinder' ? 'Tap it any time to look closer' : 'Shown on your card from now on', 'gold'), 1400); } }
+function nbClear(){ document.body.classList.remove('nb', ...NB_ITEMS.map(x => x[0])); if (NB){ diff = NB.prevDiff; NB = null; } }
+function startNb(){ nbClear(); NB = {prevDiff:diff}; diff = 'easy'; document.body.classList.add('nb'); nbReveal(false);
+  startHio(true); ROUND.nb = true; ROUND.course = NB_HOLE[0]; ROUND.holeIdx = [NB_HOLE[1]]; ROUND.windBase = Math.min(ROUND.windBase, 6); startHole(0);
+  /* no fly-over: straight to the tee */
+  const skip = () => { if (mode === 'intro') endIntro(); else if (mode !== 'aim') setTimeout(skip, 120); }; setTimeout(skip, 150); }
+/* count each ball as it is hit, and bring in the next card item for the ball after */
+{ const f0 = hioFinish; hioFinish = function(res){ if (nbOn()) store.set('nbBalls', store.get('nbBalls', 0) + 1); return f0(res); }; }
+{ const f0 = hioFresh; hioFresh = function(){ const r = f0(); if (nbOn()) nbReveal(true); return r; }; }
+/* the results: closest ball, Try again, full menu */
+{ const f0 = hioEnd; hioEnd = function(){ const nb = nbOn(), R = ROUND; const r = f0(); document.body.classList.toggle('nbEnd', nb);
+    if (nb){ const best = hioBest(R); $('hioT').textContent = best === 0 ? 'HOLE IN ONE!' : best != null && best < 3 ? 'Great shot!' : 'Nice hitting!';
+      $('hioS').textContent = `Five balls · ${Math.round(NB_HOLE[2])}-yard par 3`; $('hioAgain').textContent = 'Try again'; $('hioMenu').textContent = 'Full menu'; }
+    else { $('hioAgain').textContent = 'Practice this hole'; $('hioMenu').textContent = 'Menu'; }
+    return r; }; }
+{ const a0 = $('hioAgain').onclick, m0 = $('hioMenu').onclick;
+  $('hioAgain').onclick = () => { if (document.body.classList.contains('nbEnd')){ document.body.classList.remove('nbEnd'); $('hioM').classList.add('hide'); startNb(); } else a0(); };
+  $('hioMenu').onclick = () => { document.body.classList.remove('nbEnd'); nbClear(); m0(); }; }
+/* the one hint: how to swing, shown only once he is over the ball */
+coachTick = function(){ if (!nbOn()) return; const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
+  if (mode === 'address' && SWG.ph === 'addr' && store.get('nbBalls', 0) < 2){ const t = swingMode === 'meter' ? 'Tap to start, tap at the top, then tap right on the <b>yellow mark</b>.' : swingMode === 'hold' ? 'Hold to swing back and let go at the <b>yellow mark</b>.' : fine ? 'Drag the mouse <b>down</b> to the yellow mark, then straight <b>up</b>. Or hold <b>Space</b>.' : 'Pull your thumb <b>down</b> to the yellow mark, then push straight <b>up</b>.';
+    $('coach').innerHTML = `<i>How to swing</i><span>${t}</span>`; $('coach').classList.remove('hide'); }
+  else $('coach').classList.add('hide'); };
+/* quitting a first round from pause puts the normal game back */
+{ const q0 = $('pQuit').onclick; $('pQuit').onclick = e => { if (nbOn()){ store.set('onboarded2', true); nbClear(); } return q0 && q0(e); }; }
+/* keyboard shortcuts respect what is hidden */
+window.__nbHidden = k => nbOn() && ((k === 'b' && !document.body.classList.contains('nbB')) || (k === 'r' && !document.body.classList.contains('nbR')));
+$('hwGo').onclick = () => { $('hioW').classList.add('hide'); startNb(); };
+window.__nb = {startNb, NB_HOLE, get on(){ return nbOn(); }};
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
