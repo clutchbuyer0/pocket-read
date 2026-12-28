@@ -1096,8 +1096,8 @@ const hemiL = scene.children.find(o => o.isHemisphereLight), WX0h = hemiL ? hemi
 const WXS = {
   clear:{n:'Clear'},
   overcast:{n:'Overcast', grey:.7, greyK:.9, sunI:1.1, hemi:.5, envI:.7, exp:.8, fog:'#9aa4aa', fogD:.0007, tu:10, ra:1.6, mc:.01, cc:.8, cd:.7},
-  evening:{n:'Evening', sun:[.72, .14, -.68], sunC:'#ffb27a', sunI:3.6, hemi:.45, envI:.65, exp:1.08, fog:'#c7a993', fogD:.0006, tu:4.5, ra:2.6, mc:.004, cc:.35, cd:.45},
-  golden:{n:'Golden hour', sun:[.82, .085, -.57], sunC:'#ffc488', sunI:4.4, hemi:.42, envI:.6, exp:1.12, fog:'#e3b98e', fogD:.00055, tu:3.5, ra:2.2, mc:.0045, cc:.25, cd:.4},
+  evening:{n:'Evening', sun:[.7, .2, -.68], sunC:'#ffb985', sunI:3.6, hemi:.65, envI:.8, exp:1.14, fog:'#c7a993', fogD:.0006, tu:4.5, ra:2.6, mc:.004, cc:.35, cd:.45},
+  golden:{n:'Golden hour', sun:[.8, .2, -.56], sunC:'#ffc994', sunI:4.2, hemi:.7, envI:.85, exp:1.2, fog:'#e3b98e', fogD:.00055, tu:3.5, ra:2.2, mc:.0045, cc:.25, cd:.4},
   rain:{n:'Rain', grey:.85, greyK:.75, sunI:.45, hemi:.4, envI:.45, exp:.62, fog:'#7d868c', fogD:.00105, tu:14, ra:1.8, mc:.012, cc:.85, cd:.8, wet:1}};
 TU.uWet = {value:0};
 /* grey the sky down on dull days (the sky model alone stays too blue and pink) */
