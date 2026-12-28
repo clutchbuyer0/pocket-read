@@ -1452,7 +1452,7 @@ function lieFactor(lie, club, distToPin){
 }
 function stockCarry(club, sw){ return club.c*sw.p; }
 const curSpec = () => shotSpec(S.swing, S.height);
-function prepareShot(){ REACT = null;
+function prepareShot(){ REACT = null; setTimeout(moodUI, 0);
   setTreeLOD([[S.ball[0], S.ball[2], 70], [H.pin[0], H.pin[1], 45]]);
   setTimeout(saveRound, 0); mode = 'aim'; camMode = 'caddie'; look.yaw = look.pitch = 0;
   const B = S.ball, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
@@ -1514,7 +1514,7 @@ function hit(M){
   const r = rngF((ROUND.seed ^ (ROUND.hole*977 + S.strokes*131 + 7)) >>> 0), B = S.ball, T = shotDir(), c = S.club, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
   const Gd = easeGrade(grade(M)), onMark = Math.abs(M.p - targetP()) <= .04, clean = Math.abs(M.path) < .03 && (Gd.tempo === 'Perfect' || Gd.tempo === 'Good');
   /* a clean swing should be rewarded: random scatter shrinks a lot when power, tempo and path are all good (the player's skill still matters, just less) */
-  const ezP = diff === 'easy' && clean && onMark, qS = ezP ? .12 : clean && onMark ? .4 : clean || onMark ? .7 : 1, kS = (ROUND.kS || 1)*DF().kS*qS; let v, o;
+  const ezP = diff === 'easy' && clean && onMark, qS = ezP ? .12 : clean && onMark ? .4 : clean || onMark ? .7 : 1, kS = (ROUND.kS || 1)*DF().kS*qS*carMoodK(); let v, o;
   const wv = H.wind.v, wn = ezP ? .25 : 1, gust = 1 + gauss(r)*.12*wn, wd = (gauss(r))*.12*wn, cw = Math.cos(wd), sw2 = Math.sin(wd), wind = [(wv[0]*cw - wv[1]*sw2)*gust, (wv[0]*sw2 + wv[1]*cw)*gust];
   if (S.putt){
     const dec = SURF[H.lie(B[0], B[2])].dec;
@@ -1527,7 +1527,7 @@ function hit(M){
   } else {
     const sw = curSpec(), shp = S.shape || SHAPES[0], lf = lieFactor(S.lie, c, dPin), base = speedFor(c, sw)/Math.pow(sw.p, .82), mis = r() < .02*kS + Math.max(0, M.p - 1)*.25 + Math.abs(Gd.te)*.03;
     const pw = M.p <= sw.p ? Math.pow(Math.max(.05, M.p), .82) : Math.pow(sw.p, .82)*(1 + (M.p/sw.p - 1)*.32), over = 1 + Math.max(0, M.p - 1)*5;
-    const sp = base*pw*Math.pow(lf.c, .78)*(1 + gauss(r)*c.sd*.2*lf.sd*over*kS)*(mis ? .86 : 1)*(Gd.slow ? .95 : 1);
+    const sp = base*pw*carMoodP()*Math.pow(lf.c, .78)*(1 + gauss(r)*c.sd*.2*lf.sd*over*kS)*(mis ? .86 : 1)*(Gd.slow ? .95 : 1);
     const la = (c.la + (sw.la || 0) + lf.la + gauss(r)*.8*kS + (mis ? -3 : 0) + (1 - Math.min(1, M.p))*3)*Math.PI/180;
     const rpm0 = shotRpm(c, sw)*lf.sp, shA = shp.t ? shapeAim(base*Math.pow(sw.p, .82)*Math.pow(lf.c, .78), (c.la + (sw.la || 0) + lf.la)*Math.PI/180, rpm0, shp.t) : [0], yawOff = shA[0] + windYaw() + M.path*.42 - Gd.te*.025 + gauss(r)*c.sd*.15*lf.sd*over*kS + (mis ? (r() < .5 ? -1 : 1)*.04 : 0), cy = Math.cos(yawOff), sy = Math.sin(yawOff), dx = T[0]*cy - T[1]*sy, dz = T[0]*sy + T[1]*cy;
     v = [dx*Math.cos(la)*sp, Math.sin(la)*sp, dz*Math.cos(la)*sp];
@@ -1550,7 +1550,7 @@ let role = store.get('role', 'both');
 function enterAddress(){ if (mode !== 'aim') return; mode = 'address'; hideCard(); Object.assign(SWG, {ph:'addr', p:0, x:0, pts:[], auto:null, m:null, h:null, armT:performance.now() + 600});
   if (role === 'caddie'){ /* the golfer swings on his own: his own feel for the number, his own tempo */
     const g = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random()); };
-    setTimeout(() => { if (mode !== 'address') return; autoStart(); const kS = ROUND.kS || 1; SWG.auto.target = targetP()*(1 + g()*(S.putt ? .035 : .025)*kS); SWG.auto.npc = {tb:.8*(1 + g()*.08), td:.27*(1 + g()*.12), path:g()*(S.putt ? .03 : .045)*kS}; }, 900); return; }
+    setTimeout(() => { if (mode !== 'address') return; autoStart(); const kS = (ROUND.kS || 1)*carMoodK(); SWG.auto.target = targetP()*(1 + g()*(S.putt ? .035 : .025)*kS); SWG.auto.npc = {tb:.8*(1 + g()*.08), td:.27*(1 + g()*.12), path:g()*(S.putt ? .03 : .045)*kS}; }, 900); return; }
   $('pad').classList.remove('hide'); padLayout(); }
 function leaveAddress(){ if (mode !== 'address') return; $('pad').classList.add('hide'); mode = 'aim'; showCard(); aimVis(true); }
 let FULL = 220, padTop = 200;
@@ -2019,14 +2019,50 @@ const FN = ['Danny', 'Marcus', 'Jake', 'Luis', 'Tommy', 'Ryan', 'Cole', 'Andre',
 const LN = ['Ruiz', 'Hale', 'Moreno', 'Okafor', 'Lindqvist', 'Brandt', 'Castillo', 'Whitaker', 'Nakamura', 'Doyle', 'Petrov', 'Sullivan', 'Achebe', 'Fontaine', 'Reyes', 'Holt', 'Kowalski', 'Ashford', 'Mendez', 'Park', 'Larsen', 'Duarte', 'Keane', 'Novak', 'Osei', 'Barrett', 'Thorne', 'Valdez', 'Ellison', 'Kirby', 'Sato', 'Marsh', 'Fischer', 'Ibarra', 'Quinlan', 'Rhodes', 'Strand', 'Torres', 'Underwood', 'Vance'];
 const PAY = (() => { const a = [18, 10.9, 6.8, 4.8, 4, 3.6, 3.35, 3.1, 2.9, 2.7, 2.5, 2.3, 2.1, 1.9, 1.8, 1.7, 1.6, 1.5, 1.4, 1.3, 1.2, 1.12, 1.04, .96, .88, .8, .77, .74, .71, .68]; for (let i=30;i<70;i++) a.push(Math.max(.2, .66 - (i - 30)*.012)); return a; })();
 const money = v => '$' + Math.round(v).toLocaleString('en-US');
-let CAR = store.get('career', null);
+/* ---- personality and mood ----
+   Every player has a personality; your player also has a mood (-1 rattled .. 0 calm .. +1 on fire). Mood moves with his
+   shots and holes, the way his personality says, and changes his shots: confident means tighter, upset means wilder.
+   up/dn: how far good/bad golf moves him · back: how fast he settles each hole · eff: how much mood changes his shots
+   press: how much the lead and the final holes get to him · var: how streaky he is (the field) · trust: how much your calls matter */
+const PERS = {
+  steady:{n:'Steady', d:'Even-keeled. Good holes and bad holes barely move him.', up:.6, dn:.5, back:.35, eff:.7, press:.7, var:.85},
+  fiery:{n:'Fiery', d:'Plays on emotion. Hot streaks run hot, and when he is angry he swings harder and sprays it.', up:1.3, dn:1.6, back:.15, eff:1.3, press:1, var:1.2, hot:1},
+  nervy:{n:'Nervy', d:'Talented, but tightens up near the lead and down the stretch.', up:.9, dn:1.1, back:.25, eff:1, press:1.9, var:1, nervy:1},
+  grinder:{n:'Grinder', d:'Never gives up. Shakes off a bad hole fast.', up:.8, dn:.9, back:.5, eff:.9, press:.8, var:.9},
+  showman:{n:'Showman', d:'Feeds off the crowd. Birdies and big shots light him up.', up:1.6, dn:1, back:.2, eff:1.1, press:.6, var:1.15},
+  thinker:{n:'Thinker', d:'Lives by the plan. Your good calls calm him, bad ones rattle him.', up:.8, dn:1.1, back:.3, eff:1, press:1, var:.95, trust:1.6}};
+const PERS_KEYS = Object.keys(PERS);
+const persOf = name => PERS_KEYS[hashS('pers' + name) % PERS_KEYS.length];
+const persP = () => PERS[(CAR && CAR.player.pers) || 'steady'];
+const moodLbl = m => m >= .55 ? 'On fire' : m >= .2 ? 'Confident' : m > -.2 ? 'Calm' : m > -.55 ? 'Frustrated' : 'Rattled';
+const moodCol = m => m >= .2 ? '#5fd38a' : m > -.2 ? '#e8e3c8' : m > -.55 ? '#f0a54a' : '#ef5a4f';
+/* old saves: give the player a personality and a calm mood */
+function carMigrate(){ if (!CAR) return; const P = CAR.player; if (!P.pers) P.pers = persOf(P.name); if (P.mood == null) P.mood = 0; for (const o of CAR.offers || []) if (!o.pers) o.pers = persOf(o.name); }
+function moodShift(x, trusty){ const C = ROUND?.career; if (!C) return; const P = persP(), t = clamp(C.trust, 0, 100)/100;
+  let d = x >= 0 ? x*P.up : x*P.dn*lerp(1.25, .7, t); if (trusty && P.trust) d *= P.trust; C.mood = clamp((C.mood || 0) + d, -1, 1); moodUI(); }
+/* pressure: the final round, near the top, and the last few holes */
+function carPressure(){ const C = ROUND?.career; if (!C) return 0; if (ROUND.po) return 1; const last = C.rnd == null || C.rnd === (C.rounds || 1) - 1; if (!last) return 0;
+  const pos = C.lastPos || 99, late = ROUND.hole >= ROUND.pars.length - 4; return pos <= 3 ? (late ? 1 : .6) : pos <= 8 ? (late ? .6 : .3) : 0; }
+/* what his mood does to the shot: a spread multiplier and a power multiplier */
+function carMoodK(){ const C = ROUND?.career; if (!C) return 1; const P = persP(), m = C.mood || 0;
+  return (1 + (m < 0 ? -m*.55 : -m*.22)*P.eff)*(1 + carPressure()*.14*P.press); }
+function carMoodP(){ const C = ROUND?.career; if (!C) return 1; const P = persP(), m = C.mood || 0; return 1 + (P.hot && m < -.2 ? -m*.035 : 0) + (m > .3 ? m*.008 : 0); }
+/* the caddie's word: once a hole, talk him down (or fire him up) */
+function moodTalk(){ const C = ROUND?.career; if (!C || C.talked === ROUND.hole) return; C.talked = ROUND.hole; const P = persP(), m = C.mood || 0, t = clamp(C.trust, 0, 100)/100;
+  const k = (.25 + t*.45)*(P.trust ? 1.2 : 1); C.mood = m < 0 ? m*(1 - k) : clamp(m + .06*k, -1, 1);
+  C.talkMsg = m < -.2 ? (t > .5 ? 'He takes a breath. Back to the plan.' : 'He nods, but he is still hot.') : m > .3 ? 'Keep doing what you are doing.' : 'He is in a good place.'; moodUI(); }
+function moodUI(){ const el = $('moodRow'); if (!el) return; const C = ROUND?.career; if (!C || !CAR){ el.classList.add('hide'); return; } const P = persP(), m = C.mood || 0, pr = carPressure();
+  el.classList.remove('hide'); el.innerHTML = `<i style="background:${moodCol(m)}"></i><span><b>${moodLbl(m)}</b> · ${P.n}${pr >= .6 ? ' · <em>feeling the pressure</em>' : ''}${C.talkMsg && C.talked === ROUND.hole ? ` · ${C.talkMsg}` : ''}</span>`
+    + `<button id="moodTalk" type="button" ${C.talked === ROUND.hole ? 'disabled' : ''}>Talk to him</button>`;
+  $('moodTalk').onclick = moodTalk; }
+let CAR = store.get('career', null); carMigrate();
 function carSave(){ store.set('career', CAR); }
 function nameGen(r){ return FN[Math.floor(r()*FN.length)] + ' ' + LN[Math.floor(r()*LN.length)]; }
 function tourField(tier, season, seed){ const T = TIERS[tier], r = rngF(hashS('field' + seed + tier + season)), used = new Set(), F = [];
   while (F.length < T.field - 1){ const n = nameGen(r); if (used.has(n) || n === CAR?.player.name) continue; used.add(n); F.push({n, sk:clamp(T.sk + gauss(r)*5.5, 35, 94)}); } return F; }
 function carNew(){ const seed = (Math.random()*4294967295) >>> 0, r = rngF(seed);
-  CAR = {v:1, seed, season:1, tier:0, ev:0, bank:0, rep:5, wins:0, player:{name:nameGen(r), sk:54, trust:55}, list:{}, hist:[], offers:[], field:null, msg:'Your first bag: a young pro grinding on the mini-tour. Keep him out of trouble and get him paid.'};
-  carSeason(); carSave(); }
+  CAR = {v:1, seed, season:1, tier:0, ev:0, bank:0, rep:5, wins:0, player:{name:'', sk:54, trust:55, mood:0}, list:{}, hist:[], offers:[], field:null, msg:'Your first bag: a young pro grinding on the mini-tour. Keep him out of trouble and get him paid.'};
+  CAR.player.name = nameGen(r); CAR.player.pers = persOf(CAR.player.name); carSeason(); carSave(); }
 function carSeason(){ CAR.ev = 0; CAR.list = {}; CAR.field = tourField(CAR.tier, CAR.season, CAR.seed); for (const f of CAR.field) CAR.list[f.n] = 0; CAR.list[CAR.player.name] = 0;
   const r = rngF(hashS('ev' + CAR.seed + CAR.season + CAR.tier)), names = [...EVN[CAR.tier]];
   if (CAR.tier === 3){ const maj = names.pop(); for (let i=names.length-1;i>0;i--){ const j = Math.floor(r()*(i + 1)); [names[i], names[j]] = [names[j], names[i]]; } names.push(maj); }
@@ -2035,7 +2071,7 @@ function carSeason(){ CAR.ev = 0; CAR.list = {}; CAR.field = tourField(CAR.tier,
 const carEvent = () => ({name:CAR.events[CAR.ev], major:CAR.tier === 3 && CAR.ev === TIERS[3].events - 1, purse:TIERS[CAR.tier].purse*(CAR.tier === 3 && CAR.ev === TIERS[3].events - 1 ? 2.2 : 1)});
 /* the field's scores for this event, decided by the event seed and each player's skill */
 function carFieldScores(holes, seed){ const r = rngF(seed ^ 0x9e3779b9), k = holes/18, diff = TIERS[CAR.tier].wind*.6 + TIERS[CAR.tier].len*2 - 2.6;
-  return CAR.field.map(f => ({n:f.n, sk:f.sk, s:Math.round(((66.5 - f.sk)*.12 + diff)*k + gauss(r)*2.7*Math.sqrt(k))})); }
+  return CAR.field.map(f => ({n:f.n, sk:f.sk, s:Math.round(((66.5 - f.sk)*.12 + diff)*k + gauss(r)*2.7*Math.sqrt(k)*PERS[persOf(f.n)].var)})); }
 function carStanding(you, fs){ const all = [...fs.map(f => f.s), you].sort((a, b) => a - b), p = all.indexOf(you) + 1, n = all.filter(x => x === you).length; return {p, tied:n > 1}; }
 /* live position during the round: the field's scores pro-rated to the holes played */
 function carLive(){ const C = ROUND?.career; if (!C) return null; const n = ROUND.scores.filter(s => s != null).length, N = ROUND.pars.length; if (!n) return null;
@@ -2043,25 +2079,27 @@ function carLive(){ const C = ROUND?.career; if (!C) return null; const n = ROUN
   const part = C.fs.map(f => ({s:(f.t0 || 0) + Math.round(f.s*n/N + (f.jit || 0)*(1 - n/N))})); return carStanding((C.you0 || 0) + you, part); }
 const posTxt = st => st ? (st.tied ? 'T' : '') + st.p : '';
 /* trust moves with every shot you call */
-function carShot(kind){ const C = ROUND?.career; if (!C) return; const dt = {close:2, green:1, fairway:.6, fringe:.3, water:-3, ob:-3, trees:-1.5, bunker:-1, deep:-1.2, rough:-.4, lip:0, short:-.3}[kind] || 0; C.trust += dt; }
+function carShot(kind){ const C = ROUND?.career; if (!C) return; const dt = {close:2, green:1, fairway:.6, fringe:.3, water:-3, ob:-3, trees:-1.5, bunker:-1, deep:-1.2, rough:-.4, lip:0, short:-.3}[kind] || 0; C.trust += dt;
+  moodShift({close:.22, green:.08, fairway:.05, fringe:0, water:-.35, ob:-.4, trees:-.15, bunker:-.1, deep:-.15, rough:-.04, lip:-.08, short:-.05}[kind] || 0, true); }
 function carHole(d){ const C = ROUND?.career; if (!C) return; C.trust += d <= -2 ? 3 : d === -1 ? 1.5 : d === 0 ? .3 : d === 1 ? -.6 : -1.5;
+  moodShift(d <= -2 ? .35 : d === -1 ? .18 : d === 0 ? .02 : d === 1 ? -.15 : -.3); C.mood *= 1 - persP().back*.5;
   const st = carLive(); if (st){ const prev = C.lastPos; C.lastPos = st.p; if (!prev || st.p !== prev || Math.random() < .35) TALK.pos(st.p, st.tied, prev); } }
 /* ---- multi-round events: CAR.evt keeps the event between rounds (totals, the cut, the course), saved with the career ---- */
 const evKey = () => CAR.season + '/' + CAR.tier + '/' + CAR.ev;
 const evRounds = () => TIERS[CAR.tier].rounds || 1;
 function carEvtNew(){ const T = TIERS[CAR.tier], E = carEvent(), seed = hashS('car' + CAR.seed + '/' + CAR.season + '/' + CAR.tier + '/' + CAR.ev), tot = {};
   for (const f of CAR.field) tot[f.n] = 0;
-  CAR.evt = {key:evKey(), name:E.name, rounds:T.rounds || 1, cutAfter:T.cutAfter || 0, cutTop:T.cutTop || 999, rnd:0, holes:nHoles, seed, tot, you:0, yr:[], made:null, cut:null, out:[], trust:CAR.player.trust, trust0:CAR.player.trust,
+  CAR.evt = {key:evKey(), name:E.name, rounds:T.rounds || 1, cutAfter:T.cutAfter || 0, cutTop:T.cutTop || 999, rnd:0, holes:nHoles, seed, tot, you:0, yr:[], made:null, cut:null, out:[], trust:CAR.player.trust, trust0:CAR.player.trust, mood:CAR.player.mood || 0,
     course:E.major ? 'magnolia' : COURSE_KEYS[(CAR.ev*3 + CAR.tier + CAR.season) % COURSE_KEYS.length]};
   return CAR.evt; }
 /* one round's scores for the field still playing */
 function carRoundField(V, k){ const seed = k ? hashS(V.seed + '/r' + k) : V.seed, all = carFieldScores(V.holes, seed), r = rngF(seed);
-  return all.filter(f => !V.out.includes(f.n)).map(f => ({...f, jit:gauss(r)*1.2, t0:V.tot[f.n] || 0})); }
+  return all.filter(f => !V.out.includes(f.n)).map(f => ({...f, jit:gauss(r)*1.2, t0:V.tot[f.n] || 0, s:f.s + (k === V.rounds - 1 && k > 0 && PERS[persOf(f.n)].nervy ? Math.round(r()*1.8*V.holes/18) : 0)})); }
 function carStartEvent(){ const T = TIERS[CAR.tier], E = carEvent(); let V = CAR.evt; if (!V || V.key !== evKey()) V = carEvtNew();
   const k = V.rnd, seed = k ? hashS(V.seed + '/r' + k) : V.seed, r = rngF(seed); r();
   const fs = carRoundField(V, k);
   ROUND = {daily:false, seed, pars:roundPars(r, V.holes), scores:[], hole:0, date:today(), windBase:(4 + r()*10)*T.wind, windDir:r()*Math.PI*2, good:0, lenMul:T.len*(E.major ? 1.03 : 1),
-    kS:lerp(1.65, .7, CAR.player.sk/100), career:{tier:CAR.tier, major:E.major, name:E.name, key:V.key, rnd:k, rounds:V.rounds, you0:V.you, fs, trust:V.trust, trust0:V.trust0, lastPos:null}};
+    kS:lerp(1.65, .7, CAR.player.sk/100), career:{tier:CAR.tier, major:E.major, name:E.name, key:V.key, rnd:k, rounds:V.rounds, you0:V.you, fs, trust:V.trust, trust0:V.trust0, lastPos:null, mood:(V.mood || 0)*(k ? .6 : 1)}};
   useCourse(ROUND, V.course); carSave();
   $('career').classList.add('hide'); $('menu').classList.add('hide'); startHole(0); }
 /* standings by total: made-cut players first, missed-cut after */
@@ -2075,7 +2113,7 @@ function carCut(V){ const B = [...CAR.field.filter(f => !V.out.includes(f.n)).ma
 function carRoundDone(){ const C = ROUND.career; let you = 0; ROUND.scores.forEach((s, i) => you += s - ROUND.pars[i]);
   if (C.rnd == null) return carFinishLegacy();
   const V = CAR.evt;
-  if (!C.applied){ C.applied = 1; for (const f of C.fs) V.tot[f.n] = (V.tot[f.n] || 0) + f.s; V.you += you; V.yr.push(you); V.rnd = C.rnd + 1; V.trust = C.trust;
+  if (!C.applied){ C.applied = 1; for (const f of C.fs) V.tot[f.n] = (V.tot[f.n] || 0) + f.s; V.you += you; V.yr.push(you); V.rnd = C.rnd + 1; V.trust = C.trust; V.mood = C.mood || 0;
     if (V.cutAfter && V.rnd === V.cutAfter && V.made == null) carCut(V);
     if (V.made === false){ /* the rest of the field plays on without you */ while (V.rnd < V.rounds){ for (const f of carRoundField(V, V.rnd)) V.tot[f.n] += f.s; V.rnd++; } }
     carSave(); }
@@ -2116,7 +2154,7 @@ function carFinish(V){ const C = ROUND.career, T = TIERS[CAR.tier], E = carEvent
   const dRep = mc ? 0 : win ? 10 : pos <= 5 ? 5 : pos <= 10 ? 3 : pos <= 25 ? 1 : 0; CAR.rep = clamp(CAR.rep + dRep, 0, 100); CAR.bank += earn; if (win) CAR.wins++;
   CAR.player.trust = Math.round(trust); if (!mc && trust > 65 && pos <= board.length/2) CAR.player.sk = Math.min(92, CAR.player.sk + .6);
   CAR.hist.push({s:CAR.season, t:CAR.tier, e:E.name, pos:mc ? 'MC' : (me.tied ? 'T' : '') + pos, sc:you, earn:Math.round(earn)});
-  if (!mc) TALK.fin(pos, me.tied); CAR.evt = null;
+  if (!mc) TALK.fin(pos, me.tied); CAR.player.mood = clamp((V.mood || 0) + (win ? .3 : mc ? -.3 : 0), -1, 1)*.35; CAR.evt = null;
   /* what happens next */
   let next = '', fired = false; CAR.ev++; CAR.offers = []; const lastPos = pos;
   if (CAR.player.trust < 15){ fired = true; next = `${CAR.player.name} has lost faith in your reads and lets you go. You need a new bag.`; }
@@ -2143,18 +2181,18 @@ function carSeasonEnd(lastPos){ const T = TIERS[CAR.tier], ranks = Object.entrie
 function carOffer(desperate){ const r = Math.random, up = !desperate && CAR.rep > 20 + CAR.tier*22 && CAR.tier < 3 && r() < .45, tier = desperate ? Math.max(0, CAR.tier - (r() < .5 ? 1 : 0)) : up ? CAR.tier + (CAR.tier === 0 ? 2 : 1) : CAR.tier;
   const t = Math.min(3, tier === 1 ? 2 : tier), sk = clamp(TIERS[t].sk + (desperate ? -6 : up ? -2 : 4) + gauss(r)*3, 40, 92);
   if (!desperate && t === CAR.tier && sk <= CAR.player.sk + 1) return null;
-  return {name:nameGen(rngF((Math.random()*1e9) >>> 0)), tier:t, sk:Math.round(sk)}; }
-function carTake(o){ const moved = o.tier !== CAR.tier; CAR.player = {name:o.name, sk:o.sk, trust:50}; CAR.offers = []; CAR.firedPending = false;
+  const name = nameGen(rngF((Math.random()*1e9) >>> 0)); return {name, tier:t, sk:Math.round(sk), pers:persOf(name)}; }
+function carTake(o){ const moved = o.tier !== CAR.tier; CAR.player = {name:o.name, sk:o.sk, trust:50, pers:o.pers || persOf(o.name), mood:0}; CAR.offers = []; CAR.firedPending = false;
   if (moved){ CAR.tier = o.tier; CAR.msg = `You're on ${o.name}'s bag now, on the ${TIERS[o.tier].n}.`; carSeason(); } else { CAR.list[o.name] = CAR.list[o.name] || 0; CAR.msg = `You're on ${o.name}'s bag now.`; }
   carSave(); carHub(); }
 /* the hub between events */
-function carHub(){ if (!CAR) carNew(); const T = TIERS[CAR.tier], P = CAR.player, E = carEvent();
+function carHub(){ if (!CAR) carNew(); carMigrate(); const T = TIERS[CAR.tier], P = CAR.player, E = carEvent();
   const ranks = Object.entries(CAR.list).sort((a, b) => b[1] - a[1]), rank = ranks.findIndex(e => e[0] === P.name) + 1;
   $('menu').classList.add('hide'); $('over').classList.add('hide'); $('cres').classList.add('hide'); $('career').classList.remove('hide'); mode = 'menu'; camMode = 'menu';
   $('caTier').textContent = `Season ${CAR.season} · ${T.n}`;
   $('caMsg').textContent = CAR.lastSeason || CAR.msg || ''; CAR.lastSeason = null; CAR.msg = null;
   $('caStats').innerHTML = `<div><small>Bank</small><b>${money(CAR.bank)}</b></div><div><small>Reputation</small><b>${CAR.rep}</b></div><div><small>Wins</small><b>${CAR.wins}</b></div>`;
-  $('caPlayer').innerHTML = `<h3>${P.name}</h3><p>Skill ${Math.round(P.sk)} · ${T.s}</p><div class="bar"><i style="width:${P.trust}%"></i></div><p class="tiny">Trust in your reads: ${P.trust}/100${P.trust < 30 ? ' — careful, he may look for a new caddie' : ''}</p>`;
+  $('caPlayer').innerHTML = `<h3>${P.name}</h3><p>Skill ${Math.round(P.sk)} · ${T.s} · <b>${PERS[P.pers || 'steady'].n}</b></p><p class="tiny">${PERS[P.pers || 'steady'].d} Mood: <b style="color:${moodCol((CAR.evt && CAR.evt.mood) ?? P.mood ?? 0)}">${moodLbl((CAR.evt && CAR.evt.mood) ?? P.mood ?? 0)}</b>.</p><div class="bar"><i style="width:${P.trust}%"></i></div><p class="tiny">Trust in your reads: ${P.trust}/100${P.trust < 30 ? ' — careful, he may look for a new caddie' : ''}</p>`;
   const V = CAR.evt && CAR.evt.key === evKey() ? CAR.evt : null, sc = v => v === 0 ? 'E' : v > 0 ? '+' + v : String(v), nR = evRounds();
   let evH = `<h3>${E.major ? '★ ' : ''}${E.name}</h3><p>Event ${CAR.ev + 1} of ${T.events} · Purse ${money(E.purse)} · ${T.field} players</p>`;
   if (V && V.rnd > 0){ const {B} = carBoard(V, V.you), me = B.find(b => b.me), pos = B.filter(b => !b.mc && b.s < me.s).length + 1, tied = B.filter(b => !b.mc && b.s === me.s).length > 1;
@@ -2163,7 +2201,7 @@ function carHub(){ if (!CAR) carNew(); const T = TIERS[CAR.tier], P = CAR.player
   else evH += `<p class="tiny">${nR} rounds${T.cutAfter ? ` · cut after round ${T.cutAfter} (top ${T.cutTop} and ties)` : ''} · ${T.how}</p>`;
   $('caEvent').innerHTML = CAR.firedPending ? '<h3>Find a new bag</h3><p>Pick one of the offers below to keep working.</p>' : evH;
   $('caList').innerHTML = ranks.slice(0, 5).map((e, i) => `<tr class="${e[0] === P.name ? 'me' : ''}"><td>${i + 1}</td><td style="text-align:left">${e[0]}</td><td>${money(e[1])}</td></tr>`).join('') + (rank > 5 ? `<tr><td colspan="3">···</td></tr><tr class="me"><td>${rank}</td><td style="text-align:left">${P.name}</td><td>${money(CAR.list[P.name] || 0)}</td></tr>` : '');
-  $('caOffers').innerHTML = CAR.offers.map((o, i) => `<div class="offer"><div><b>${o.name}</b><small>${TIERS[o.tier].s} · Skill ${o.sk}</small></div><button data-i="${i}" class="take">Take his bag</button></div>`).join('');
+  $('caOffers').innerHTML = CAR.offers.map((o, i) => `<div class="offer"><div><b>${o.name}</b><small>${TIERS[o.tier].s} · Skill ${o.sk} · ${PERS[o.pers || persOf(o.name)].n}</small></div><button data-i="${i}" class="take">Take his bag</button></div>`).join('');
   const mid = !!(V && V.rnd > 0); $('caOffers').classList.toggle('hide', mid); $('caOffersH').classList.toggle('hide', !CAR.offers.length || mid);
   const sv = carSavedRound(); $('caPlay').classList.toggle('hide', !!CAR.firedPending);
   $('caPlay').textContent = sv ? `Resume round ${(sv.R.career.rnd || 0) + 1} (hole ${sv.R.hole + 1})` : mid ? `Play round ${V.rnd + 1} of ${V.rounds}` : E.major ? 'Play The Championship' : 'Play this event';
@@ -2636,7 +2674,7 @@ function ezPlan(){ if (!ezOn()) return null; const B = S.ball, a = S.aim || [H.p
   for (let i = 0; i < 2; i++){ const f = ezFly(c, p, yw); if (f.along > 5) yw = clamp(yw + Math.atan2(-f.side, f.along), -.35, .35); }
   const reach = ezFly(c, p, yw).along; S.ezKey = key; S.ezVal = {club, p: p < hi - .005 ? p : null, yaw:yw, reach, tgt}; return S.ezVal; }
 window.__ez = () => ezPlan();
-window.__car = {carNew, carStartEvent, endRound, holeOut, get ROUND(){ return ROUND; }, get S(){ return S; }, get mode(){ return mode; }};
+window.__car = {carNew, carStartEvent, endRound, holeOut, get CAR(){ return CAR; }, carShot, carHole, carMoodK, carMoodP, moodTalk, PERS, get ROUND(){ return ROUND; }, get S(){ return S; }, get mode(){ return mode; }};
 
 /* ======================= celebrations =======================
    A hole in one or an eagle: cut to the golfer, both arms up and jumping, the caddie (you) going wild beside him,
