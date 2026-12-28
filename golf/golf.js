@@ -1312,7 +1312,7 @@ function placeGolfer(B, T, club, putt){ setTimeout(hud, 0);
 }
 /* ======================= audio ======================= */
 let AC = null, muted = store.get('mute', false), amb = null;
-function ac(){ if (!AC){ try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(loadCup, 50); } catch(e){} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function ac(){ if (!AC){ try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(loadCup, 50); } catch(e){} } if (AC && AC.state === 'suspended' && !document.hidden) AC.resume(); return AC; }
 function noise(dur, f0, q, vol, type = 'bandpass'){ const a = ac(); if (!a || muted) return; const n = Math.floor(a.sampleRate*dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i=0;i<n;i++) d[i] = (Math.random()*2 - 1)*Math.pow(1 - i/n, 3);
   const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = type; f.frequency.value = f0; f.Q.value = q; const g = a.createGain(); g.gain.value = vol; s.connect(f); f.connect(g); g.connect(a.destination); s.start(); }
 function tone(f, dur, vol, type = 'sine', f2){ const a = ac(); if (!a || muted) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; if (f2) o.frequency.exponentialRampToValueAtTime(f2, a.currentTime + dur); g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + dur); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + dur); }
@@ -2453,7 +2453,7 @@ function cardOpen(){ $('scT').textContent = `${ROUND.course ? COURSES[ROUND.cour
    Anything waiting to happen (the next shot, the next hole) waits for the replay to finish. */
 let REPLAY = null;
 let HOLDU = 0; /* a celebration holds the next hole until it is done */
-function later(fn, ms){ setTimeout(function go(){ if (REPLAY){ const f = REPLAY.after; REPLAY.after = f ? () => { f(); fn(); } : fn; } else if (performance.now() < HOLDU) setTimeout(go, HOLDU - performance.now() + 20); else fn(); }, ms); }
+function later(fn, ms){ setTimeout(function go(){ if (REPLAY){ const f = REPLAY.after; REPLAY.after = f ? () => { f(); fn(); } : fn; } else if (performance.now() < HOLDU) setTimeout(go, HOLDU - performance.now() + 20); else if (PAUSED) setTimeout(go, 250); else fn(); }, ms); }
 function replayWorthy(res){ if (!shot || !shot.sim) return false; if (window.__rpAny) return true; const sim = shot.sim, L = sim.pts[sim.pts.length - 1], dp = Math.hypot(H.pin[0] - L[0], H.pin[1] - L[2]), dist = Math.hypot(L[0] - shot.start[0], L[2] - shot.start[2]);
   if (res.type === 'holed') return !shot.putt || (dist > 4.5 && S.strokes <= H.par); return !shot.putt && dp < 3.2 && dist > 25; }
 function replayStart(){ if (!shot || REPLAY) return; const sh = shot;
@@ -3599,6 +3599,13 @@ $('bSet').onclick = () => { showMenu(); subOpen('setM'); };
 $('qrBack').onclick = $('setBack').onclick = () => { subClose(); showMenu(); };
 /* starting anything from a sub screen closes it */
 for (const id of ['bDaily', 'bQuick', 'bRange', 'bResume']) $(id).addEventListener('click', () => subClose(), true);
+
+/* ======================= switching tabs: everything stops, and comes back paused ======================= */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden){ try { if (AC && AC.state === 'running') AC.suspend(); } catch(e){} talkStop(); if (DRAMA) dramaSkip(); if (inRound() && !PAUSED) pauseOpen(); }
+  else { last = performance.now(); try { if (AC && AC.state === 'suspended') AC.resume(); } catch(e){} } });
+window.addEventListener('blur', () => { /* a lost focus mid-swing (e.g. alt-tab with Space held) drops the swing back to the bag */ if (mode === 'address' && SWG.ph !== 'addr') leaveAddress(); });
+window.__audio = () => AC ? AC.state : 'none';
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
@@ -3683,7 +3690,7 @@ function showMenu(){ hioLeave(); if (typeof lgLeave === 'function') lgLeave(); s
   if (typeof SUB !== 'undefined' && SUB){ $('menu').classList.add('hide'); $(SUB).classList.remove('hide'); } }
 $('bResume').onclick = () => { ac(); startAmb(); $('menu').classList.add('hide'); $('over').classList.add('hide'); resumeRound(); };
 /* pause menu */
-const inRound = () => ['intro', 'walk', 'aim', 'address', 'flight', 'holed'].includes(mode);
+const inRound = () => ['intro', 'walk', 'aim', 'address', 'flight', 'holed', 'wait'].includes(mode) && !!ROUND;
 function pauseLbls(){ $('pView').textContent = 'Camera: ' + VIEWS[VIEW]; $('pSwing').innerHTML = `Swing: ${{swipe:'Swipe', meter:'Tap meter', hold:'Hold'}[swingMode]}`; $('pDiff').innerHTML = `Difficulty: ${{easy:'Easy', normal:'Normal', pro:'Pro'}[diff]}`;
   dramaLbl(); $('pRole').innerHTML = role === 'caddie' ? 'Mode: Caddie only' : 'Mode: Caddie &amp; player'; $('pTalk').textContent = 'Commentary: ' + {voice:'Voice', captions:'Captions', off:'Off'}[talkMode]; $('pGfx').textContent = $('bGfx').textContent; $('pWalk').textContent = 'Walk-up before shots: ' + (walkOn ? 'On' : 'Off'); }
 function pauseOpen(){ if (!inRound()) return; if (WALK) walkEnd(); PAUSED = true; $('pLb').classList.toggle('hide', !ROUND.career); if (mode === 'address') leaveAddress(); talkStop(); pauseLbls(); $('pauseM').classList.remove('hide'); }
