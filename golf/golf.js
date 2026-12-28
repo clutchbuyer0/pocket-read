@@ -2294,7 +2294,7 @@ function meterTick(t){ const m = SWG.m; if (!m) return;
 function holdDown(e){ if (mode !== 'address' || SWG.ph !== 'addr' || performance.now() < SWG.armT) return; e.preventDefault(); ac(); SWG.ph = 'back'; SWG.h = {t0:performance.now()/1000, id:e.pointerId}; SWG.p = 0; try { e.currentTarget.setPointerCapture(e.pointerId); } catch(_){} }
 function holdUp(e){ if (mode !== 'address' || !SWG.h || SWG.ph !== 'back') return; const t = performance.now()/1000;
   if (t - SWG.h.t0 < .18){ SWG.ph = 'addr'; SWG.p = 0; SWG.h = null; knob(0); return; }
-  SWG.h.p = SWG.p; SWG.h.t1 = t; SWG.ph = 'down'; SWG.x = 0; SND.whoosh(.27); }
+  SWG.h.p = Math.min(1.18*PSc(), (t - SWG.h.t0)/(.95*DF().meterT)*PSc()); SWG.h.t1 = t; /* power at the moment of release, not the last drawn frame */ SWG.ph = 'down'; SWG.x = 0; SND.whoosh(.27); }
 function holdTick(t){ const h = SWG.h; if (!h) return;
   if (SWG.ph === 'back'){ SWG.p = Math.min(1.18*PSc(), (t - h.t0)/(.95*DF().meterT)*PSc()); knob(SWG.p/PSc()*FULL); }
   else if (SWG.ph === 'down'){ SWG.x = clamp((t - h.t1)/.27, 0, 1); knob(h.p/PSc()*FULL*(1 - SWG.x)); if (SWG.x >= 1){ SWG.ph = 'imp'; $('pad').classList.add('hide');
