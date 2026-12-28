@@ -1374,9 +1374,9 @@ function startHole(i){
 const camT = {p:V3(0, 50, -40), l:V3(0, 0, 100)}, camC = {p:V3(), l:V3()};
 let introT = 0, introPath = null;
 function intro(){ mode = 'intro'; camMode = 'intro'; introT = 0; hideCard(); $('hud').classList.remove('hide');
-  const hc = $('holecard'); hc.innerHTML = `${ROUND.po ? `<small>Sudden-death playoff · hole ${ROUND.po.n + 1} · vs ${ROUND.po.rivals.join(', ')}</small>` : ROUND.course ? `<small>${COURSES[ROUND.course].n}</small>` : ''}<div>${ROUND.po ? 'PLAYOFF' : 'HOLE ' + H.num}</div><small>Par ${H.par} · ${H.yards} yds · ${ROUND.wx && ROUND.wx !== 'clear' ? WXS[ROUND.wx].n + ' · ' : ''}${windTxt(H.wind).short}</small>`; hc.classList.remove('hide'); $('skip').classList.remove('hide');
+  const hc = $('holecard'); hc.innerHTML = `${ROUND.po ? `<small>Sudden-death playoff · hole ${ROUND.po.n + 1} · vs ${ROUND.po.rivals.join(', ')}</small>` : ROUND.course ? `<small>${COURSES[ROUND.course].n}</small>` : ''}<div>${ROUND.po ? 'PLAYOFF' : ROUND.hio ? 'ACE CHALLENGE' : 'HOLE ' + H.num}</div><small>Par ${H.par} · ${H.yards} yds · ${ROUND.wx && ROUND.wx !== 'clear' ? WXS[ROUND.wx].n + ' · ' : ''}${windTxt(H.wind).short}</small>`; hc.classList.remove('hide'); $('skip').classList.remove('hide');
   if (ROUND.career && ROUND.hole > 0 && !ROUND.po) lbShow(5500);
-  ballM.visible = false; golfer.root.visible = false; caddieA.root.visible = false; for (const k in clubGs) clubGs[k].visible = false; bag.visible = false; tracer.visible = false; aimVis(false); setTimeout(() => { if ((mode === 'intro' || mode === 'aim') && !ROUND.range) TALK.hole(); }, 600); }
+  ballM.visible = false; golfer.root.visible = false; caddieA.root.visible = false; for (const k in clubGs) clubGs[k].visible = false; bag.visible = false; tracer.visible = false; aimVis(false); setTimeout(() => { if (!(mode === 'intro' || mode === 'aim')) return; if (ROUND.hio) say('w_hio_wel', {y:H.yards}, true); else if (!ROUND.range) TALK.hole(); }, 600); }
 function endIntro(){ $('lb').classList.add('hide'); $('holecard').classList.add('hide'); $('skip').classList.add('hide'); prepareShot(); }
 function introCam(t){ const u = smooth(0, 1, t/5.5), s = u*H.L, p = H.atS(Math.min(s, H.L), 0), q = H.atS(Math.min(s + 60, H.L), 0);
   const back = (1 - u)*30; camT.p.set(p[0] - p[2]*back, H.height(p[0], p[1]) + 42 - u*12, p[1] - p[3]*back); camT.l.set(lerp(q[0], H.pin[0], u), H.height(H.pin[0], H.pin[1]), lerp(q[1], H.pin[1], u)); }
@@ -1510,12 +1510,15 @@ function grade(M){ const ratio = M.tb/Math.max(.04, M.td), te = Math.log(ratio/3
   return {ratio, te, slow, tempo, pd, path}; }
 let shot0 = null;
 function hit(M){
-  hideCard(); aimVis(false); ac(); startAmb(); M = easeSwing({...M});
-  const r = rngF((ROUND.seed ^ (ROUND.hole*977 + S.strokes*131 + 7)) >>> 0), B = S.ball, T = shotDir(), c = S.club, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
+  hideCard(); aimVis(false); ac(); startAmb(); const RAW = {...M}; M = easeSwing({...M});
+  const GREAT = (() => { const g = grade(RAW); return Math.abs(RAW.p - targetP()) <= .02 && Math.abs(RAW.path) < .016 && g.tempo === 'Perfect'; })();
+  /* on the challenge a great swing repeats: what little power and path error it has is damped, like a pro's tight dispersion */
+  if (ROUND && ROUND.hio && GREAT){ const k = (window.__hioQ || HIO_Q)[4] ?? 1, tp = targetP(); M.p = tp + (M.p - tp)*k; M.path *= k; }
+  const r = rngF((ROUND.seed ^ (ROUND.hole*977 + S.strokes*131 + 7 + (ROUND.hio ? (ROUND.balls + 1)*104729 + (ROUND.simN || 0)*7919 : 0))) >>> 0), B = S.ball, T = shotDir(), c = S.club, dPin = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]);
   const Gd = easeGrade(grade(M)), onMark = Math.abs(M.p - targetP()) <= .04, clean = Math.abs(M.path) < .03 && (Gd.tempo === 'Perfect' || Gd.tempo === 'Good');
   /* a clean swing should be rewarded: random scatter shrinks a lot when power, tempo and path are all good (the player's skill still matters, just less) */
-  const ezP = diff === 'easy' && clean && onMark, qS = ezP ? .12 : clean && onMark ? .4 : clean || onMark ? .7 : 1, kS = (ROUND.kS || 1)*DF().kS*qS*carMoodK(); let v, o;
-  const wv = H.wind.v, wn = ezP ? .25 : 1, gust = 1 + gauss(r)*.12*wn, wd = (gauss(r))*.12*wn, cw = Math.cos(wd), sw2 = Math.sin(wd), wind = [(wv[0]*cw - wv[1]*sw2)*gust, (wv[0]*sw2 + wv[1]*cw)*gust];
+  const HQ = ROUND.hio ? (window.__hioQ || HIO_Q) : null, ezP = !HQ && diff === 'easy' && clean && onMark, qS = HQ ? (GREAT ? HQ[0] : clean && onMark ? HQ[1] : clean || onMark ? HQ[2] : HQ[3]) : ezP ? .12 : clean && onMark ? .4 : clean || onMark ? .7 : 1, kS = (ROUND.kS || 1)*DF().kS*qS*carMoodK(); let v, o;
+  const wv = H.wind.v, wn = HQ ? Math.min(1, qS*1.4) : ezP ? .25 : 1, gust = 1 + gauss(r)*.12*wn, wd = (gauss(r))*.12*wn, cw = Math.cos(wd), sw2 = Math.sin(wd), wind = [(wv[0]*cw - wv[1]*sw2)*gust, (wv[0]*sw2 + wv[1]*cw)*gust];
   if (S.putt){
     const dec = SURF[H.lie(B[0], B[2])].dec;
     const dist = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]), rgt = [-T[1], T[0]], off = S.cups*.108; /* + = right of the hole as the golfer looks */
@@ -1535,7 +1538,7 @@ function hit(M){
     o = {wind, rpm:rpm0*(1 + gauss(r)*.06*kS)*(mis ? .7 : 1)*(1 - Math.max(0, M.p - 1)*1.5), tilt:clamp(tilt, -1.1, 1.1), r}; shot0 = {mph:Math.hypot(...v)*2.237, la:Math.atan2(v[1], Math.hypot(v[0], v[2]))*180/Math.PI, rpm:o.rpm};
   }
   const sim = simulate(H, [B[0], B[1], B[2]], v, o);
-  shot = {sim, t:0, start:[...B], T, putt:S.putt, cam0:camC.p.clone(), sideSign:r() < .5 ? -1 : 1, evI:0, club:c, p:M.p, kind:S.swing.k === 'flop' ? 'full' : S.swing.k === 'bump' ? 'chip' : S.swing.k === 'punch' || S.swing.k === 'sting' ? 'knock' : S.swing.k};
+  shot = {sim, great:GREAT, t:0, start:[...B], T, putt:S.putt, cam0:camC.p.clone(), sideSign:r() < .5 ? -1 : 1, evI:0, club:c, p:M.p, kind:S.swing.k === 'flop' ? 'full' : S.swing.k === 'bump' ? 'chip' : S.swing.k === 'punch' || S.swing.k === 'sting' ? 'knock' : S.swing.k};
   S.prev = [...B]; S.prevLie = S.lie; S.strokes++; S.tee = false; mode = 'flight'; camMode = 'flight'; hud(); SND.hit(c, S.putt ? 1 : clamp(1 - Math.abs(Gd.te)*.9 - Math.abs(M.path)*4 - (M.p > 1.03 ? .4 : 0), 0, 1), S.prevLie);
   feedback(M, Gd);
 }
@@ -1578,6 +1581,7 @@ function autoTick(now){ const a = SWG.auto; if (!a) return; const t = now/1000;
   if (SWG.ph === 'back'){ SWG.p = clamp((t - a.t0)/.95*PSc(), 0, 1.2); if (a.target != null && SWG.p >= a.target){ SWG.p = a.target; autoRelease(); } knob(SWG.p/PSc()*FULL); }
   else if (SWG.ph === 'down'){ SWG.x = clamp((t - a.td0)/.27, 0, 1); knob(SWG.p/PSc()*FULL*(1 - SWG.x)); if (SWG.x >= 1){ SWG.ph = 'imp'; $('pad').classList.add('hide'); const r = Math.random; hit(a.npc ? {p:SWG.p, tb:a.npc.tb, td:a.npc.td, path:a.npc.path} : {p:SWG.p, tb:a.tb, td:.27*(1 + (r() - .5)*.1), path:(r() - .5)*.04}); } } }
 function finishShot(){
+  if (ROUND && ROUND.hio) return hioFinish(shot.sim.res);
   if (ROUND && ROUND.range) return rangeFinish(shot.sim.res);
   const res = shot.sim.res; let msg = '', sub = '', cls = '';
   const yToPin = m => yd(m);
@@ -1638,7 +1642,8 @@ function shareTxt(){ const {t} = toPar(), tot = ROUND.scores.reduce((a, b) => a 
   return `Caddie ${ROUND.daily ? ROUND.date : '(random)'} · ${ROUND.pars.length} holes\n${tot} (${parTxt(t)})\n${em}`; }
 
 /* ======================= UI ======================= */
-function hud(){ if (!H) return; if (ROUND && ROUND.range){ $('hHole').textContent = 'Practice range'; $('hPar').textContent = `Ball ${(ROUND.balls || 0) + 1}`; $('hTot').textContent = '–'; $('hThru').textContent = 'Range'; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = 'Mat'; return; }
+function hud(){ if (!H) return; if (ROUND && ROUND.hio){ const b = hioBest(ROUND); $('hHole').textContent = ROUND.practice ? 'Ace Challenge · practice' : 'Ace Challenge'; $('hPar').textContent = `Hole ${H.num} · Par 3 · ${H.yards} yds`; $('hTot').textContent = b == null ? '–' : hioDist(b); $('hThru').textContent = `Ball ${Math.min(ROUND.balls + (mode === 'flight' ? 0 : 1), HIO_BALLS)} of ${HIO_BALLS}`; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = 'Tee'; return; }
+  if (ROUND && ROUND.range){ $('hHole').textContent = 'Practice range'; $('hPar').textContent = `Ball ${(ROUND.balls || 0) + 1}`; $('hTot').textContent = '–'; $('hThru').textContent = 'Range'; $('hShot').textContent = S && S.club ? S.club.n : ''; $('hLie').textContent = 'Mat'; return; }
   $('hHole').textContent = `Hole ${H.num}`; $('hPar').textContent = `Par ${H.par} · ${H.yards} yds`; const {t, n} = toPar(); $('hTot').textContent = parTxt(t); $('hThru').textContent = `Thru ${n}` + (ROUND?.career && n ? ' · ' + posTxt(carLive()) : '');
   $('hShot').textContent = mode === 'holed' ? 'Holed' : `Shot ${S ? S.strokes + (mode === 'flight' ? 0 : 1) : 1}`; $('hLie').textContent = S ? LIE[S.tee ? 5 : H.lie(S.ball[0], S.ball[2])] : ''; }
 function windTxt(w, T){ const mph = Math.round(w.mph); if (mph < 2) return {short:'Calm', rel:'Calm'}; if (!T) return {short:`Wind ${mph} mph`};
@@ -1928,7 +1933,17 @@ const TL = {
 "j_end_good":["A terrific round. Great work on the bag today.", "What a round of golf. Every call was spot on.", "That is a round to build a season on."],
 "j_end_bad":["Plenty to build on for next time.", "Tough day, but there were positives.", "Not his day, but he will learn from it."],
 "j_pos_up":["They are climbing the leaderboard.", "Great stuff from the player and the caddie.", "He is moving in the right direction.", "The leaders will have noticed that."],
-"j_pos_down":["That costs them a few spots.", "He drifts back a little.", "He will need a birdie or two to get back in it."]
+"j_pos_down":["That costs them a few spots.", "He drifts back a little.", "He will need a birdie or two to get back in it."],
+"w_hio_wel":["Welcome to today's hole-in-one challenge. {y} yards, five balls, and the closest one counts.", "It's the daily ace challenge. One par three, {y} yards, five swings to get it close.", "Five balls, one flag, {y} yards. Let's see who gets closest today."],
+"w_hio_close":["Oh, that is close! {f} feet!", "What a shot! That's {f} feet from the cup!", "Stiff! {f} feet away, that will take some beating!"],
+"w_hio_good":["Nicely struck. That's {f} feet.", "On the green, {f} feet from the hole.", "A solid one, {f} feet away."],
+"w_hio_far":["That one won't trouble the leaders.", "Not his best. Plenty of balls left.", "He'll want that one back."],
+"w_hio_wet":["Oh no, that's wet.", "That one's in the drink.", "Gone. That ball won't count."],
+"w_hio_last":["Last ball. Make it count.", "Here's the final ball of the day.", "One more swing. This is it."],
+"w_hio_ace":["It's in! A hole in one!", "Gone in! An ace! Unbelievable!", "In the hole! What a swing!"],
+"j_hio_ace":["You don't luck into that one. Perfect read, perfect swing.", "That's the shot of the day. Pure from start to finish.", "Pick the right club, flush it, and that's what happens."],
+"j_hio_lip":["Caught the lip! That was so close!", "It hit the cup and spun out! Agony!", "Oh, the lip. It needed a purer swing to stay in."],
+"j_hio_best":["That's his best of the day.", "A new best. The one to beat now."]
 };
 /*/TL*/
 const ORD = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth'];
@@ -2312,7 +2327,7 @@ SND.land = (lie = 1) => { if (lie === 3) return strike([{d:.12, fc:3000, q:.4, a
   strike([{d:.05, fc:420, q:.7, a:.45}, {f:110, d:.06, a:.3, bend:.8}, {d:.04, fc:1800, q:.8, a:.08}], .65); };
 
 /* ======================= save / resume, green reading ======================= */
-function saveRound(){ if (!ROUND || !S || !H || ROUND.range) return; try { store.set('saved', {v:1, R:ROUND, S:{ball:S.ball, strokes:S.strokes, tee:S.tee, prev:S.prev, prevLie:S.prevLie, st:S.st}, at:Date.now()}); } catch(e){} }
+function saveRound(){ if (!ROUND || !S || !H || ROUND.range || ROUND.hio) return; try { store.set('saved', {v:1, R:ROUND, S:{ball:S.ball, strokes:S.strokes, tee:S.tee, prev:S.prev, prevLie:S.prevLie, st:S.st}, at:Date.now()}); } catch(e){} }
 function clearSaved(){ store.set('saved', null); }
 function savedInfo(){ const sv = store.get('saved', null); if (!sv || sv.v !== 1 || !sv.R) return null; let t = 0; sv.R.scores.forEach((s, i) => { if (s != null) t += s - sv.R.pars[i]; });
   return {sv, txt:`Hole ${sv.R.hole + 1} of ${sv.R.pars.length} · ${t === 0 ? 'E' : t > 0 ? '+' + t : t}${sv.R.career ? ` · career${sv.R.career.rnd != null ? ' round ' + (sv.R.career.rnd + 1) : ''}` : ''}`}; }
@@ -2439,13 +2454,13 @@ function replayStart(){ if (!shot || REPLAY) return; const sh = shot;
   camC.p.copy(sh.cam0); camT.p.copy(sh.cam0); camMode = 'flight';
   $('replayTag').classList.remove('hide'); $('skip').classList.remove('hide'); }
 /* the replay runs the same TV cameras as the live shot, slowed down through the strike and the flight */
-function replayTick(dt){ const R = REPLAY, sh = shot; R.t += dt*(sh.putt ? .8 : R.t < 1.6 ? .5 : .85);
+function replayTick(dt){ const R = REPLAY, sh = shot; R.t += dt*(R.slow || 1)*(sh.putt ? .8 : R.t < 1.6 ? .5 : .85);
   const tt = Math.max(0, R.t); sh.t = tt; camMode = 'flight';
   if (R.t < 0){ const x = clamp(1 + R.t/(sh.putt ? .5 : .9), 0, 1); golferPose(x < .45 ? swingAt('back', 1, sh.p, sh.putt) : swingAt('down', (x - .45)/.55, sh.p, sh.putt)); }
   else golferPose(swingAt('follow', clamp(tt/(sh.putt ? .7 : 1), 0, 1), sh.p, sh.putt, sh.kind));
   const p = R.t < 0 ? sh.start : ballAt(tt); ballM.position.set(p[0], p[1], p[2]); if (!sh.putt) drawTracer(sh.sim.pts, tt);
   if (R.t > R.end) replayEnd(); }
-function replayEnd(){ const R = REPLAY; if (!R) return; REPLAY = null; $('replayTag').classList.add('hide'); $('skip').classList.add('hide');
+function replayEnd(){ const R = REPLAY; if (!R) return; REPLAY = null; $('replayTag').classList.add('hide'); $('replayTag').textContent = '▶ REPLAY'; $('skip').classList.add('hide');
   const L = shot.sim.pts[shot.sim.pts.length - 1]; ballM.position.set(L[0], L[1], L[2]); 
   shot.t = R.t0; shot.cutDone = R.cut; camMode = 'caddie'; if (R.cele && mode === 'holed') celebrate(R.cele); if (R.after) later(R.after, 0); }
 $('skip').addEventListener('click', () => { if (REPLAY) replayEnd(); });
@@ -2489,7 +2504,7 @@ function caddiePlace(B, T, t){ if (!caddieA.root.visible || WALK) return; const 
   /* on the green he reads from well behind the golfer and off to the side, so his eyes see the line, not the golfer's back */
   if (S && S.putt){ const x = B[0] - T[0]*3.6 - rx*1.4, z = B[2] - T[1]*3.6 - rz*1.4; caddieStand(x, z, Math.atan2(H.pin[0] - x, H.pin[1] - z), t); return; }
   caddieStand(bx - rx*.55, bz - rz*.55, Math.atan2(T[0], T[1]) + .35, t); }
-function walkWanted(){ return !(ROUND && ROUND.range) && VIEW === 'tv' && walkOn && !S.putt && S.ball && H && mode !== 'holed'; }
+function walkWanted(){ return !(ROUND && (ROUND.range || ROUND.hio)) && VIEW === 'tv' && walkOn && !S.putt && S.ball && H && mode !== 'holed'; }
 function walkStart(done){ const B = S.ball, T = shotDir(), rx = -T[1], rz = T[0], end = GS.root.slice();
   const sG = [end[0] - T[0]*3.6 - rx*.7, end[2] - T[1]*3.6 - rz*.7], [bx, bz] = bagSpot(B, T), cEnd = [bx - rx*.55, bz - rz*.55], sC = [cEnd[0] - T[0]*2.4 - rx*.9, cEnd[1] - T[1]*2.4 - rz*.9];
   WALK = {t:0, dur:2.9, sG, eG:[end[0], end[2]], sC, eC:cEnd, T, done, bag:[bx, bz]};
@@ -3177,6 +3192,99 @@ window.__wristAng = () => { const N = REMY.N, o = {}; for (const s of ['Left', '
 window.__holdDbg = () => { const cg = GS && GS.club && clubGs[GS.club.k]; return cg ? +golfer.handWorld('L').distanceTo(cg.getWorldPosition(new THREE.Vector3())).toFixed(3) : null; };
 window.__gripY = () => { const cg = GS && GS.club && clubGs[GS.club.k]; if (!cg || !REMY.N) return null; cg.updateMatrixWorld(true); const N = REMY.N, o = {};
   for (const s of ['Left', 'Right']){ const v = new THREE.Vector3(); const ys = []; for (const nm of [s + 'Hand', s + 'HandMiddle1', s + 'HandMiddle3', s + 'HandIndex1', s + 'HandPinky1']){ const b = N[nm]; if (!b) continue; b.getWorldPosition(v); const l = cg.worldToLocal(v.clone()); ys.push(nm.replace(s + 'Hand', '') + ':' + l.y.toFixed(3) + '/' + Math.hypot(l.x, l.z).toFixed(3)); } o[s] = ys.join(' '); } return o; };
+
+/* ======================= Hole-in-One Challenge =======================
+   One par 3 a day, from the courses' real par 3s, with the same pin, wind and weather for everyone, and 5 balls.
+   The closest ball is today's score. An ace has to be earned: it only drops off a great swing (power on the mark, a straight
+   path, perfect tempo, measured before any easy-mode help). Anything else that finds the hole catches the lip.
+   Saved: today's balls (so a quit doesn't re-roll them), the daily streak, the best distance ever and total aces. */
+/* the challenge's shot spread, as a share of normal: great swing, clean and on the mark, one of the two, neither (tuned by simulation) */
+const HIO_Q = [.12, .55, .8, 1, .3];
+const HIO_BALLS = 5, HIO_URL = 'https://clutchbuyer0.github.io/pocket-read/golf/';
+const HIO_P3 = (() => { const L = []; for (const k of COURSE_KEYS) COURSES[k].holes.forEach((h, i) => { if (h[0] === 3) L.push([k, i]); }); return L; })();
+let HIO = store.get('hio', {streak:0, last:null, best:null, aces:0, days:{}}), hioPrevRole = null, hioPractice = false;
+function hioSave(){ store.set('hio', HIO); }
+const dayOff = (d, n) => { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
+function hioToday(){ const d = today(), seed = hashS('hio-v1/' + d), r = rngF(seed), pick = HIO_P3[seed % HIO_P3.length];
+  return {d, seed, course:pick[0], hi:pick[1], windBase:(2 + r()*12)*(COURSES[pick[0]].wind || 1), windDir:r()*Math.PI*2, wx:['clear', 'clear', 'golden', 'overcast', 'evening'][Math.floor(r()*5)]}; }
+const hioDay = () => { const t = store.get('hioDay', null); return t && t.d === today() ? t : null; };
+/* feet and inches, or yards when it is a long way off */
+function hioDist(m){ if (m == null) return '–'; if (m <= 0) return 'IN THE HOLE'; const f = m*3.28084; if (f >= 99.5) return Math.round(m*YD) + ' yds';
+  const ft = Math.floor(f), inch = Math.round((f - ft)*12); return inch === 12 ? `${ft + 1} ft` : ft ? `${ft} ft ${inch} in` : `${inch} in`; }
+function startHio(practice){ ac(); startAmb(); const T = hioToday(), day = hioDay();
+  hioPractice = !!practice || !!(day && day.done); if (hioPrevRole == null){ hioPrevRole = role; } role = 'both';
+  ROUND = {hio:true, practice:hioPractice, daily:true, seed:T.seed, course:T.course, holeIdx:[T.hi], pars:[3], scores:[], hole:0, date:T.d, windBase:T.windBase, windDir:T.windDir, good:0, wx:T.wx,
+    shots:hioPractice ? [] : (day ? day.shots.slice() : []), balls:0};
+  ROUND.balls = ROUND.shots.length; $('menu').classList.add('hide'); $('over').classList.add('hide'); $('hioM').classList.add('hide');
+  if (ROUND.balls >= HIO_BALLS) return hioEnd(); startHole(0); }
+function hioLeave(){ if (hioPrevRole != null){ role = hioPrevRole; hioPrevRole = null; } $('coach').classList.add('hide'); }
+const hioBest = R => { const v = R.shots.filter(s => s != null); return v.length ? Math.min(...v) : null; };
+function hioFresh(){ if (!ROUND || !ROUND.hio) return; S.ball = [H.tee[0], H.height(H.tee[0], H.tee[1]) + BR + .03, H.tee[1]]; S.strokes = 0; S.tee = true; S.lie = 5; S.prev = null;
+  ballM.visible = true; ballM.scale.setScalar(1); tracer.visible = false; hud(); callout(`Ball ${ROUND.balls + 1} of ${HIO_BALLS}`, ROUND.balls ? `Best so far: ${hioDist(hioBest(ROUND))}` : '', 'gold');
+  if (ROUND.balls === HIO_BALLS - 1) say('w_hio_last', {}, true); prepareShot(); }
+/* a ball is done: how close, the commentary, then the next ball or the results */
+function hioFinish(res){ const R = ROUND, ace = res.type === 'holed', wet = res.type === 'water' || res.type === 'ob';
+  const d = ace ? 0 : wet ? null : Math.hypot(res.x - H.pin[0], res.z - H.pin[1]), prev = hioBest(R);
+  R.shots.push(d); R.balls = R.shots.length; hud(); if (!R.practice) store.set('hioDay', {d:R.date, shots:R.shots, done:R.balls >= HIO_BALLS});
+  const best = d != null && (prev == null || d < prev), f = d != null ? Math.max(1, Math.round(d*3.28084)) : 0; mode = 'wait';
+  if (ace){ mode = 'holed'; crowdReact('cheer', 1.9); SND.roar(1.3); try { navigator.vibrate && navigator.vibrate([90, 60, 140, 60, 260]); } catch(e){}
+    callout('HOLE IN ONE!', 'A perfect read and a perfect swing.', 'gold'); say('w_hio_ace', {}, true); say('j_hio_ace');
+    if (!R.practice){ HIO.aces = (HIO.aces || 0) + 1; hioSave(); }
+    /* the slow-motion replay, then the celebration, then on */
+    setTimeout(() => { replayStart(); if (REPLAY){ REPLAY.slow = .42; REPLAY.cele = 3; $('replayTag').textContent = '▶ SLOW-MO REPLAY'; } }, 2600); }
+  else { const lip = shot && shot.sim.ev && shot.sim.ev.some(e => e.type === 'lip') && d != null && d < 1.5;
+    callout(wet ? (res.type === 'water' ? 'WET' : 'OUT OF BOUNDS') : hioDist(d), wet ? `Ball ${R.balls} of ${HIO_BALLS} gone` : `${lip ? 'Caught the lip! ' : ''}Ball ${R.balls} of ${HIO_BALLS}${best && prev != null ? ' · new best!' : prev != null ? ' · best ' + hioDist(Math.min(prev, d)) : ''}`, wet ? 'bad' : d < 3 ? 'good' : d < 9 ? 'gold' : 'bad');
+    if (wet) say('w_hio_wet', {}, true); else if (lip) say('j_hio_lip', {}, true); else if (f <= 8) say('w_hio_close', {f}, true); else if (f < 100) say('w_hio_good', {f}, true); else say('w_hio_far', {}, true);
+    if (best && prev != null) say('j_hio_best');
+    if (d != null && d < 3) crowdReact('cheer', d < 1 ? 1.2 : .8); else if (d != null && d < 9) crowdReact('clap', .6); }
+  later(() => { if (!ROUND || !ROUND.hio) return; if (R.balls >= HIO_BALLS) hioEnd(); else hioFresh(); }, ace ? 3000 : 3200); }
+/* the day's result: stats, the five balls, share */
+function hioEnd(){ const R = ROUND, best = hioBest(R), first = !store.get('onboarded2', false); hioLeave(); mode = 'over'; camMode = 'menu'; hideCard(); aimVis(false); $('hud').classList.add('hide');
+  if (!R.practice && !(HIO.days || {})[R.date]){ HIO.days = HIO.days || {}; HIO.days[R.date] = best == null ? -1 : best;
+    HIO.streak = HIO.last === dayOff(R.date, -1) ? (HIO.streak || 0) + 1 : HIO.last === R.date ? HIO.streak : 1; HIO.last = R.date;
+    if (best != null && (HIO.best == null || best < HIO.best)) HIO.best = best; hioSave(); }
+  store.set('onboarded2', true);
+  const T = hioToday(), C = COURSES[T.course], hn = T.hi + 1, yds = Math.round(C.holes[T.hi][1]);
+  $('hioT').textContent = best === 0 ? 'HOLE IN ONE!' : R.practice ? 'Practice done' : 'Today’s challenge';
+  $('hioS').textContent = `${C.short || C.n} · hole ${hn} · ${yds} yds${R.practice ? ' · practice (doesn’t count)' : ''}`;
+  $('hioBig').innerHTML = `<small>Closest</small><b>${best == null ? 'No ball on' : hioDist(best)}</b>`;
+  $('hioBalls').innerHTML = R.shots.map((s, i) => `<div class="${s === best && s != null ? 'best' : ''}"><small>Ball ${i + 1}</small><b>${s == null ? 'Wet' : hioDist(s)}</b></div>`).join('');
+  $('hioStats').innerHTML = `<div><small>Daily streak</small><b>${HIO.streak || 0}</b><em>day${HIO.streak === 1 ? '' : 's'}</em></div><div><small>Best ever</small><b>${HIO.best == null ? '–' : hioDist(HIO.best)}</b></div><div><small>Aces</small><b>${HIO.aces || 0}</b></div>`;
+  $('hioShare').classList.toggle('hide', R.practice); $('hioCareer').classList.toggle('big', first); $('hioCareer').classList.toggle('ghost', !first);
+  $('hioNote').textContent = first ? 'Nice start. Ready for the real thing? In Career mode you caddie a pro from the mini-tour to the big time.' : 'A new hole every day. Come back tomorrow to keep your streak.';
+  $('hioM').classList.remove('hide'); }
+function hioShareTxt(){ const day = hioDay(), shots = day ? day.shots : [], best = shots.filter(s => s != null).length ? Math.min(...shots.filter(s => s != null)) : null, T = hioToday(), C = COURSES[T.course];
+  const em = shots.map(s => s == null ? '💧' : s === 0 ? '🕳️' : s < .91 ? '🟩' : s < 3 ? '🟨' : s < 9 ? '🟧' : '⬜').join('');
+  const dt = new Date(T.d + 'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric'});
+  return `⛳ Caddie Hole-in-One Challenge · ${dt}\n${best === 0 ? '🕳️ HOLE IN ONE!' : '🎯 Closest: ' + (best == null ? 'no ball on' : hioDist(best))} · ${C.short || C.n} #${T.hi + 1}\n${em}${HIO.streak > 1 ? `  🔥 ${HIO.streak}-day streak` : ''}\n${HIO_URL}`; }
+function copyText(t, btn, label){ const done = () => { btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = label, 1600); };
+  const fall = () => { try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); if (ok) return done(); } catch(e){} prompt('Copy your result:', t); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fall); else fall(); }
+$('hioShare').onclick = () => copyText(hioShareTxt(), $('hioShare'), 'Share result');
+$('hioAgain').onclick = () => startHio(true);
+$('hioCareer').onclick = () => { $('hioM').classList.add('hide'); ac(); carHub(); };
+$('hioMenu').onclick = () => { $('hioM').classList.add('hide'); showMenu(); };
+$('bHio').onclick = () => { const day = hioDay(); if (day && day.done){ ROUND = {hio:true, practice:false, date:today(), shots:day.shots}; hioPrevRole = role; hioEnd(); } else startHio(false); };
+function hioMenuTxt(){ const day = hioDay(), b = $('bHio'); if (!b) return; const best = day && day.shots.filter(s => s != null).length ? Math.min(...day.shots.filter(s => s != null)) : null;
+  b.innerHTML = `Hole-in-One Challenge<small>${day && day.done ? `Today: ${best == null ? 'no ball on' : hioDist(best)} · see result` : day ? `Ball ${day.shots.length + 1} of ${HIO_BALLS} next` : 'New hole today · 5 balls'}${HIO.streak ? ` · 🔥 ${HIO.streak}` : ''}</small>`; }
+/* ---- the first time: straight into today's challenge, club picked, two short tips ---- */
+const firstTime = (() => { try { return !store.get('onboarded2', false) && !Object.keys(localStorage).some(k => k.startsWith('pocketread.golf.') && !/\.(gfx|mute|talk)$/.test(k)); } catch(e){ return false; } })();
+let coachStep = 0;
+function coach(txt){ const el = $('coach'); if (!txt){ el.classList.add('hide'); return; } el.innerHTML = `<i>Tip ${coachStep}/2</i><span>${txt}</span>`; el.classList.remove('hide'); }
+function coachTick(){ if (!ROUND || !ROUND.hio || !ROUND.coach) return; if (mode === 'aim' && coachStep === 0){ coachStep = 1; coach('Your caddie already picked the club and the line for the wind. Tap <b>Address the ball</b> when you’re ready.'); }
+  else if (mode === 'address' && coachStep <= 1){ coachStep = 2; coach(swingMode === 'meter' ? 'Tap to start, tap at the top, then tap again right on the <b>yellow mark</b>. Smooth and even goes straight.' : swingMode === 'hold' ? 'Hold to swing back, let go right at the <b>yellow mark</b>. Smooth and even goes straight.' : 'Pull your thumb <b>down</b> to the yellow mark, then push straight <b>up</b> in one smooth move. Straight up goes straight.'); }
+  else if ((mode === 'flight' || mode === 'roll') && coachStep === 2){ coachStep = 3; coach(null); ROUND.coach = false; } }
+setInterval(coachTick, 300);
+window.__hio = {startHio, hioEnd, hioShareTxt, hioToday, get HIO(){ return HIO; }, HIO_P3, firstTime};
+function hioWelcome(){ mode = 'menu'; camMode = 'menu'; $('menu').classList.add('hide'); $('hud').classList.add('hide'); hideCard(); aimVis(false); const T = hioToday(), C = COURSES[T.course];
+  $('hwHole').textContent = `${C.short || C.n} · hole ${T.hi + 1} · ${Math.round(C.holes[T.hi][1])} yds · par 3`; $('hioW').classList.remove('hide'); }
+$('hwGo').onclick = () => { $('hioW').classList.add('hide'); coachStep = 0; startHio(false); if (ROUND) ROUND.coach = true; };
+$('hwSkip').onclick = () => { $('hioW').classList.add('hide'); store.set('onboarded2', true); showMenu(); };
+/* test hooks: play the challenge on a chosen par 3, and drive shots directly */
+function startHioAt(k, hi){ const T = hioToday(); startHio(true); ROUND.course = k; ROUND.holeIdx = [hi]; ROUND.windBase = T.windBase*(COURSES[k].wind || 1)/(COURSES[T.course].wind || 1); startHole(0); }
+window.__hio.startHioAt = startHioAt;
+window.__sim = {get S(){ return S; }, get H(){ return H; }, get ROUND(){ return ROUND; }, get shot(){ return shot; }, cadApply, hit, targetP, setMode: m => { mode = m; }, get mode(){ return mode; }, endIntro};
+window.__CLUBS = CLUBS;
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
@@ -3249,7 +3357,7 @@ function frame(now){
 }
 
 /* ======================= menu ======================= */
-function showMenu(){ mode = 'menu'; camMode = 'menu'; $('menu').classList.remove('hide'); $('over').classList.add('hide'); $('hud').classList.add('hide'); hideCard(); aimVis(false); tracer.visible = false;
+function showMenu(){ hioLeave(); setTimeout(hioMenuTxt, 0); mode = 'menu'; camMode = 'menu'; $('menu').classList.remove('hide'); $('over').classList.add('hide'); $('hud').classList.add('hide'); hideCard(); aimVis(false); tracer.visible = false;
   const d = store.get('daily', null), dd = d && d.date === today();
   $('dTitle').textContent = `Today's round · ${new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}`;
   $('dDesc').textContent = dd ? `You shot ${d.tot} (${parTxt(d.t)}) on ${d.n} holes today. Play it again or try a random course.` : `${COURSES[dailyCourse()].n}, ${nHoles === 18 ? 'all 18' : 'the signature nine'}. Same course and wind for everyone today. ${COURSES[dailyCourse()].desc}`;
@@ -3304,7 +3412,7 @@ $('oShare').onclick = () => { const t = shareTxt(); (navigator.clipboard?.writeT
 /* boot: show the first hole of today's course behind the menu */
 applyGfx(); resize();
 { const seed = hashS('caddie' + today() + nHoles), r = rngF(seed); ROUND = useCourse({daily:true, seed, pars:roundPars(r, nHoles), scores:[], hole:0, windBase:4 + r()*10, windDir:r()*Math.PI*2}, dailyCourse()); loadHole(ROUND.holeIdx ? ROUND.holeIdx.findIndex(h => COURSES[ROUND.course].holes[h][3].isl || COURSES[ROUND.course].holes[h][3].o || COURSES[ROUND.course].holes[h][3].stadium) >= 0 ? ROUND.holeIdx.findIndex(h => COURSES[ROUND.course].holes[h][3].isl || COURSES[ROUND.course].holes[h][3].o || COURSES[ROUND.course].holes[h][3].stadium) : 0 : 0); ballM.visible = false; golfer.root.visible = false; bag.visible = false; for (const k in clubGs) clubGs[k].visible = false; }
-showMenu();
+if (firstTime) hioWelcome(); else showMenu();
 requestAnimationFrame(frame);
 window.__course = (key, hi) => { nHoles = 18; ROUND = useCourse({daily:false, seed:5, pars:roundPars(rngF(5), 18), scores:[], hole:0, windBase:6, windDir:1, good:0}, key); $('menu').classList.add('hide'); startHole(hi); };
 window.__g = {TOPK, GPOLE, R, FP, bag, fpActive, caddieA, applyWx, lbShow, lbOpen, ballPos: () => ballM.position.toArray(), camPos: () => cam.position.toArray(), get camMode(){ return camMode; }, replayStart, get REPLAY(){ return REPLAY; }, cardOpen, endRound, get ROUND(){ return ROUND; }, reactPose, readPose, crowdReact, puttSolve, puttReadBest, puttSpeed, rollTo, puttDir, PSV, PACES, simulate, shapeAim, clubGs, setClubLie, scene, lineOf, speakLine, loadVoices, endRound, get ROUND(){ return ROUND; }, CROWD, crowdU, crowd:crowdReact, THREE, golfer, swingAt, GS, placeGolfer, dbg(){ const v = new THREE.Vector3(), w = o => (o.getWorldPosition(v), [v.x, v.y, v.z]); const hb = golfer.B.head; const nose = hb.localToWorld(new THREE.Vector3(0, .08, .2)); const cg = clubGs[GS.club.k]; return {root:[golfer.root.position.x, 0, golfer.root.position.z], headBone:w(hb), nose:[nose.x, nose.y, nose.z], cam:[cam.position.x, 0, cam.position.z], ch:w(cg.children[cg.children.length-1])}; }, snap(){ caddieCam(); camC.p.copy(camT.p); camC.l.copy(camT.l); }, golferHead(){ const h = golferPose(ADDR); return [h.x, h.y, h.z]; }, shotDir, get H(){ return H; }, get S(){ return S; }, get mode(){ return mode; }, get shot(){ return shot; }, begin, hit, setAim, endIntro, prepareShot, look, CLUBS, speedFor, SWINGS};
