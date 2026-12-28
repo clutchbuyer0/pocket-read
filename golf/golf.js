@@ -342,6 +342,8 @@ function simulate(H, start, v, o){
       vx += (gx - d*vx/(sp || 1))*dt; vz += (gz - d*vz/(sp || 1))*dt;
       if (sp < .04 && Math.hypot(vx, vz) > sp + .02 && Math.hypot(gx, gz) < S.st){ vx = vz = 0; }
       x += vx*dt; z += vz*dt; y = H.height(x, z) + BR; t += dt;
+      /* a ball that has stopped moving is stopped, even if the slope keeps it trembling in place */
+      if (o.stX == null || Math.hypot(x - o.stX, z - o.stZ) > .008){ o.stX = x; o.stZ = z; o.stT = t; } else if (t - o.stT > 1.5){ res = {type:'stop', x, z, y:H.height(x, z) + BR}; break; }
       const pd = Math.hypot(x - H.pin[0], z - H.pin[1]);
       if (pd < CUP && !o.noCup){ const s2 = Math.hypot(vx, vz); if (s2 < 1.55){ ev.push({t, type:'cup'}); const cx = H.pin[0], cz = H.pin[1], top = H.cupTop != null ? H.cupTop : H.height(cx, cz), floor = top - .102 + BR, Rin = CUP - BR*.98; let vy2 = 0, settle = 0;
           for (let k = 0; k < 480 && settle < 30; k++){ vy2 -= 9.81*dt; x += vx*dt; z += vz*dt; y = Math.min(y + vy2*dt, top + BR);
@@ -1539,6 +1541,7 @@ function hit(M){
   }
   const sim = simulate(H, [B[0], B[1], B[2]], v, o);
   shot = {sim, great:GREAT, t:0, start:[...B], T, putt:S.putt, cam0:camC.p.clone(), sideSign:r() < .5 ? -1 : 1, evI:0, club:c, p:M.p, kind:S.swing.k === 'flop' ? 'full' : S.swing.k === 'bump' ? 'chip' : S.swing.k === 'punch' || S.swing.k === 'sting' ? 'knock' : S.swing.k};
+  shot.drama = dramaPlan(shot);
   S.prev = [...B]; S.prevLie = S.lie; S.strokes++; S.tee = false; mode = 'flight'; camMode = 'flight'; hud(); SND.hit(c, S.putt ? 1 : clamp(1 - Math.abs(Gd.te)*.9 - Math.abs(M.path)*4 - (M.p > 1.03 ? .4 : 0), 0, 1), S.prevLie);
   feedback(M, Gd);
 }
@@ -1606,7 +1609,7 @@ function finishShot(){
     else if (res.type === 'ob'){ k = 'ob'; crowdReact('groan', .7); }
     else if (msg === 'TREES'){ k = 'trees'; crowdReact('groan', .6); }
     else if (shot.putt){ if (msg === 'SHORT') k = 'short'; else if (msg === 'BLOWS BY') k = 'long'; else if (msg.startsWith('MISSED')){ k = dp2 < .9 ? 'lip' : 'miss'; ex = msg.endsWith('RIGHT') ? 'right' : 'left'; }
-      if (k) crowdReact('groan', dp2 < .9 ? 1 : .5); }
+      if (k && !shot.groaned) crowdReact('groan', dp2 < .9 ? 1 : .5); }
     else if (lie2 === 2){ k = ft(dp2) < 12 ? 'close' : 'green'; crowdReact('clap', k === 'close' ? 1 : .6); if (k === 'close') SND.roar(.5); }
     else if (lie2 === 1){ k = 'fairway'; ex = S.prevLie === 5 ? 'tee' : ''; if (ex) crowdReact('clap', .4); }
     else if (lie2 === 3){ k = 'bunker'; crowdReact('groan', .5); }
@@ -3285,6 +3288,58 @@ function startHioAt(k, hi){ const T = hioToday(); startHio(true); ROUND.course =
 window.__hio.startHioAt = startHioAt;
 window.__sim = {get S(){ return S; }, get H(){ return H; }, get ROUND(){ return ROUND; }, get shot(){ return shot; }, cadApply, hit, targetP, setMode: m => { mode = m; }, get mode(){ return mode; }, endIntro};
 window.__CLUBS = CLUBS;
+
+/* ======================= the big moment =======================
+   When the ball is struck the physics already knows the whole path. If it will drop, catch the lip, or pass or finish
+   within about a foot, the last stretch to the cup plays in slow motion: a low camera behind the ball closes in, the
+   gallery goes quiet and a heartbeat quickens. Only the playback speed and the camera change, never the ball.
+   In: snap to full speed with a roar. Out: a groan. Near misses get it too, so it never gives the result away. */
+let dramaOn = store.get('drama', true), DRAMA = null;
+const DR = {slow:.33, lead:.95, post:.32, near:.3, pass:.15};
+/* short putts only when it is to win: the last hole of an event's final round, or a playoff */
+function dramaWin(){ const C = ROUND && ROUND.career; if (!C) return false; if (ROUND.po) return true; return C.rnd === C.rounds - 1 && ROUND.hole === ROUND.pars.length - 1; }
+function dramaPlan(sh){ if (!dramaOn || !sh || !H || !ROUND || ROUND.range) return null;
+  const P = sh.sim.pts, pin = H.pin, res = sh.sim.res, ev = sh.sim.ev, cupE = ev.find(e => e.type === 'cup'), lipE = ev.find(e => e.type === 'lip');
+  const t0 = sh.putt ? 0 : (sh.sim.landed ? sh.sim.landed[3] : 0); let best = 1e9, bt = null;
+  for (const q of P){ if (q[3] < t0) continue; if (q[1] - H.height(q[0], q[2]) > .3) continue; const d = Math.hypot(q[0] - pin[0], q[2] - pin[1]); if (d < best){ best = d; bt = q[3]; } }
+  const fin = res.type === 'holed' ? 0 : Math.hypot(res.x - pin[0], res.z - pin[1]);
+  const kind = res.type === 'holed' ? 'in' : lipE ? 'lip' : (fin < DR.near || best < DR.pass) && res.type === 'stop' ? 'near' : null; if (!kind) return null;
+  const d0 = Math.hypot(pin[0] - sh.start[0], pin[1] - sh.start[2]); if (sh.putt && d0 < 4.6 && !dramaWin()) return null;
+  /* the moment of truth: the drop, the lip, or the closest it comes (or where it stops, if it dies beside the hole) */
+  let tc = cupE ? cupE.t : lipE ? lipE.t : bt; if (tc == null) return null; if (kind === 'near' && fin < DR.near && fin <= best + .02) tc = Math.min(sh.sim.T, Math.max(tc, sh.sim.T - .25));
+  const ts = Math.max(.12, tc - DR.lead); return {kind, ts, tc, te:tc + DR.post, on:false, done:false, beat:0}; }
+function dramaStart(){ const D = shot.drama; D.on = true; DRAMA = D; talkStop(); $('skip').classList.remove('hide');
+  D.amb0 = amb ? amb.gain.value : 0; const a = ac(); if (a && amb && !muted){ amb.gain.cancelScheduledValues(a.currentTime); amb.gain.setTargetAtTime(.05, a.currentTime, .25); }
+  if (typeof CROWD !== 'undefined') CROWD.hush = 1; D.fov0 = cam.fov; }
+function dramaStop(){ const D = DRAMA; if (!D) return; D.on = false; D.done = true; DRAMA = null; $('skip').classList.add('hide');
+  const a = ac(); if (a && amb && !muted){ amb.gain.cancelScheduledValues(a.currentTime); amb.gain.setTargetAtTime(D.amb0 || .5, a.currentTime, .35); }
+  if (typeof CROWD !== 'undefined') CROWD.hush = 0; if (D.fov0 && !fpActive()){ cam.fov = D.fov0; cam.updateProjectionMatrix(); } }
+/* the payoff, at the moment the ball drops or slides by */
+function dramaPay(D){ if (D.paid) return; D.paid = true; if (D.kind === 'in'){ SND.roar(1.5); crowdReact('cheer', 1.6); } else { crowdReact('groan', 1); shot.groaned = true; } }
+function heartbeat(k){ tone(58, .11, .55*k, 'sine', 38); setTimeout(() => tone(52, .1, .38*k, 'sine', 34), 150); }
+/* called every frame of a live shot: returns the playback rate */
+function dramaRate(rate, dt){ const D = shot && shot.drama; if (!D || D.done) return rate; const t = shot.t;
+  if (!D.on){ if (t >= D.ts) dramaStart(); else return rate; }
+  if (D.kind === 'in' && t >= D.tc){ dramaPay(D); dramaStop(); return 1; }
+  if (t >= D.te){ dramaPay(D); dramaStop(); return rate; }
+  if (D.kind !== 'in' && t >= D.tc + .08) dramaPay(D);
+  /* the heart speeds up as the ball closes in */
+  const u = clamp((t - D.ts)/Math.max(.01, D.tc - D.ts), 0, 1), now = performance.now()/1000, bpm = 72 + 88*u*u;
+  if (now >= D.beat){ heartbeat(.6 + .4*u); D.beat = now + 60/bpm; }
+  return lerp(1, DR.slow, smooth(D.ts, D.ts + .12, t)); }
+/* the camera: low behind the ball, closing in on the cup (TV view; the eyes views keep their own) */
+function dramaCam(dt){ const D = DRAMA; if (!D || !D.on || fpActive()) return false; const p = ballAt(shot.t), pin = H.pin;
+  let dx = pin[0] - p[0], dz = pin[1] - p[2], l = Math.hypot(dx, dz); if (l < .25){ dx = shot.T[0]; dz = shot.T[1]; l = 1; } dx /= l; dz /= l;
+  const u = clamp((shot.t - D.ts)/Math.max(.01, D.tc - D.ts), 0, 1), back = lerp(2.4, 1.05, u), rx = -dz, rz = dx;
+  const cx = p[0] - dx*back + rx*.18, cz = p[2] - dz*back + rz*.18, gy = H.height(cx, cz), air = p[1] - H.height(p[0], p[2]);
+  camT.p.set(cx, Math.max(gy + .16, gy + .16 + air*.6), cz); const py = H.height(pin[0], pin[1]); camT.l.set(lerp(p[0], pin[0], .55), lerp(p[1], py, .55) + .02, lerp(p[2], pin[1], .55));
+  const f = (D.fov0 || 60)*lerp(1, .62, smooth(0, 1, u)); if (Math.abs(cam.fov - f) > .05){ cam.fov = f; cam.updateProjectionMatrix(); }
+  return true; }
+function dramaSkip(){ const D = DRAMA; if (!D) return; D.skipped = true; dramaStop(); }
+$('skip').addEventListener('click', () => { if (DRAMA) dramaSkip(); });
+document.addEventListener('pointerdown', e => { if (DRAMA && !e.target.closest('#pauseM, #pause, #mute, #fs, #view')) dramaSkip(); }, true);
+$('pDrama').onclick = () => { dramaOn = !dramaOn; store.set('drama', dramaOn); pauseLbls(); };
+window.__drama = {dramaPlan, get DRAMA(){ return DRAMA; }, DR};
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
@@ -3301,7 +3356,7 @@ function frame(now){
   if (WALK) walkTick(dt, now);
   if (REPLAY && shot) replayTick(dt);
   else if (mode === 'flight' && shot){
-    let rate = 1; if (shot.sim.landed && shot.t > shot.sim.landed[3] + 2.5) rate = 2.2; shot.t += dt*rate;
+    let rate = 1; if (shot.sim.landed && shot.t > shot.sim.landed[3] + 2.5 && !(shot.drama && !shot.drama.done)) rate = 2.2; rate = dramaRate(rate, dt); shot.t += dt*rate;
     while (shot.evI < shot.sim.ev.length && shot.sim.ev[shot.evI].t <= shot.t){ const e = shot.sim.ev[shot.evI++]; if (e.type === 'splash') SND.splash(); else if (e.type === 'tree') SND.tree(); else if (e.type === 'land'){ if (!shot.putt) showLM(e); const q = ballAt(shot.t); SND.land(H.lie(q[0], q[2])); } else if (e.type === 'cup') SND.cup(); }
     golferPose(swingAt('follow', clamp(shot.t/(shot.putt ? .7 : 1.0), 0, 1), shot.p, shot.putt, shot.kind));
     { const p = ballAt(shot.t); ballM.position.set(p[0], p[1], p[2]); if (!shot.putt) drawTracer(shot.sim.pts, shot.t); camMode = 'flight'; }
@@ -3321,12 +3376,12 @@ function frame(now){
   else if (camMode === 'rf'){ rfCam(); k = 1; if (RFD.on) rfRead(); }
   else if (camMode === 'caddie') caddieCam();
   else if (camMode === 'cele') celeCam(now);
-  else if (camMode === 'flight' && shot){ const pre = shot.cutDone; flightCam(Math.max(0, shot.t)); k = shot.cutDone && !pre ? 1 : 1 - Math.exp(-dt*(shot.putt ? 3 : 2.2)); }
+  else if (camMode === 'flight' && shot){ const pre = shot.cutDone; flightCam(Math.max(0, shot.t)); k = shot.cutDone && !pre ? 1 : 1 - Math.exp(-dt*(shot.putt ? 3 : 2.2)); if (!REPLAY && dramaCam(dt)) k = 1 - Math.exp(-dt*4.5); }
   const fpNow = fpActive(); if (fpNow){ FP.on = true; fpCam(dt); } else fpOff();
   if (camMode === 'replay') k = 1;
   if (!fpNow){ camC.p.lerp(camT.p, k);
   if (camMode !== 'replay') camC.l.lerp(camT.l, camMode === 'flight' ? 1 - Math.exp(-dt*10) : k); }
-  { const gy = H ? H.height(camC.p.x, camC.p.z) + (camMode === 'flight' && shot && shot.putt ? .1 : .4) : 0; if (camC.p.y < gy) camC.p.y = gy; }
+  { const gy = H ? H.height(camC.p.x, camC.p.z) + (camMode === 'flight' && shot && (shot.putt || DRAMA) ? .1 : .4) : 0; if (camC.p.y < gy) camC.p.y = gy; }
   /* behind the golfer: if a hump or tee edge sits between the camera and him, rise until it can see over it */
   if (H && S && S.ball && (camMode === 'caddie' || camMode === 'address' || camMode === 'walk') && VIEW === 'tv'){ const B = S.ball, wk = camMode === 'walk', gp = golfer.root.position, tx = wk ? gp.x : B[0], tz = wk ? gp.z : B[2], ty = (wk ? gp.y : B[1]) + (wk ? .5 : .9); let need = 0;
     /* deep rough: tall grass right at the lens would fill the screen, so sit a little higher there */
@@ -3370,7 +3425,7 @@ $('bResume').onclick = () => { ac(); startAmb(); $('menu').classList.add('hide')
 /* pause menu */
 const inRound = () => ['intro', 'walk', 'aim', 'address', 'flight', 'holed'].includes(mode);
 function pauseLbls(){ $('pView').textContent = 'Camera: ' + VIEWS[VIEW]; $('pSwing').innerHTML = `Swing: ${{swipe:'Swipe', meter:'Tap meter', hold:'Hold'}[swingMode]}`; $('pDiff').innerHTML = `Difficulty: ${{easy:'Easy', normal:'Normal', pro:'Pro'}[diff]}`;
-  $('pRole').innerHTML = role === 'caddie' ? 'Mode: Caddie only' : 'Mode: Caddie &amp; player'; $('pTalk').textContent = 'Commentary: ' + {voice:'Voice', captions:'Captions', off:'Off'}[talkMode]; $('pGfx').textContent = $('bGfx').textContent; $('pWalk').textContent = 'Walk-up before shots: ' + (walkOn ? 'On' : 'Off'); }
+  dramaLbl(); $('pRole').innerHTML = role === 'caddie' ? 'Mode: Caddie only' : 'Mode: Caddie &amp; player'; $('pTalk').textContent = 'Commentary: ' + {voice:'Voice', captions:'Captions', off:'Off'}[talkMode]; $('pGfx').textContent = $('bGfx').textContent; $('pWalk').textContent = 'Walk-up before shots: ' + (walkOn ? 'On' : 'Off'); }
 function pauseOpen(){ if (!inRound()) return; if (WALK) walkEnd(); PAUSED = true; $('pLb').classList.toggle('hide', !ROUND.career); if (mode === 'address') leaveAddress(); talkStop(); pauseLbls(); $('pauseM').classList.remove('hide'); }
 function pauseClose(){ PAUSED = false; last = performance.now(); $('pauseM').classList.add('hide'); if (mode === 'aim') showCard(); }
 $('pause').onclick = pauseOpen; $('pResume').onclick = pauseClose;
@@ -3382,6 +3437,7 @@ $('pRole').onclick = () => { role = role === 'caddie' ? 'both' : 'caddie'; store
 $('view').onclick = e => { e.stopPropagation(); viewNext(); };
 $('pView').onclick = () => { viewNext(); pauseLbls(); };
 viewSet(VIEW);
+function dramaLbl(){ $('pDrama').textContent = 'Big moments: ' + (dramaOn ? 'On' : 'Off'); }
 $('pWalk').onclick = () => { walkOn = !walkOn; store.set('walk', walkOn); pauseLbls(); };
 $('pTalk').onclick = () => { $('bTalk').onclick(); talkStop(); pauseLbls(); };
 $('pGfx').onclick = () => { $('bGfx').onclick(); pauseLbls(); };
