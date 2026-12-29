@@ -1510,6 +1510,7 @@ function puttReadBest(){ const B = S.ball, key = B.join() + '|' + S.pace.k; if (
   PSV.read = best; return best; }
 const PUTT_MAX = d => puttSolve().M;
 function puttTargetP(){ const s = puttSolve(); return s.D/s.M; }
+const PUTT_K = {L:.021, e:1, v:.03, great:.6, good:1.25, ok:1.8};
 function puttSpeed(p){ const s = puttSolve(); return s.v*Math.sqrt(Math.max(0, p)*s.M/s.D); }
 function targetP(){ return S.putt ? puttTargetP() : (S.markP || S.swing.p); }
 function grade(M){ const ratio = M.tb/Math.max(.04, M.td), te = Math.log(ratio/3), slow = M.td > .42;
@@ -1533,8 +1534,14 @@ function hit(M){
     const tx = H.pin[0] + rgt[0]*off, tz = H.pin[1] + rgt[1]*off;
     let dx = tx - B[0], dz = tz - B[2]; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
     const ang = gauss(r)*.0025*kS + clamp(M.path, -.3, .3)*.06 - Gd.te*.004, ca = Math.cos(ang), sa = Math.sin(ang), ddx = dx*ca - dz*sa, ddz = dx*sa + dz*ca;
-    const sp = puttSpeed(clamp(M.p, 0, 1.1))*(1 + gauss(r)*.01*kS)*(Gd.slow ? .985 : 1);
-    v = [ddx*sp, 0, ddz*sp]; o = {roll:true, wind:[0, 0], cl:0, spin:0, r};
+    let sp = puttSpeed(clamp(M.p, 0, 1.1))*(1 + gauss(r)*.01*kS)*(Gd.slow ? .985 : 1);
+    /* Normal and Pro: putts miss like real putts. Small misreads and imperfect strokes add a miss that grows with the length
+       of the putt; a perfect stroke gets the least of it, so the best putters still drop long ones now and then. Easy is unchanged. */
+    let fx = ddx, fz = ddz;
+    if (diff !== 'easy' && !(ROUND && ROUND.hio)){ const PK = window.__PK || PUTT_K, q = (GREAT ? PK.great : clean && onMark ? PK.good : PK.ok)*DF().kS, dm = Math.max(.3, dist);
+      const lat = gauss(r)*q*PK.L*Math.pow(dm, PK.e), a2 = Math.atan2(lat, dm), c2 = Math.cos(a2), s2 = Math.sin(a2); fx = ddx*c2 - ddz*s2; fz = ddx*s2 + ddz*c2;
+      sp *= 1 + gauss(r)*q*PK.v*Math.min(1.6, dm/9); }
+    v = [fx*sp, 0, fz*sp]; o = {roll:true, wind:[0, 0], cl:0, spin:0, r};
   } else {
     const sw = curSpec(), shp = S.shape || SHAPES[0], lf = lieFactor(S.lie, c, dPin), base = speedFor(c, sw)/Math.pow(sw.p, .82), mis = r() < .02*kS + Math.max(0, M.p - 1)*.25 + Math.abs(Gd.te)*.03;
     const pw = M.p <= sw.p ? Math.pow(Math.max(.05, M.p), .82) : Math.pow(sw.p, .82)*(1 + (M.p/sw.p - 1)*.32), over = 1 + Math.max(0, M.p - 1)*5;
