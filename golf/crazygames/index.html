@@ -138,6 +138,15 @@ body.lgOn #fb{top:calc(env(safe-area-inset-top) + var(--hud) + 46px)}
 #qrM,#setM{background:linear-gradient(180deg,#0b1a10f0,#10261af7)}#qrM .in,#setM .in{max-width:640px;margin:0 auto}
 @media (max-height:520px){#menu .in > h1{grid-column:1;grid-row:1 / span 3;align-self:end;margin:0}#menu .in > .sub{grid-column:1;grid-row:4 / span 2;align-self:start}#menu .big{margin-bottom:8px}}
 #qrM .chips,#setM .chips{justify-content:center;flex-wrap:wrap}
+/* a new player's first balls: only the distance and the swing; the rest arrives one item per ball */
+body.nb #booth,body.nb #moodRow,body.nb #shotUI,body.nb #padTxt,body.nb #padAuto,body.nb .kbd,body.nb #lgTalk{display:none!important}
+body.nb:not(.nbW) #card .info > div:nth-child(2),body.nb:not(.nbE) #card .info > div:nth-child(3),body.nb:not(.nbL) #card .info > div:nth-child(4),body.nb:not(.nbB) #bBook,body.nb:not(.nbR) #bRF{display:none!important}
+body.nb #card .info{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.nbNew{animation:nbNew 1.1s ease-in-out 3}@keyframes nbNew{0%,100%{box-shadow:inset 0 0 0 2px #ffe27a00}50%{box-shadow:inset 0 0 0 3px #ffe27a,0 0 18px #ffe27a88}}
+body.nbEnd #hioBalls,body.nbEnd #hioStats,body.nbEnd #hioNote,body.nbEnd #hioShare,body.nbEnd #hioCareer{display:none!important}
+body.nbEnd #hioM .row2{display:flex;flex-direction:column;gap:10px}
+body.nbEnd #hioAgain{height:72px;border-radius:16px;background:var(--acc);color:#1a1a12;box-shadow:0 5px 0 var(--accd);font:700 40px/1 Teko,sans-serif;padding-top:4px}
+body.nbEnd #hioMenu{height:52px}
 #coach{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 196px);z-index:8;background:#103020f0;border:1px solid #ffe27a88;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35;color:#fff;box-shadow:0 6px 20px #0008;pointer-events:none}#coach i{display:block;font-style:normal;font-weight:700;color:#ffe27a;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}#coach b{color:#ffe27a}
 #career,#cres,#hioM,#hioW{background:linear-gradient(180deg,#0b1d13f2,#10261af7 40%,#10261afa)}
 #career .in,#cres .in{padding-top:calc(env(safe-area-inset-top) + 24px)}
@@ -339,12 +348,12 @@ body.lgOn #fb{top:calc(env(safe-area-inset-top) + var(--hud) + 46px)}
 </section>
 
 <section id="hioW" class="screen hide">
-  <div class="in" style="text-align:center">
+  <div class="in" style="text-align:center;margin:auto 0">
     <h1>CADDIE</h1>
-    <p class="sub">You're on the bag for a tour pro. First job: <b>today's Hole-in-One Challenge</b>.</p>
-    <div class="card"><h3>One par 3 · five balls</h3><p id="hwHole"></p><p>Same pin and wind for everyone today. Your closest ball is your score, and an ace takes a perfect read and a perfect swing.</p></div>
-    <button class="big" id="hwGo">Let's go</button>
-    <button class="ghost" id="hwSkip">Skip to the menu</button>
+    <p class="sub">Hit it close on a short par 3. Five balls.</p>
+    <p id="hwHole" class="hide"></p>
+    <button class="big" id="hwGo" style="font-size:44px;height:84px">Play</button>
+    <button class="ghost" id="hwSkip" style="opacity:.7">Skip to the menu</button>
   </div>
 </section>
 <section id="hioM" class="screen hide">
@@ -389,6 +398,6 @@ body.lgOn #fb{top:calc(env(safe-area-inset-top) + var(--hud) + 46px)}
 
 
 
-<script type="module" src="./golf.js?v=3ff969065b"></script>
+<script type="module" src="./golf.js?v=9ae805c422"></script>
 </body>
 </html>
