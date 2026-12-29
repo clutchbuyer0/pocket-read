@@ -483,7 +483,21 @@ function blobGeo(seed, det = 1){ const g = new THREE.IcosahedronGeometry(1, det)
   for (let i=0;i<p.count;i++){ const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + N(x*1.7 + 3, z*1.7 + y*1.3, 2)*.28; p.setXYZ(i, x*k, y*k*.85, z*k); } g.computeVertexNormals();
   /* soften: normals from the sphere so canopies light like foliage, not facets */
   const n = g.attributes.normal; for (let i=0;i<p.count;i++){ const v = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)).normalize(); const o = new THREE.Vector3(n.getX(i), n.getY(i), n.getZ(i)).lerp(v, .7).normalize(); n.setXYZ(i, o.x, o.y, o.z); } return g; }
-const BLOB = blobGeo(3, 1), BLOB_FAR = blobGeo(5, 0), PINE = (() => { const gs = []; for (let i=0;i<4;i++){ const c = new THREE.ConeGeometry(1 - i*.2, 1.3, 9, 1, true); c.translate(0, i*.85, 0); gs.push(c); } return THREE.BufferGeometryUtils.mergeGeometries(gs); })();
+/* distant woods: a clump of three smooth crowns, so the tree line reads as trees rather than boulders */
+function farClumpGeo(){ const parts = [[0, 0, 0, 1, 1.05], [.75, -.12, .35, .72, .85], [-.7, -.18, -.3, .78, .8]].map(([x, y, z, k, h], j) => { const g = blobGeo(11 + j*7, 1); g.scale(k, k*h, k); g.translate(x, y, z); g.deleteAttribute('uv'); return g; });
+  const g = THREE.BufferGeometryUtils.mergeGeometries(parts); const p = g.attributes.position, n = g.attributes.normal, N = mkNoise(23);
+  for (let i=0;i<p.count;i++){ const o = new THREE.Vector3(n.getX(i), n.getY(i) + .35, n.getZ(i)).normalize(); n.setXYZ(i, o.x, o.y, o.z); }
+  return g; }
+const farMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.95, metalness:0});
+farMat.onBeforeCompile = sh => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFp;')
+    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvFp = (modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFp;' + GLN)
+    .replace('#include <map_fragment>', `#include <map_fragment>
+      float fL = vn(vFp.xz*.9 + vFp.y*1.1)*vn(vFp.xy*1.7 + vFp.z*.6), fB = fbm(vFp.xz*.03);
+      diffuseColor.rgb *= (.55 + .9*fL)*(.8 + .4*fB);`);
+};
+const BLOB = blobGeo(3, 1), BLOB_FAR = farClumpGeo(), PINE = (() => { const gs = []; for (let i=0;i<4;i++){ const c = new THREE.ConeGeometry(1 - i*.2, 1.3, 9, 1, true); c.translate(0, i*.85, 0); gs.push(c); } return THREE.BufferGeometryUtils.mergeGeometries(gs); })();
 const TRUNK = new THREE.CylinderGeometry(.13, .22, 1, 7); TRUNK.translate(0, .5, 0);
 /* leaf-card foliage: hundreds of small alpha-cut cards of drawn leaves, lit with normals that point out from the
    crown so each tree shades like a real canopy (bright top and sun side, dark under-side) */
@@ -584,8 +598,8 @@ function buildTrees(H){
   for (const im of [shB, shP]){ im.castShadow = true; im.receiveShadow = false; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); holeObjs.add(im); treeMeshes.push(im); }
   for (const im of [trunks, ptrunks, blobs, inner, pines, farB, farP]){ im.castShadow = im === trunks || im === ptrunks; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); holeObjs.add(im); treeMeshes.push(im); }
   /* distant tree line on a ring around the hole */
-  const cx = H.x0 + H.nx/2, cz = H.z0 + H.nz/2, rad = Math.hypot(H.nx, H.nz)/2 + 40, nF = 900, far = new THREE.InstancedMesh(BLOB_FAR, leafMat, nF);
-  const oc = H.water.find(w => w.ocean); for (let i=0;i<nF;i++){ const a = i/nF*Math.PI*2 + r()*.01, rr = rad + r()*160, s = 6 + r()*7; if ((oc && H.ell(oc, cx + Math.cos(a)*rr, cz + Math.sin(a)*rr) < 1.05) || (H.theme && H.theme.trees < .1 && r() < .93)){ m.makeScale(0, 0, 0); far.setMatrixAt(i, m); continue; } m.compose(new THREE.Vector3(cx + Math.cos(a)*rr, H.height(cx, cz) - 4 + s*.6 + r()*6, cz + Math.sin(a)*rr), q.identity(), new THREE.Vector3(s, s*1.2, s)); far.setMatrixAt(i, m); c.setHSL(.22 + r()*.08, .26, .08 + r()*.04); far.setColorAt(i, c); }
+  const cx = H.x0 + H.nx/2, cz = H.z0 + H.nz/2, rad = Math.hypot(H.nx, H.nz)/2 + 40, nF = 620, far = new THREE.InstancedMesh(BLOB_FAR, farMat, nF);
+  const oc = H.water.find(w => w.ocean); for (let i=0;i<nF;i++){ const a = i/nF*Math.PI*2 + r()*.01, rr = rad + r()*160, s = 6.5 + r()*7; if ((oc && H.ell(oc, cx + Math.cos(a)*rr, cz + Math.sin(a)*rr) < 1.05) || (H.theme && H.theme.trees < .1 && r() < .93)){ m.makeScale(0, 0, 0); far.setMatrixAt(i, m); continue; } m.compose(new THREE.Vector3(cx + Math.cos(a)*rr, H.height(cx, cz) - 4 + s*.6 + r()*6, cz + Math.sin(a)*rr), q.setFromEuler(new THREE.Euler(0, r()*6.3, 0)), new THREE.Vector3(s, s*(1.05 + r()*.35), s)); far.setMatrixAt(i, m); c.setHSL(.23 + r()*.07, .42 + r()*.14, .1 + r()*.05); far.setColorAt(i, c); }
   far.instanceMatrix.needsUpdate = true; far.instanceColor.needsUpdate = true; far.computeBoundingSphere(); holeObjs.add(far); treeMeshes.push(far);
   let gMin = H.height(cx, cz) - 3.5; if (!oc) for (let x = H.x0 + 2; x < H.x0 + H.nx - 2; x += 4) for (let z = H.z0 + 2; z < H.z0 + H.nz - 2; z += 4) gMin = Math.min(gMin, H.height(x, z) - 1.2); /* below every part of the hole, so it never covers a low green */
   farGround.position.set(cx, oc ? oc.lvl - 2 : gMin, cz); farGround.material.color.set(H.theme && H.theme.scrub ? '#8a7656' : H.theme && H.theme.potsAll ? '#7d7748' : '#3a5a26');
@@ -1160,9 +1174,9 @@ function rockGeo(seg, h, wob, seed){ const g = new THREE.CylinderGeometry(.82, 1
     if (r > .01){ const k = 1 + wob*(N(Math.cos(a)*2 + 3, y*3, 2) - .5) + .08*Math.sin(y*22 + a*3); v.x *= k; v.z *= k; }
     if (v.y > .49) v.y += (N(v.x*3, v.z*3, 2) - .5)*.08; v.y += .5; P.setXYZ(i, v.x, v.y*h, v.z); }
   g.computeVertexNormals(); return g.toNonIndexed(); }
-function boulderGeo(seed){ const g = new THREE.IcosahedronGeometry(1, 1), P = g.attributes.position, N = mkNoise(seed), v = new THREE.Vector3();
-  for (let i=0;i<P.count;i++){ v.fromBufferAttribute(P, i); const k = .75 + .5*N(v.x*1.7 + 5, v.y*1.7, 2); v.multiplyScalar(k); v.y *= .7; P.setXYZ(i, v.x, v.y, v.z); }
-  g.computeVertexNormals(); return g; }
+function boulderGeo(seed){ const g = new THREE.IcosahedronGeometry(1, 3), P = g.attributes.position, N = mkNoise(seed), v = new THREE.Vector3();
+  for (let i=0;i<P.count;i++){ v.fromBufferAttribute(P, i); const k = .72 + .42*N(v.x*1.5 + 5, v.y*1.5 + v.z*.7, 2) + .12*N(v.x*4.2, v.z*4.2 + v.y*3, 2); v.multiplyScalar(k); v.y *= .7; P.setXYZ(i, v.x, v.y, v.z); }
+  g.deleteAttribute('normal'); const m = THREE.BufferGeometryUtils.mergeVertices(g); m.computeVertexNormals(); return m; }
 function mergeG(list){ const out = list.map(([g, m]) => { const n = (g.index ? g.toNonIndexed() : g.clone()); n.applyMatrix4(m); n.deleteAttribute('uv'); return n; });
   let n = 0; for (const g of out) n += g.attributes.position.count; const p = new Float32Array(n*3), q = new Float32Array(n*3); let o = 0;
   for (const g of out){ p.set(g.attributes.position.array, o*3); q.set(g.attributes.normal.array, o*3); o += g.attributes.position.count; }
@@ -1171,7 +1185,18 @@ function cactusGeo(){ const M = new THREE.Matrix4(), T = (x, y, z) => new THREE.
   const trunk = new THREE.CapsuleGeometry(.32, 6, 3, 10), arm = new THREE.CapsuleGeometry(.22, 2.2, 3, 8), elb = new THREE.CapsuleGeometry(.22, .9, 3, 8);
   return mergeG([[trunk, T(0, 3.3, 0)], [elb, T(.6, 3.0, 0).multiply(M.makeRotationZ(Math.PI/2))], [arm, T(1.05, 4.1, 0)], [elb, T(-.55, 3.9, 0).multiply(new THREE.Matrix4().makeRotationZ(Math.PI/2))], [arm, T(-.95, 4.8, 0).multiply(new THREE.Matrix4().makeScale(1, .7, 1))]]); }
 const MESA = rockGeo(30, 1, .28, 41), BUTTE = rockGeo(22, 1, .4, 77), BOULD = boulderGeo(13), CACT = cactusGeo();
-const rockMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.95, metalness:0, flatShading:true});
+const rockMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.92, metalness:0});
+/* weathered rock: blotchy colour at two scales, horizontal strata, dark cracks, darker and wetter at the foot */
+rockMat.onBeforeCompile = sh => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRp;')
+    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvRp = (modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRp;' + GLN)
+    .replace('#include <map_fragment>', `#include <map_fragment>
+      float rkB = fbm(vRp.xz*.18 + vRp.y*.11), rkF = fbm(vRp.xy*1.3 + vRp.z*.9), rkS = sin(vRp.y*2.3 + rkB*5.)*.5 + .5,
+        rkC = smoothstep(.36, .3, vn(vRp.xz*2.4 + vRp.y*1.7));
+      diffuseColor.rgb *= (.7 + .5*rkB)*(.86 + .26*rkF)*(.9 + .16*rkS)*(1. - .45*rkC);`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      roughnessFactor = mix(.95, .7, rkC);');
+};
 const mesaMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.95, metalness:0});
 const cactMat = new THREE.MeshStandardMaterial({color:'#4f6b35', roughness:.8});
 const foamMat = new THREE.MeshBasicMaterial({color:'#ffffff', transparent:true, opacity:.5, depthWrite:false, fog:true});
@@ -1201,13 +1226,13 @@ function buildScenery(H, cx, cz, rad){ for (const o of sceneryObjs){ holeObjs.re
     inst(BUTTE, rockMat, st, true);
     const cl = [], fm = []; for (let k=0;k<9000 && (cl.length < 220 || fm.length < 160);k++){ const x = H.x0 + r()*H.nx, z = H.z0 + r()*H.nz, e = H.ell(oc, x, z);
       if (e > .992 && e < 1.012 && cl.length < 220){ const s = 2.2 + r()*4; cl.push({x, y:oc.lvl + .5 + r()*3, z, sx:s*(1 + r()*.5), sy:s*(.9 + r()*.9), sz:s, ry:r()*6, c:grey()}); }
-      else if (e > .955 && e < .99 && fm.length < 160){ const s = 2.5 + r()*4; fm.push({x, y:oc.lvl + .06, z, tx:-Math.PI/2, tz:r()*6, sx:s*1.6, sy:s, sz:1}); } }
+      else if (e > .955 && e < .99 && fm.length < 160){ const s = 1.6 + r()*2.6; fm.push({x, y:oc.lvl + .06, z, tx:-Math.PI/2, tz:r()*6, sx:s*2.2, sy:s*.6, sz:1}); } }
     inst(BOULD, rockMat, cl, true); FOAM = inst(new THREE.CircleGeometry(1, 10), foamMat, fm);
     if (FOAM){ FOAM.receiveShadow = false; } }
 }
 let FOAM = null;
 /* surf: foam patches breathe in and out with the swell */
-function sceneryTick(){ if (!FOAM) return; const t = performance.now()/1000; foamMat.opacity = .14 + .1*Math.sin(t*.9)*Math.sin(t*.37 + 1); }
+function sceneryTick(){ if (!FOAM) return; const t = performance.now()/1000; foamMat.opacity = .07 + .05*Math.sin(t*.9)*Math.sin(t*.37 + 1); }
 
 /* ---------- the other three courses ---------- */
 function palmGeos(){ const T = [], F = [], M = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
@@ -3621,7 +3646,7 @@ window.__audio = () => AC ? AC.state : 'none';
    rangefinder come back one per ball from ball 3 (the count carries into Try again). It is a practice ball set: today's
    real challenge stays fresh for later. After 5 balls: the closest one, a big Try again, and the full menu. */
 const NB_ITEMS = [['nbW', 'Wind', '#card .info > div:nth-child(2)'], ['nbE', 'Elevation', '#card .info > div:nth-child(3)'], ['nbL', 'Lie', '#card .info > div:nth-child(4)'], ['nbB', 'Yardage book', '#bBook'], ['nbR', 'Rangefinder', '#bRF']];
-const NB_HOLE = (() => { let best = null; for (const [k, i] of HIO_P3){ const y = COURSES[k].holes[i][1]; if (!best || y < best[2]) best = [k, i, y]; } return best; })();
+const NB_HOLE = (() => { const pick = HIO_P3.find(([k, i]) => k === 'magnolia' && i === 11); if (pick) return [pick[0], pick[1], COURSES.magnolia.holes[11][1]]; let best = null; for (const [k, i] of HIO_P3){ const y = COURSES[k].holes[i][1]; if (!best || y < best[2]) best = [k, i, y]; } return best; })();
 let NB = null; /* {prevDiff} while a first-time round is on */
 const nbOn = () => !!(NB && ROUND && ROUND.hio && ROUND.nb);
 function nbReveal(announce){ const n = store.get('nbBalls', 0), B = document.body; let fresh = null;
