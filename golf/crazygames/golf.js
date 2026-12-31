@@ -2042,7 +2042,8 @@ const TALK = {
     convo([['w_hole' + H.par, {o:H.num, y:H.yards}], feat && Math.random() < .6 ? [feat] : wk ? [wk, {n:mph}] : ['j_nowind']]); },
   setup(){ if (S.tee || Math.random() < .35) return; const B = S.ball, dp = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]), d = S.strokes + 1 - H.par;
     if (S.putt){ if (ft(dp) < 3) return; const T = shotDir(), g = H.grad(B[0], B[2]), cross = g[0]*(-T[1]) + g[1]*T[0], along = g[0]*T[0] + g[1]*T[1];
-      convo([['w_putt_' + ['eagle', 'eagle', 'birdie', 'par', 'bogey', 'double'][clamp(d + 3, 0, 5)], {f:fti(dp)}], [Math.abs(cross) < .006 ? 'j_p_straight' : cross > 0 ? 'j_p_rl' : 'j_p_lr'], Math.abs(along) > .012 ? [along > 0 ? 'j_p_up' : 'j_p_down'] : null]); return; }
+      const contest = ROUND && ROUND.lg && typeof RIVALS !== 'undefined' && RIVALS[ROUND.lg.ri] && RIVALS[ROUND.lg.ri].kind === 'putt'; /* a putting contest has no score to putt for */
+      convo([contest ? null : ['w_putt_' + ['eagle', 'eagle', 'birdie', 'par', 'bogey', 'double'][clamp(d + 3, 0, 5)], {f:fti(dp)}], [Math.abs(cross) < .006 ? 'j_p_straight' : cross > 0 ? 'j_p_rl' : 'j_p_lr'], Math.abs(along) > .012 ? [along > 0 ? 'j_p_up' : 'j_p_down'] : null]); return; }
     const lie = S.lie, k = lie === 1 ? 'fw' : lie === 3 ? 'sand' : lie === 7 ? 'deep' : lie === 6 ? 'fringe' : 'rough';
     convo([['w_app_' + k, {y:yd(dp)}], lie === 3 ? ['j_s_sand'] : lie === 7 ? ['j_s_deep'] : Math.random() < .5 ? ['j_s_gen'] : null]); },
   result(kind, dp, extra){ const f = {f:fti(dp)}, ch = p => Math.random() < p;
