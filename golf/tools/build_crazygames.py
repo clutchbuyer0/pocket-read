@@ -10,7 +10,8 @@ Run from anywhere:  python3 golf/tools/build_crazygames.py
 import os, re, shutil, sys
 G = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # golf/
 R = os.path.dirname(G)                                               # repo root
-OUT = os.path.join(G, 'crazygames')
+PLAIN = '--plain' in sys.argv   # the same game for other sites (itch.io, Newgrounds, Game Jolt): no CrazyGames SDK
+OUT = os.path.join(G, 'webgame' if PLAIN else 'crazygames')
 
 def must(s, a, b, n=1):
     if s.count(a) != n: sys.exit(f'build_crazygames: expected {n} of {a[:70]!r}, found {s.count(a)}')
@@ -42,10 +43,11 @@ h = re.sub(r'<div class="row2" id="setLinks">.*?</div>', '', h, flags=re.S)
 h = re.sub(r"<script>if \('serviceWorker' in navigator\).*?</script>", '', h, flags=re.S)
 h = re.sub(r"<script>/\* if this page is an old cached copy.*?</script>", '', h, flags=re.S)
 SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js'   # the portal's SDK: the one outside file allowed, and it must come from them
-h = must(h, '<head>', '<head>\n<script>window.CRAZY = true;</script>\n<script src="' + SDK_URL + '"></script>\n' + """<script>/* start the portal SDK before the game reads its saves; never wait more than 6 s */
+h = must(h, '<head>', '<head>\n<script>window.CRAZY = true;</script>\n' if PLAIN else '<head>\n<script>window.CRAZY = true;</script>\n<script src="' + SDK_URL + '"></script>\n' + """<script>/* start the portal SDK before the game reads its saves; never wait more than 6 s */
 window.CG_READY = new Promise(function(res){ var done = false, fin = function(){ if (!done){ done = true; res(); } }; setTimeout(fin, 6000);
   try { var S = window.CrazyGames && window.CrazyGames.SDK; if (!S) return fin();
     S.init().then(function(){ if (S.environment !== 'disabled'){ window.CG = S; try { S.game.loadingStart(); } catch(e){} } fin(); }).catch(fin); } catch(e){ fin(); } });</script>""")
+h = re.sub(r'<title>[^<]*</title>', '<title>Caddie Golf</title>', h)   # the name players search for on portals
 open(os.path.join(OUT, 'index.html'), 'w').write(h)
 
 # nothing may point outside the folder
@@ -63,5 +65,5 @@ for root, _, files in os.walk(OUT):
 for b in bad: print('OUTSIDE LINK', b)
 for f in ['manifest.webmanifest', 'sw.js', 'version.txt']: assert not os.path.exists(os.path.join(OUT, f))
 size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(OUT) for f in fs)
-print(f'crazygames build: {size/1e6:.1f} MB in {sum(len(fs) for _, _, fs in os.walk(OUT))} files' + (' — FIX THE LINKS ABOVE' if bad else ', no outside links'))
+print(f'{"web" if PLAIN else "crazygames"} build: {size/1e6:.1f} MB in {sum(len(fs) for _, _, fs in os.walk(OUT))} files' + (' — FIX THE LINKS ABOVE' if bad else ', no outside links'))
 sys.exit(1 if bad else 0)
