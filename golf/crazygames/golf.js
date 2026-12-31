@@ -2313,7 +2313,7 @@ const DIFFS = {
   normal:{n:'Normal', snap:.025, path:1,   te:1,   slow:true,  meterT:1.0, zone:.05,  holdPath:.014, kS:1},
   pro:   {n:'Pro',    snap:0,    path:1.25,te:1.25,slow:true,  meterT:.8,  zone:.028, holdPath:.022, kS:1.1},
 };
-let swingMode = store.get('swing', 'swipe'), diff = store.get('diff', 'normal');
+let swingMode = store.get('swing', matchMedia('(pointer: coarse)').matches ? 'swipe' : 'hold'), diff = store.get('diff', 'normal'); /* a mouse or trackpad: press and hold is one easy motion; fingers swipe */
 if (!['swipe', 'meter', 'hold'].includes(swingMode)) swingMode = 'swipe'; if (!DIFFS[diff]) diff = 'normal';
 const DF = () => DIFFS[diff];
 /* applied to every swing before the ball flies */
