@@ -2032,7 +2032,8 @@ SND.groan = (k = 1) => { swell(1.5, 520, 1.4, .4*k, .35, 'bandpass', 320); };
 const BOOTH = ['Walt Archer', 'June Calloway'];
 let talkMode = store.get('talk', 'voice'); if (!['voice', 'captions', 'off'].includes(talkMode)) talkMode = 'voice';
 const TQ = []; let talkGen = 0, talkBusy = false, talkHide = null;
-loadVoices();
+/* the voices are not needed to show the menu or the first tee: fetch them once the game is up, so slow Wi-Fi gets the game first */
+{ const go = () => window.__booted ? loadVoices() : setTimeout(go, 250); go(); }
 function say(key, vals, now){ if (talkMode === 'off') return; const L = lineOf(key, vals || {}); if (!L) return;
   if (now){ TQ.length = 0; voiceStop(); talkBusy = false; talkGen++; } TQ.push(L); if (TQ.length > 4) TQ.splice(0, TQ.length - 4); pump(); }
 function convo(lines, now){ let first = true; for (const l of lines){ if (!l) continue; say(l[0], l[1], now && first); first = false; } }
