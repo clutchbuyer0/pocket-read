@@ -2,6 +2,11 @@
 <html lang="en">
 <head>
 <script>window.CRAZY = true;</script>
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<script>/* start the portal SDK before the game reads its saves; never wait more than 6 s */
+window.CG_READY = new Promise(function(res){ var done = false, fin = function(){ if (!done){ done = true; res(); } }; setTimeout(fin, 6000);
+  try { var S = window.CrazyGames && window.CrazyGames.SDK; if (!S) return fin();
+    S.init().then(function(){ if (S.environment !== 'disabled'){ window.CG = S; try { S.game.loadingStart(); } catch(e){} } fin(); }).catch(fin); } catch(e){ fin(); } });</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Pocket Read: Caddie</title>
@@ -246,6 +251,7 @@ body.nbEnd #hioMenu{height:52px}
     <div><small>Elevation</small><b id="iElev">0</b><em id="iElev2"></em></div>
     <div><small>Lie</small><b id="iLie">Tee</b><em id="iLie2"></em></div>
   </div>
+  <button id="bMull" class="readBtn hide" type="button">↺ Mulligan: replay that shot</button>
   <div id="readTip" class="hide"><span id="rtTxt"></span><button id="rtWhy" type="button">How it works</button></div>
   <div id="shotUI">
     <div class="chips" id="clubs"></div>
@@ -406,6 +412,6 @@ body.nbEnd #hioMenu{height:52px}
 
 
 
-<script type="module" src="./golf.js?v=2fb170c6b7"></script>
+<script type="module" src="./golf.js?v=1eef0acee9"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /* Pocket Read: Three.js broadcast renderer.
    Game logic lives in index.html; this module only draws it. Game space -> three space: x is mirrored (x3 = -x). */
 import * as THREE from '../vendor/three.bundle.js';
-import {Athlete, glossMat, fabricMat, sdEll, surfaceNets, primeBodies} from '../shared/athlete.js?v=f8419b37';
+import {Athlete, glossMat, fabricMat, sdEll, surfaceNets, primeBodies} from '../shared/athlete.js?v=7f424101';
 await primeBodies();
 
 export async function create(A){
