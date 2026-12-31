@@ -3682,6 +3682,60 @@ coachTick = function(){ if (!nbOn()) return; const fine = matchMedia('(hover:hov
 window.__nbHidden = k => nbOn() && ((k === 'b' && !document.body.classList.contains('nbB')) || (k === 'r' && !document.body.classList.contains('nbR')));
 $('hwGo').onclick = () => { $('hioW').classList.add('hide'); startNb(); };
 window.__nb = {startNb, NB_HOLE, get on(){ return nbOn(); }};
+
+/* ======================= caddie tips =======================
+   On Normal and Pro the caddie explains what the wind and the green will do, worked out from the same
+   flight and roll physics the shot uses. Normal gets numbers, Pro gets words only, so reading it is still
+   your job. A "How it works" button opens a short explainer. Easy already aims everything for you. */
+const tipOn = () => S && H && diff !== 'easy' && !(ROUND && ROUND.nb) && mode === 'aim';
+const TIPC = {};
+function windTipTxt(){ const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]], el = H.height(a[0], a[1]) - (B[1] - BR), spec = curSpec(), shp = S.shape || SHAPES[0];
+  const key = [diff, B.join(), a.join(), S.club.k, S.swing.k, S.height && S.height.k, shp.k, H.wind.mph, H.wind.dir].join('|'); if (TIPC.wk === key) return TIPC.w; TIPC.wk = key;
+  const W = H.wind.v; const withW = cadFly(S.club, spec, shp, el); H.wind.v = [0, 0]; const calm = cadFly(S.club, spec, shp, el), flat = cadFly(S.club, spec, shp, 0); H.wind.v = W;
+  const dC = Math.round((withW.carry - calm.carry)*YD), dS = Math.round((withW.side - calm.side)*YD), dE = Math.round((flat.carry - calm.carry)*YD), mph = Math.round(H.wind.mph), pro = diff === 'pro', parts = [];
+  if (mph >= 3 && (Math.abs(dC) >= 2 || Math.abs(dS) >= 2)){
+    const lng = dC <= -2 ? (pro ? 'knocks it down' : `costs about ${-dC} yds`) : dC >= 2 ? (pro ? 'carries it farther' : `adds about ${dC} yds`) : '';
+    const sd = Math.abs(dS) >= 2 ? (pro ? `pushes it ${dS > 0 ? 'right' : 'left'}` : `drifts it ${Math.abs(dS)} yds ${dS > 0 ? 'right' : 'left'}`) : '';
+    const reach = Math.hypot(a[0] - B[0], a[1] - B[2])*YD < 250 && S.club.k !== 'Dr'; /* club advice only when you are going at a target */
+    const fix = [reach && dC <= -4 ? 'club up' : reach && dC >= 4 ? 'club down' : '', Math.abs(dS) >= 2 ? `start it ${dS > 0 ? 'left' : 'right'}` : ''].filter(Boolean).join(' and ');
+    parts.push(`Wind ${[lng, sd].filter(Boolean).join(' and ')}${fix ? ' · ' + fix : ''}.`);
+    if (dC <= -6 && S.height && S.height.k !== 'low' && !FIXH.includes(S.swing.k)) parts.push('A lower shot fights it.'); }
+  else if (mph >= 3) parts.push('Wind barely moves this one.');
+  if (Math.abs(dE) >= 3 && S.swing.k === 'full') parts.push(el > 0 ? `Uphill${pro ? ': plays longer' : `: plays ${dE} yds longer`}.` : `Downhill${pro ? ': plays shorter' : `: plays ${-dE} yds shorter`}.`);
+  return TIPC.w = parts.join(' '); }
+function puttTipTxt(){ const B = S.ball, d = Math.hypot(H.pin[0] - B[0], H.pin[1] - B[2]), key = diff + B.join() + '|' + S.pace.k; if (TIPC.pk === key) return TIPC.p; TIPC.pk = key;
+  if (ft(d) < 3) return TIPC.p = ''; const T = shotDir(), rgt = [-T[1], T[0]], u = puttDir(0), D = d + S.pace.e, P = rollTo(u, solvePutt(0, D), false).pts; let lat = 0;
+  for (const p of P){ const al = (p[0] - B[0])*u[0] + (p[2] - B[2])*u[1]; lat = (p[0] - B[0])*rgt[0] + (p[2] - B[2])*rgt[1]; if (al >= d) break; }
+  const inch = Math.round(Math.abs(lat)*39.37), g = H.grad((B[0] + H.pin[0])/2, (B[2] + H.pin[1])/2), along = (g[0]*T[0] + g[1]*T[1])*100, pro = diff === 'pro', parts = [];
+  if (inch < 2) parts.push('Plays straight: hit it at the hole.');
+  else { const dir = lat > 0 ? 'right' : 'left', amt = inch < 6 ? 'a little' : inch < 16 ? 'a fair bit' : 'a lot';
+    parts.push(`Falls ${dir}: it breaks ${pro ? amt : 'about ' + (inch < 24 ? inch + ' in' : Math.round(inch/12) + ' ft')} to the ${dir}, so start it ${lat > 0 ? 'left' : 'right'} of the hole.`); }
+  if (Math.abs(along) >= .5){ const k = Math.abs(along) < 1.5 ? 'a touch' : Math.abs(along) < 3 ? 'a bit' : 'a lot';
+    parts.push(along > 0 ? `Uphill: hit it ${k} firmer.` : `Downhill: hit it ${k} softer, it will run out.`); }
+  if (inch >= 6 && d > 4) parts.push('Firmer putts break less.');
+  return TIPC.p = parts.join(' '); }
+function readTip(){ const el = $('readTip'); if (!el) return; if (!tipOn()){ el.classList.add('hide'); return; }
+  let t = ''; try { t = S.putt ? puttTipTxt() : windTipTxt(); } catch(e){ t = ''; }
+  $('rtTxt').textContent = t; el.dataset.k = S.putt ? 'green' : 'wind'; el.classList.toggle('hide', !t); }
+updateCard = (f => function(){ f.apply(this, arguments); readTip(); })(updateCard);
+const TIP_HELP = {
+  wind:['How wind moves the ball', [
+    '<b>Into you</b> the ball balloons and comes up short. Take more club.',
+    '<b>Helping</b> it carries farther and lands softer. Take less club.',
+    '<b>Across</b> it drifts the way the wind blows, more the longer it is in the air. Start it into the wind.',
+    'High shots get pushed around most. A <b>knockdown</b> or <b>stinger</b> stays under it.',
+    '<b>Uphill</b> greens play longer, <b>downhill</b> greens play shorter.']],
+  green:['How to read a green', [
+    'Water runs downhill, and so does the ball. Find the low side: the putt curls toward it.',
+    'Start the ball on the <b>high side</b> of the hole and let it fall in.',
+    '<b>Uphill</b> putts need a firmer hit and break less. <b>Downhill</b> putts need a softer touch and break more.',
+    'Most of the break happens near the hole, as the ball slows down.',
+    'Hit it firmer and it breaks less, but a miss runs farther past.']]};
+$('rtWhy').addEventListener('click', e => { e.stopPropagation(); const k = $('readTip').dataset.k || 'wind', [h, L] = TIP_HELP[k];
+  $('tipHelpH').textContent = h; $('tipHelpL').innerHTML = L.map(x => `<li>${x}</li>`).join(''); $('tipHelp').classList.remove('hide'); });
+$('tipHelpX').addEventListener('click', () => $('tipHelp').classList.add('hide'));
+window.__tips = {windTipTxt, puttTipTxt, readTip, get diff(){ return diff; }, setDiff(d){ diff = d; updateCard(); },
+  green(a){ const r = 7.6, x = H.pin[0] + Math.cos(a)*r, z = H.pin[1] + Math.sin(a)*r; S.ball = [x, H.height(x, z) + BR, z]; S.tee = false; shotSetup(); showCard(); }};
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
