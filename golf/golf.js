@@ -2685,7 +2685,9 @@ function cadAdvice(){ if (!S || S.putt || !H || diff === 'pro' || S.lie === 3 &&
   const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]], tgt = Math.hypot(a[0] - B[0], a[1] - B[2])*(1 + ((S.cadErr && S.cadErr.d) || 0)), el = H.height(a[0], a[1]) - (B[1] - BR), spec = curSpec(), shp = S.shape || SHAPES[0];
   const SHORT = ['half', 'chip', 'bump', 'flop', 'splash', 'punch'].includes(S.swing.k);
   const ok = c => !c.putter && !(c.k === 'Dr' && S.lie !== 5) && (!SHORT || c === S.club); let best = null, bf = null;
-  for (const c of CLUBS){ if (!ok(c)) continue; const f = cadFly(c, spec, shp, el); if (!best || Math.abs(f.carry - tgt) < Math.abs(bf.carry - tgt)){ best = c; bf = f; } }
+  /* a club that would come down in sand or water, or just past it on the lip, is never the call while a safe one is close */
+  const cost = f => Math.abs(f.carry - tgt) + (ezCarryNeed({land:f.carry}) != null ? 40 : 0);
+  for (const c of CLUBS){ if (!ok(c)) continue; const f = cadFly(c, spec, shp, el); if (!best || cost(f) < cost(bf)){ best = c; bf = f; } }
   if (ezOn()){ const P = ezPlan(); if (P){ best = P.club; bf = cadFly(best, spec, shp, el); } }
   if (!best) return null;
   const cur = best === S.club ? bf : cadFly(S.club, spec, shp, el), aimOff = -cur.side, blocked = cadBlocked(cur);
@@ -2757,16 +2759,30 @@ function ezFly(c, p, yw){ const sw = curSpec(), shp = S.shape || SHAPES[0], B = 
   const base = speedFor(c, sw)/Math.pow(sw.p, .82), sp = base*Math.pow(Math.max(.05, p), .82)*Math.pow(lf.c, .78), la = (c.la + (sw.la || 0) + lf.la + (1 - Math.min(1, p))*3)*Math.PI/180, rpm0 = shotRpm(c, sw)*lf.sp;
   const shA = shp.t ? shapeAim(base*Math.pow(sw.p, .82)*Math.pow(lf.c, .78), (c.la + (sw.la || 0) + lf.la)*Math.PI/180, rpm0, shp.t)[0] : 0, T = shotDir(), y = shA + yw, cy = Math.cos(y), sy = Math.sin(y), dx = T[0]*cy - T[1]*sy, dz = T[0]*sy + T[1]*cy;
   const sim = simulate(H, [B[0], B[1], B[2]], [dx*Math.cos(la)*sp, Math.sin(la)*sp, dz*Math.cos(la)*sp], {wind:H.wind.v || [0, 0], rpm:rpm0, tilt:shp.t || 0, r:() => .5, noCup:true}), R = sim.res || {};
-  const x = (R.x ?? B[0]) - B[0], z = (R.z ?? B[2]) - B[2], L = [-T[1], T[0]]; return {along:x*T[0] + z*T[1], side:x*L[0] + z*L[1]}; }
+  const x = (R.x ?? B[0]) - B[0], z = (R.z ?? B[2]) - B[2], L = [-T[1], T[0]];
+  const le = sim.ev && sim.ev.find(e => e.type === 'land'), lp = le ? sim.pts.find(q => q[3] >= le.t - 1e-6) : null;
+  return {along:x*T[0] + z*T[1], side:x*L[0] + z*L[1], land:lp ? (lp[0] - B[0])*T[0] + (lp[2] - B[2])*T[1] : null, lx:lp && lp[0], lz:lp && lp[2]}; }
+/* a caddie never lands it on the lip: if the ball comes down in sand or water, or within about five yards past it,
+   the shot has to carry the hazard. Returns how far (along the line) it must land, or null when the landing is safe. */
+function ezCarryNeed(f){ if (f.land == null) return null; const B = S.ball, T = shotDir(), hz = d => { const l = H.lie(B[0] + T[0]*d, B[2] + T[1]*d); return l === 3 || l === 4; };
+  let near = false; for (let d = f.land - 4.6; d <= f.land + .5; d += .5) if (hz(d)){ near = true; break; } if (!near) return null;
+  let far = f.land - 4.6; for (let d = f.land - 4.6; d <= f.land + 30; d += .5) if (hz(d)) far = d; else if (d > f.land) break;
+  return far + 4.6; }
+/* the power for a club: finish on the target, then carry any hazard short of it (a little long beats the bunker) */
+function ezPower(c, hi, tgt){ let p = hi;
+  if (ezFly(c, hi, 0).along > tgt){ let lo = hi*.45, top = hi; for (let i = 0; i < 12; i++){ const m = (lo + top)/2; if (ezFly(c, m, 0).along < tgt) lo = m; else top = m; } p = (lo + top)/2; }
+  const need = ezCarryNeed(ezFly(c, p, 0)); if (need == null) return {p, ok:true};
+  const full = ezFly(c, hi, 0); if (full.land == null || full.land < need) return {p, ok:false};
+  let lo = p, top = hi; for (let i = 0; i < 12; i++){ const m = (lo + top)/2; const fl = ezFly(c, m, 0); if (fl.land != null && fl.land >= need) top = m; else lo = m; }
+  return {p:top, ok:true}; }
 function ezPlan(){ if (!ezOn()) return null; const B = S.ball, a = S.aim || [H.pin[0], H.pin[1]], tgt = Math.hypot(a[0] - B[0], a[1] - B[2]);
   const key = ['ez', S.club.k, S.swing.k, (S.height || {}).k, (S.shape || {}).k, S.lie, a[0].toFixed(1), a[1].toFixed(1), B[0].toFixed(1), B[2].toFixed(1)].join('|'); if (S.ezKey === key) return S.ezVal;
   const hi = S.swing.p, ok = c => !c.putter && !(c.k === 'Dr' && S.lie !== 5);
   /* the club: the shortest one that reaches the target at full power (so the mark is never past full) */
-  let pick = null, longest = null, lf = -1; for (const c of CLUBS){ if (!ok(c)) continue; const d = ezFly(c, hi, 0).along; if (d > lf){ lf = d; longest = c; } if (d >= tgt && (!pick || d < pick.d)) pick = {c, d}; }
+  let pick = null, longest = null, lf = -1; for (const c of CLUBS){ if (!ok(c)) continue; const d = ezFly(c, hi, 0).along; if (d > lf){ lf = d; longest = c; } if (d >= tgt && (!pick || d < pick.d) && ezPower(c, hi, tgt).ok) pick = {c, d}; }
   const club = pick ? pick.c : longest;
   /* the power for the current club (the one in his hands): finish on the target, not past it */
-  const c = S.club; let p = hi, yw = 0;
-  if (ezFly(c, hi, 0).along > tgt){ let lo = hi*.45, top = hi; for (let i = 0; i < 12; i++){ const m = (lo + top)/2; if (ezFly(c, m, 0).along < tgt) lo = m; else top = m; } p = (lo + top)/2; }
+  const c = S.club; let p = ezPower(c, hi, tgt).p, yw = 0;
   /* the aim: start it off line so the curve and the wind bring it back to the target */
   for (let i = 0; i < 2; i++){ const f = ezFly(c, p, yw); if (f.along > 5) yw = clamp(yw + Math.atan2(-f.side, f.along), -.35, .35); }
   const reach = ezFly(c, p, yw).along; S.ezKey = key; S.ezVal = {club, p: p < hi - .005 ? p : null, yaw:yw, reach, tgt}; return S.ezVal; }
