@@ -3865,6 +3865,64 @@ goalMenuTxt();
 window.__goals = {GOALS, get GOT(){ return GOT; }, goal, reset(){ GOT = {}; store.set('goals', GOT); goalMenuTxt(); }};
 window.__goals.aimVis = aimVis;
 window.__goals.holdDist = () => { const cg = GS && GS.club && clubGs[GS.club.k]; return cg ? [golfer.handWorld('L').distanceTo(cg.getWorldPosition(new THREE.Vector3())), cg.visible] : null; };
+
+/* ======================= divots =======================
+   Irons, wedges and hybrids off the turf take a divot: a torn strip of turf flies out toward the target with a puff of
+   soil, and a scraped mark stays in the ground just past where the ball sat, for the rest of the hole. Out of a bunker
+   the club throws a spray of sand instead. Woods off a tee and putts leave nothing. */
+const divotTex = (() => { const S = 128, [c, g] = mkC(S, S*2), r = rngF(77);
+  /* a ragged oval of bare soil, darker in the middle, torn grass round the rim */
+  g.translate(S/2, S); for (let k=0;k<3;k++){ g.beginPath(); for (let i=0;i<=40;i++){ const a = i/40*Math.PI*2, rr = 1 - k*.18 + (r() - .5)*.12;
+      g.lineTo(Math.cos(a)*S*.42*rr, Math.sin(a)*S*.92*rr); } g.closePath(); g.fillStyle = ['rgba(132,104,70,.95)', 'rgba(116,90,60,.95)', 'rgba(100,78,52,.9)'][k]; g.fill(); }
+  for (let i=0;i<260;i++){ const a = r()*Math.PI*2, d = Math.sqrt(r()), x = Math.cos(a)*S*.38*d, y = Math.sin(a)*S*.86*d, v = 40 + r()*70; g.fillStyle = `rgba(${v + 30|0},${v + 12|0},${v*.6|0},.7)`; g.fillRect(x, y, 1 + r()*2, 1 + r()*2); }
+  for (let i=0;i<70;i++){ const a = r()*Math.PI*2, x = Math.cos(a)*S*.42, y = Math.sin(a)*S*.92, v = 90 + r()*80; g.strokeStyle = `rgba(${v*.5|0},${v|0},${v*.35|0},.9)`; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x*(.85 + r()*.1), y*(.85 + r()*.1)); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+const divotMat = new THREE.MeshStandardMaterial({map:divotTex, transparent:true, depthWrite:false, roughness:1, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2});
+const DIVOT_GEO = new THREE.PlaneGeometry(1, 1); DIVOT_GEO.rotateX(-Math.PI/2);
+/* the flying turf: a thin slab, grass on top and soil underneath */
+const CHUNK_GEO = new THREE.BoxGeometry(1, 1, 1), chunkMats = [0, 1, 2, 3, 4, 5].map(i => new THREE.MeshStandardMaterial({color:i === 2 ? '#4f8a35' : '#7a5c3c', roughness:1}));
+const BITS_N = 90, bitGeo = new THREE.TetrahedronGeometry(1, 0), bitMat = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:1}), bits = new THREE.InstancedMesh(bitGeo, bitMat, BITS_N);
+bits.frustumCulled = false; bits.count = 0; scene.add(bits);
+let DIVOTS = [], DIVOT_H = null, DFX = null;
+function groundAt(x, z){ let y = H.height(x, z); try { y = Math.max(y, meshY(x, z)); } catch(e){} return y; }
+function divotClear(){ for (const d of DIVOTS){ scene.remove(d); } DIVOTS = []; DIVOT_H = H; }
+function takeDivot(B, lie, club, T, kind){
+  if (DIVOT_H !== H) divotClear();
+  const wood = club.k === 'Dr' || club.k === '3W' || club.k === '5W', sand = lie === 3;
+  if (club.putter || lie === 2 || lie === 4 || (wood && lie === 5) || (wood && !sand && kind !== 'chip')) return;
+  const small = kind === 'chip' || kind === 'bump' || lie === 6, rough = lie === 0 || lie === 7, yaw = Math.atan2(T[0], T[1]), fw = V3(T[0], 0, T[1]);
+  const len = sand ? 0 : small ? .14 : club.k.endsWith('W') && !wood ? .3 : club.k.endsWith('H') ? .2 : .25, wid = len*.38;
+  /* the mark: starts at the ball and runs toward the target; laid on the slope */
+  if (len && lie !== 5 || (len && lie === 5 && !wood)){ const cx = B[0] + T[0]*(len*.5 + .01), cz = B[2] + T[1]*(len*.5 + .01), e = .25;
+    const nx = groundAt(cx - e, cz) - groundAt(cx + e, cz), nz = groundAt(cx, cz - e) - groundAt(cx, cz + e), n = V3(nx, 2*e, nz).normalize();
+    const m = new THREE.Mesh(DIVOT_GEO, divotMat); m.scale.set(wid*(rough ? .8 : 1), 1, len*(rough ? .7 : 1)); m.position.set(cx, groundAt(cx, cz) + .012, cz);
+    m.quaternion.setFromUnitVectors(V3(0, 1, 0), n).multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), yaw)); m.receiveShadow = true; m.renderOrder = 1;
+    scene.add(m); DIVOTS.push(m); while (DIVOTS.length > 40) scene.remove(DIVOTS.shift()); }
+  /* what flies: a turf slab and soil crumbs, or a spray of sand */
+  const y0 = groundAt(B[0], B[2]), P = [], N = sand ? 80 : rough ? 26 : small ? 14 : 34, r = Math.random;
+  for (let i=0;i<Math.min(N, BITS_N);i++){ const sp = sand ? 1.5 + r()*3.5 : 1.5 + r()*3.5, a = (r() - .5)*(sand ? 1.4 : .9), up = sand ? 2 + r()*3.5 : 1.2 + r()*2.8;
+    const d = V3(T[0]*Math.cos(a) - T[1]*Math.sin(a), 0, T[0]*Math.sin(a) + T[1]*Math.cos(a));
+    P.push({p:V3(B[0] + (r() - .5)*.05, y0 + .02, B[2] + (r() - .5)*.05), v:d.multiplyScalar(sp).setY(up), s:sand ? .016 + r()*.018 : .01 + r()*.014, w:V3(r()*9, r()*9, r()*9), q:new THREE.Euler(r()*6, r()*6, r()*6), done:0}); }
+  const col = new THREE.Color(); for (let i=0;i<P.length;i++){ col.set(sand ? (H.theme && H.theme.sand ? new THREE.Color().fromArray(H.theme.sand).multiplyScalar(.82) : '#b9a378') : r() < .3 ? '#4f7f33' : '#80613f'); col.offsetHSL(0, 0, (r() - .5)*.1); bits.setColorAt(i, col); }
+  if (bits.instanceColor) bits.instanceColor.needsUpdate = true;
+  let chunk = null; if (!sand && len && !rough){ chunk = new THREE.Mesh(CHUNK_GEO, chunkMats); chunk.scale.set(wid*.9, .025, len*.8); chunk.castShadow = true;
+    chunk.position.set(B[0] + T[0]*.1, y0 + .02, B[2] + T[1]*.1); chunk.rotation.y = yaw; scene.add(chunk); }
+  DFX = {P, chunk, cv:V3(T[0]*(3 + r()*2), 2.5 + r()*1.5, T[1]*(3 + r()*2)), cw:V3((r() - .5)*12, (r() - .5)*4, (r() - .5)*12), t:0, last:performance.now()};
+  bits.count = P.length; requestAnimationFrame(divotTick); }
+const dM = new THREE.Matrix4(), dQ = new THREE.Quaternion(), dS = new THREE.Vector3();
+function divotTick(now, manual){ const F = DFX; if (!F) return; const dt = Math.min(.05, (now - F.last)/1000); F.last = now; F.t += dt;
+  for (let i=0;i<F.P.length;i++){ const b = F.P[i]; if (!b.done){ b.v.y -= 9.8*dt; b.p.addScaledVector(b.v, dt); b.q.x += b.w.x*dt; b.q.y += b.w.y*dt; const g = groundAt(b.p.x, b.p.z);
+      if (b.v.y < 0 && b.p.y < g + b.s){ b.p.y = g + b.s; b.done = 1; } }
+    const fade = clamp(1 - (F.t - 2.2)/.8, 0, 1); dM.compose(b.p, dQ.setFromEuler(b.q), dS.setScalar(b.s*fade)); bits.setMatrixAt(i, dM); }
+  bits.instanceMatrix.needsUpdate = true;
+  if (F.chunk){ const c = F.chunk; if (!F.cDone){ F.cv.y -= 9.8*dt; c.position.addScaledVector(F.cv, dt); c.rotation.x += F.cw.x*dt; c.rotation.z += F.cw.z*dt; const g = groundAt(c.position.x, c.position.z);
+      if (c.position.y < g + .015 && F.cv.y < 0){ c.position.y = g + .015; if (Math.abs(F.cv.y) > 1.2){ F.cv.y *= -.25; F.cv.x *= .4; F.cv.z *= .4; F.cw.multiplyScalar(.3); } else { F.cDone = 1; c.rotation.x = c.rotation.z = 0; } } } }
+  if (F.t < 3){ if (!manual) requestAnimationFrame(divotTick); return; }
+  bits.count = 0; if (F.chunk){ /* the slab stays where it landed, flat on the grass, for the rest of the hole */ DIVOTS.push(F.chunk); } DFX = null; }
+{ const hitD = hit; hit = function(M){ const B0 = S.ball ? [...S.ball] : null, lie = S.lie, putt = S.putt, T = shotDir(); hitD.apply(this, arguments);
+    try { if (B0 && !putt && shot && shot.club) takeDivot(B0, lie, shot.club, T, shot.kind); } catch(e){ console.warn('divot', e); } }; }
+window.__divot = {adv(sec){ for (let k = 0; k < sec*60 && DFX; k++) divotTick(DFX.last + 1000/60, true); }, takeDivot, list:() => DIVOTS.length, fx:() => DFX && {n:DFX.P.length, p0:DFX.P[0].p.toArray(), s:DFX.P[0].s, cnt:bits.count, vis:bits.visible, par:!!bits.parent}};
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
