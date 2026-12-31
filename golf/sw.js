@@ -5,7 +5,7 @@
 const CACHE = 'caddie-v2', WAIT = 3000;
 const CORE = ['./', './version.txt', './manifest.webmanifest', './icon-192.png', './icon-180.png', '../vendor/three.bundle.js', '../shared/fonts.css',
   '../shared/fonts/barlow-500.woff2', '../shared/fonts/barlow-600.woff2', '../shared/fonts/barlow-700.woff2', '../shared/fonts/teko.woff2',
-  './voice/w.json', './voice/j.json', './voice/w.bin', './voice/j.bin', './sfx/cup.mp3'];
+  './voice/w.json', './voice/j.json', './voice/w.bin', './voice/j.bin', './sfx/cup.mp3', './bodies/bodies.json', './bodies/bodies.bin'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => {}))))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 /* keep one copy of each versioned file (golf.js?v=...), so the saved game doesn't grow with every update */

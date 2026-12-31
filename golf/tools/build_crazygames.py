@@ -18,7 +18,7 @@ def must(s, a, b, n=1):
 
 if os.path.isdir(OUT): shutil.rmtree(OUT)
 os.makedirs(os.path.join(OUT, 'vendor')); os.makedirs(os.path.join(OUT, 'shared'))
-for d in ['remy', 'sfx', 'voice']: shutil.copytree(os.path.join(G, d), os.path.join(OUT, d))
+for d in ['remy', 'sfx', 'voice', 'bodies']: shutil.copytree(os.path.join(G, d), os.path.join(OUT, d))
 shutil.copy(os.path.join(R, 'vendor', 'three.bundle.js'), os.path.join(OUT, 'vendor'))
 shutil.copy(os.path.join(R, 'vendor', 'THREE-LICENSE.txt'), os.path.join(OUT, 'vendor'))
 for f in ['athlete.js', 'fonts.css', 'ui.css']: shutil.copy(os.path.join(R, 'shared', f), os.path.join(OUT, 'shared'))
@@ -41,7 +41,11 @@ h = re.sub(r'<p id="a2hs".*?</p>\s*<script>.*?</script>', '', h, flags=re.S)
 h = re.sub(r'<div class="row2" id="setLinks">.*?</div>', '', h, flags=re.S)
 h = re.sub(r"<script>if \('serviceWorker' in navigator\).*?</script>", '', h, flags=re.S)
 h = re.sub(r"<script>/\* if this page is an old cached copy.*?</script>", '', h, flags=re.S)
-h = must(h, '<head>', '<head>\n<script>window.CRAZY = true;</script>')
+SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js'   # the portal's SDK: the one outside file allowed, and it must come from them
+h = must(h, '<head>', '<head>\n<script>window.CRAZY = true;</script>\n<script src="' + SDK_URL + '"></script>\n' + """<script>/* start the portal SDK before the game reads its saves; never wait more than 6 s */
+window.CG_READY = new Promise(function(res){ var done = false, fin = function(){ if (!done){ done = true; res(); } }; setTimeout(fin, 6000);
+  try { var S = window.CrazyGames && window.CrazyGames.SDK; if (!S) return fin();
+    S.init().then(function(){ if (S.environment !== 'disabled'){ window.CG = S; try { S.game.loadingStart(); } catch(e){} } fin(); }).catch(fin); } catch(e){ fin(); } });</script>""")
 open(os.path.join(OUT, 'index.html'), 'w').write(h)
 
 # nothing may point outside the folder
@@ -53,9 +57,9 @@ for root, _, files in os.walk(OUT):
         for m in re.finditer(r"""(?:src|href)=["']([^"'#]+)|url\(['"]?([^)'"]+)|from ['"]([^'"]+)|fetch\(\s*['"`]([^'"`]+)""", t):
             u = next(g for g in m.groups() if g)
             inside = os.path.abspath(os.path.join(root, u.split('?')[0])).startswith(OUT + os.sep)
-            if (u.startswith(('http:', 'https:', '//', '/')) or not inside) and 'www.w3.org' not in u: bad.append(f'{f}: {u}')
+            if (u.startswith(('http:', 'https:', '//', '/')) or not inside) and 'www.w3.org' not in u and u != SDK_URL: bad.append(f'{f}: {u}')
         for m in re.finditer(r"https?://[^\s'\"`)<]+", t):
-            if 'www.w3.org' not in m.group(0): bad.append(f'{f}: {m.group(0)}')
+            if 'www.w3.org' not in m.group(0) and m.group(0) != SDK_URL: bad.append(f'{f}: {m.group(0)}')
 for b in bad: print('OUTSIDE LINK', b)
 for f in ['manifest.webmanifest', 'sw.js', 'version.txt']: assert not os.path.exists(os.path.join(OUT, f))
 size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(OUT) for f in fs)

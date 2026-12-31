@@ -1,14 +1,20 @@
 /* Pocket Read: Caddie. You carry the bag; the golfer hits what you hand him. Three.js, procedural course. */
 import * as THREE from './vendor/three.bundle.js';
-import {Athlete, primeBodies, surfaceNets, sdEll, sdRoundCone} from './shared/athlete.js?v=f8419b37';
-await primeBodies();
+import {Athlete, primeBodies, surfaceNets, sdEll, sdRoundCone} from './shared/athlete.js?v=7f424101';
+await primeBodies('bodies/'); /* pre-made bodies: a first visit skips seconds of mesh building */
+if (window.CG_READY) await window.CG_READY; /* CrazyGames build: wait for the portal SDK, so saves come from it */
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a)*t;
 const smooth = (a, b, x) => { const t = clamp((x - a)/(b - a), 0, 1); return t*t*(3 - 2*t); };
 const YD = 1.0936, FT = 3.2808;
 const yd = m => Math.round(m*YD), ft = m => m*FT;
-const store = {get(k, d){ try { const v = localStorage.getItem('pocketread.golf.' + k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem('pocketread.golf.' + k, JSON.stringify(v)); } catch(e){} }};
+/* saves: the browser's storage, or on CrazyGames the portal's own (it survives the iframe and follows a signed-in player) */
+const CGD = window.CG && window.CG.data && typeof window.CG.data.getItem === 'function' ? window.CG.data : null;
+if (CGD){ try { if (CGD.getItem('pocketread.golf.__cg') == null){ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('pocketread.golf.') && CGD.getItem(k) == null) CGD.setItem(k, localStorage.getItem(k)); } CGD.setItem('pocketread.golf.__cg', '1'); } } catch(e){} }
+const SAVE = CGD || {getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v)};
+const store = {get(k, d){ try { const v = SAVE.getItem('pocketread.golf.' + k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k, v){ try { SAVE.setItem('pocketread.golf.' + k, JSON.stringify(v)); } catch(e){} }};
+const cgBreak = f => window.cgAd ? window.cgAd('midgame', f) : f(); /* an ad break on the portal, nothing elsewhere */
 function rngF(seed){ let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s/4294967296; }; }
 const hashS = str => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const gauss = r => { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
@@ -1337,7 +1343,7 @@ function placeGolfer(B, T, club, putt){ setTimeout(hud, 0);
 }
 /* ======================= audio ======================= */
 let AC = null, muted = store.get('mute', false), amb = null;
-function ac(){ if (!AC){ try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(loadCup, 50); } catch(e){} } if (AC && AC.state === 'suspended' && !document.hidden) AC.resume(); return AC; }
+function ac(){ if (!AC){ try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(loadCup, 50); } catch(e){} } if (AC && AC.state === 'suspended' && !document.hidden && !window.__adOn) AC.resume(); return AC; }
 function noise(dur, f0, q, vol, type = 'bandpass'){ const a = ac(); if (!a || muted) return; const n = Math.floor(a.sampleRate*dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i=0;i<n;i++) d[i] = (Math.random()*2 - 1)*Math.pow(1 - i/n, 3);
   const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = type; f.frequency.value = f0; f.Q.value = q; const g = a.createGain(); g.gain.value = vol; s.connect(f); f.connect(g); g.connect(a.destination); s.start(); }
 function tone(f, dur, vol, type = 'sine', f2){ const a = ac(); if (!a || muted) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; if (f2) o.frequency.exponentialRampToValueAtTime(f2, a.currentTime + dur); g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + dur); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + dur); }
@@ -1669,7 +1675,7 @@ function holeOut(pick){ if (ROUND.range) return; if (ROUND.po) return poHoleOut(
   TALK.holed(d, S.strokes, pick); carHole(d); setTimeout(() => lbShow(5200), 1400);
   callout(pick ? 'PICKED UP' : S.strokes === 1 ? 'HOLE IN ONE!' : SCN(d), pick ? 'Max score: ' + S.strokes : (d < 0 ? 'Great read.' : d === 0 ? 'Solid.' : 'Shake it off.') + ` ${S.strokes} on the par ${H.par}.`, d < 0 ? 'good' : d === 0 ? 'gold' : 'bad');
   const big = !pick && (S.strokes === 1 || d <= -2); if (big) later(() => celebrate(S.strokes === 1 ? 3 : 2), 1600);
-  later(() => { if (ROUND.hole + 1 < ROUND.pars.length) startHole(ROUND.hole + 1); else endRound(); }, big ? 9800 : 3000); }
+  later(() => { if (ROUND.hole + 1 < ROUND.pars.length) cgBreak(() => startHole(ROUND.hole + 1)); else endRound(); }, big ? 9800 : 3000); }
 function toPar(){ let t = 0, n = 0; ROUND.scores.forEach((s, i) => { if (s != null){ t += s - ROUND.pars[i]; n++; } }); return {t, n}; }
 const parTxt = t => t === 0 ? 'E' : t > 0 ? '+' + t : String(t);
 function endRound(){ clearSaved(); stRecord(); if (ROUND.career) return carRoundDone(); mode = 'over'; camMode = 'menu'; const {t} = toPar(), tot = ROUND.scores.reduce((a, b) => a + b, 0), par = ROUND.pars.reduce((a, b) => a + b, 0);
@@ -3874,3 +3880,46 @@ window.__g = {TOPK, GPOLE, R, FP, bag, fpActive, caddieA, applyWx, lbShow, lbOpe
 /* ready: drop the loading screen */
 window.__booted = true; { const bt = document.getElementById('boot'); if (bt && !window.__bootFailed){ bt.style.opacity = '0'; setTimeout(() => bt.remove(), 400); } try { localStorage.setItem('pocketread.golf.booted', '1'); } catch(e){} }
 window.__g.golferPose = golferPose;
+
+/* ======================= CrazyGames portal =======================
+   Only does anything when the CrazyGames SDK is on the page (the CrazyGames build). It tells the portal when
+   loading ends and when the player is actually playing, takes ad breaks between holes and before a retry,
+   pauses the game and silences it for the length of an ad, offers one mulligan a round for a rewarded ad,
+   celebrates big moments, and follows the portal's mute setting. Saving through the portal is in store (g1). */
+{ const CG = window.CG || null, SDK = CG && CG.game, AD = CG && CG.ad;
+  const call = (o, f, ...a) => { try { return o && typeof o[f] === 'function' ? o[f](...a) : undefined; } catch(e){ return undefined; } };
+  let adOn = false, lastAd = 0, playing = false;
+  /* one ad at a time; the game sits paused and silent until it is over, and goes on whatever happens */
+  window.cgAd = (type, done, fail) => {
+    if (!AD || adOn || (type === 'midgame' && performance.now() - lastAd < 150000)){ if (type === 'rewarded') (fail || (() => {}))(); else done && done(); return; }
+    let ended = false; const wasPaused = typeof PAUSED !== 'undefined' && PAUSED;
+    const finish = ok => { if (ended) return; ended = true; adOn = window.__adOn = false; lastAd = performance.now(); if (!wasPaused) PAUSED = false; last = performance.now();
+      if (AC && AC.state === 'suspended' && !document.hidden) AC.resume(); if (ok || type !== 'rewarded') done && done(); else fail && fail(); };
+    const start = () => { adOn = window.__adOn = true; PAUSED = true; talkStop && talkStop(); if (AC && AC.state === 'running') AC.suspend(); };
+    try { AD.requestAd(type, {adStarted:start, adFinished:() => finish(true), adError:() => finish(false)}); } catch(e){ finish(false); }
+    setTimeout(() => { if (!adOn) finish(false); }, 8000); /* the ad never started: carry on */ };
+  if (CG){
+    call(SDK, 'loadingStop');
+    /* playing = on the course, not paused, not behind an ad, tab visible */
+    setInterval(() => { const on = inRound() && !PAUSED && !adOn && !document.hidden; if (on !== playing){ playing = on; call(SDK, on ? 'gameplayStart' : 'gameplayStop'); } }, 500);
+    /* big moments */
+    callout = (f => function(msg){ if (/HOLE IN ONE|EAGLE|ALBATROSS/i.test(String(msg))) call(SDK, 'happytime'); return f.apply(this, arguments); })(callout);
+    lgResult = (f => function(win){ if (win) call(SDK, 'happytime'); return f.apply(this, arguments); })(lgResult);
+    /* ad breaks before a retry and on the way back to the menu after a round */
+    for (const id of ['lrRetry', 'hioAgain', 'oMenu']){ const b = $(id), f = b && b.onclick; if (f) b.onclick = function(e){ cgBreak(() => f.call(this, e)); }; }
+    /* the portal's mute setting */
+    const st = SDK && SDK.settings; const applyMute = s => { if (s && typeof s.muteAudio === 'boolean' && s.muteAudio !== muted) $('mute').onclick(); };
+    applyMute(st); call(SDK, 'addSettingsChangeListener', applyMute);
+  }
+  /* ---- mulligan: replay the last shot from where it was played, once a round, for a rewarded ad ---- */
+  let snap = null;
+  hit = (f => function(){ if (S && ROUND && H) snap = {hole:ROUND.hole, ball:S.ball.slice(), strokes:S.strokes, tee:S.tee, round:ROUND}; return f.apply(this, arguments); })(hit);
+  const mullOk = () => !!(AD && S && ROUND && snap && snap.round === ROUND && snap.hole === ROUND.hole && mode === 'aim' && !ROUND.mull && !ROUND.hio && !ROUND.lg && !ROUND.range && !ROUND.nb && !ROUND.practice && S.strokes > snap.strokes);
+  const mullUI = () => { const b = $('bMull'); if (b) b.classList.toggle('hide', !mullOk()); };
+  updateCard = (f => function(){ f.apply(this, arguments); mullUI(); })(updateCard);
+  $('bMull').onclick = () => { if (!mullOk()) return; const sp = snap; $('bMull').textContent = 'Loading…';
+    window.cgAd('rewarded', () => { $('bMull').textContent = '↺ Mulligan: replay that shot'; if (ROUND !== sp.round || ROUND.hole !== sp.hole) return; ROUND.mull = true;
+      S.ball = sp.ball.slice(); S.strokes = sp.strokes; S.tee = sp.tee; callout('MULLIGAN', 'Play it again', 'gold'); prepareShot(); },
+    () => { $('bMull').textContent = '↺ Mulligan: replay that shot'; callout('No ad right now', 'Try again later', ''); }); };
+  window.__cg = {get snap(){ return snap; }, mullOk, get playing(){ return playing; }, get paused(){ return PAUSED; }, get ac(){ return AC && AC.state; }, hit: (...a) => hit(...a), adClock(){ lastAd = -1e9; }};
+}

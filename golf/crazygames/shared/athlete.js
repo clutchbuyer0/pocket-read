@@ -252,7 +252,16 @@ const CACHE = new Map();
    tagged with this file's version: the next start reuses them, and any change to this file rebuilds them once. */
 const BODY_VER = (() => { try { return new URL(import.meta.url).searchParams.get('v') || 'dev'; } catch(e){ return 'dev'; } })(), STORED = new Map();
 function bodyDB(){ return new Promise((res, rej) => { if (!self.indexedDB) return rej(); const r = indexedDB.open('pocketread-bodies', 1); r.onupgradeneeded = () => r.result.createObjectStore('t', {keyPath:'key'}); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
-export async function primeBodies(){ try { const db = await Promise.race([bodyDB(), new Promise((_, no) => setTimeout(no, 1500))]);
+/* pack: optional folder of pre-made bodies (bodies.json + bodies.bin) for this athlete.js version, used when present */
+async function loadPack(pack){ try { const J = await (await fetch(pack + 'bodies.json')).json(); if (!J || J.ver !== BODY_VER || J.bodies.every(b => STORED.has(b.key))) return;
+    const buf = await (await fetch(pack + 'bodies.bin')).arrayBuffer(), T = {Float32Array, Int8Array, Uint8Array, Uint16Array, Uint32Array}, get = r => new T[r.t](buf, r.o, r.n);
+    for (const b of J.bodies){ if (STORED.has(b.key)) continue; const pos = get(b.pos), n = pos.length/3, nq = get(b.nrm), nrm = new Float32Array(n*3), uv = new Float32Array(n*2), sq = get(b.sw), sw = new Float32Array(sq.length), rq = get(b.rw), rw = new Float32Array(rq.length), NK = b.keys.length;
+      for (let i=0;i<nrm.length;i+=3){ const x = nq[i]/127, y = nq[i+1]/127, z = nq[i+2]/127, l = Math.hypot(x, y, z) || 1; nrm[i] = x/l; nrm[i+1] = y/l; nrm[i+2] = z/l; }
+      for (let v=0; v<n; v++){ uv[v*2] = (Math.atan2(pos[v*3], pos[v*3+2])/Math.PI + 1)*.5; uv[v*2+1] = pos[v*3+1]*.55;
+        let s = 0; for (let k=0;k<4;k++) s += sq[v*4+k]; for (let k=0;k<4;k++) sw[v*4+k] = s ? sq[v*4+k]/s : (k ? 0 : 1);
+        let t = 0; for (let k=0;k<NK;k++) t += rq[v*NK+k]; for (let k=0;k<NK;k++) rw[v*NK+k] = t ? rq[v*NK+k]/t : 0; }
+      STORED.set(b.key, {pos, nrm, uv, si:Uint16Array.from(get(b.si)), sw, idx:get(b.idx), J:b.J, keys:b.keys, reg:get(b.reg), rw, chestZ:b.chestZ, backZ:b.backZ}); } } catch(e){} }
+export async function primeBodies(pack){ if (pack) await loadPack(pack); try { const db = await Promise.race([bodyDB(), new Promise((_, no) => setTimeout(no, 1500))]);
     const all = await new Promise((res, rej) => { const q = db.transaction('t').objectStore('t').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); });
     const old = []; for (const e of all){ if (e.ver === BODY_VER) STORED.set(e.key, e.data); else old.push(e.key); }
     if (old.length){ const st = db.transaction('t', 'readwrite').objectStore('t'); for (const k of old) st.delete(k); } } catch(e){} }
