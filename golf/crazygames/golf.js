@@ -2438,17 +2438,38 @@ function reactPose(k, t){
   const mixA = (a, b, w) => a.map((v, i) => lerp(v, b[i], w)), grip = [[-.02, -.32, .32], [.04, -.3, .32]];
   let arms = [R0, L0], club = down, head = [.12, 0, 0], spine = [.06, 0, 0], chest = [.04, 0, 0], poles = null, hipY = 0, legs = null;
   const w = easeO((t - .5)/.45), osc = s => Math.sin(clamp(t - .9, 0, 9)*s);
-  if (k === 'pump'){ const p = Math.max(0, Math.sin(clamp(t - .85, 0, 1.6)*7.5))*(t < 2.6 ? 1 : 0);
-    arms = [[-.16, .02 - .2*p, .3 - .05*p], L0]; poles = [[-.3, -.9, -.2], [.6, -.3, -.7]]; spine = [.12 + .1*p, 0, 0]; head = [-.05, 0, 0]; legs = [{th:-.12, kb:.3, ab:.08}, {th:-.06, kb:.22, ab:.08}]; hipY = -.04; }
-  else if (k === 'arms'){ arms = [[-.26, .6 + .04*osc(9), .08], [.26, .62 + .04*osc(9), .08]]; poles = [[-.9, -.2, -.2], [.9, -.2, -.2]]; club = [.1, 1, .05]; head = [-.35, 0, 0]; spine = [-.05, 0, 0]; }
+  let yawX = 0;
+  if (k === 'pump'){ /* a big fist pump: the fist comes up, then yanks down to the hip twice with a knee dip */
+    const q = clamp(t - .85, 0, 2), p = q < 1.5 ? Math.max(0, Math.sin(q*8.4)) : 0, up = smooth(.55, .85, t)*(1 - smooth(2.4, 2.8, t));
+    arms = [[-.2, -.05 + .34*up - .4*p, .26 - .08*p], L0]; poles = [[-.5, -.7, -.5], [.6, -.3, -.7]]; spine = [.08 + .16*p, 0, 0]; chest = [.04 + .08*p, 0, 0]; head = [-.08 + .1*p, 0, 0];
+    legs = [{th:-.1 - .1*p, kb:.22 + .22*p, ab:.08}, {th:-.05 - .1*p, kb:.18 + .22*p, ab:.08}]; hipY = -.03 - .05*p; }
+  else if (k === 'point'){ /* points the club hand's partner straight at the hole: "that's in" */
+    const c = smooth(.6, .95, t)*(1 - smooth(2.5, 2.9, t)); arms = [mixA(R0, [-.22, .3, .58], c), L0]; poles = [[-.9, -.3, .2], [.6, -.3, -.7]]; head = [-.05, 0, 0]; chest = [.02, -.12*c, 0]; }
+  else if (k === 'yes'){ /* both fists pulled in at the waist, crouched: "yes!" */
+    const q = clamp(t - .8, 0, 2), p = q < 1.4 ? Math.max(0, Math.sin(q*9)) : 0, c = smooth(.6, .85, t)*(1 - smooth(2.4, 2.8, t));
+    arms = [mixA(R0, [-.16, -.18 + .1*p, .3], c), mixA(L0, [.16, -.18 + .1*p, .3], c)]; poles = [[-.7, -.6, -.3], [.7, -.6, -.3]]; spine = [.1 + .2*c, 0, 0]; chest = [.06 + .06*c, 0, 0]; head = [-.12, 0, 0];
+    legs = [{th:-.25*c, kb:.2 + .45*c, ab:.1}, {th:-.2*c, kb:.2 + .45*c, ab:.1}]; hipY = -.08*c; club = [Math.sin(yaw)*.7, -.5, Math.cos(yaw)*.7]; }
+  else if (k === 'arms'){ /* arms up in a wide V to the crowd */
+    arms = [[-.42, .52 + .04*osc(9), .1], [.42, .54 + .04*osc(9), .1]]; poles = [[-.9, -.3, -.2], [.9, -.3, -.2]]; club = [.45, 1, .1]; head = [-.35, 0, 0]; spine = [-.05, 0, 0]; }
+  else if (k === 'dbl'){ /* double uppercut pumps, then holds them up */
+    const q = clamp(t - .85, 0, 3), p = q < 1.6 ? Math.max(0, Math.sin(q*7.8)) : 1;
+    arms = [[-.32, .08 + .5*p, .24], [.32, .08 + .5*p, .24]]; poles = [[-.8, -.6, -.2], [.8, -.6, -.2]]; club = [.3, 1, .2]; head = [-.25, 0, 0]; spine = [.05 - .1*p, 0, 0];
+    legs = [{th:-.15*(1 - p), kb:.15 + .3*(1 - p), ab:.08}, {th:-.1*(1 - p), kb:.15 + .3*(1 - p), ab:.08}]; hipY = -.05*(1 - p); }
   else if (k === 'ace'){ const j = Math.max(0, Math.sin(clamp(t - .9, 0, 9)*6.5)), pm = Math.sin(clamp(t - .9, 0, 9)*6.5);
-    arms = [[-.24, .64 + .07*pm, .1], [.24, .66 + .07*pm, .1]]; poles = [[-.9, -.2, -.2], [.9, -.2, -.2]]; club = [.1, 1, .05]; head = [-.42, .2*Math.sin(t*1.3), 0]; spine = [-.08, 0, 0]; hipY = .1*j; legs = [{th:-.05 - .12*j, kb:.12 + .3*j, ab:.08}, {th:.02 - .12*j, kb:.1 + .3*j, ab:.08}]; }
-  else if (k === 'tip'){ const c = clamp((t - .7)/.35, 0, 1)*(1 - clamp((t - 2.1)/.4, 0, 1)); arms = [mixA(R0, [-.04, .46, .16], c), L0]; poles = [[-.9, -.1, -.3], [.6, -.3, -.7]]; head = [.12 - .15*c, 0, 0]; }
+    arms = [[-.44, .5 + .1*pm, .12], [.44, .52 + .1*pm, .12]]; poles = [[-.9, -.3, -.2], [.9, -.3, -.2]]; club = [.5, 1, .15]; head = [-.42, .2*Math.sin(t*1.3), 0]; spine = [-.08, 0, 0]; hipY = .12*j; legs = [{th:-.05 - .14*j, kb:.12 + .36*j, ab:.08}, {th:.02 - .14*j, kb:.1 + .36*j, ab:.08}]; }
+  else if (k === 'tip'){ /* touches the cap brim with a nod */
+    const c = clamp((t - .7)/.35, 0, 1)*(1 - clamp((t - 2.1)/.4, 0, 1)); arms = [mixA(R0, [-.05, .48, .2], c), L0]; poles = [[-.9, -.1, -.3], [.6, -.3, -.7]]; head = [.12 + .1*c, 0, 0]; }
+  else if (k === 'wave'){ /* a raised open hand to the gallery */
+    const c = smooth(.6, .9, t)*(1 - smooth(2.4, 2.8, t)), wv = Math.sin(clamp(t - .9, 0, 9)*5)*.05*c; arms = [mixA(R0, [-.34 + wv, .42, .14], c), L0]; poles = [[-.9, -.4, 0], [.6, -.3, -.7]]; head = [.0, -.25*c, 0]; chest = [.03, -.15*c, 0]; }
   else if (k === 'slump'){ arms = [[-.25, -.24, -.06], L0]; poles = [[-1, -.1, .4], [.6, -.3, -.7]]; head = [.62, .1, 0]; spine = [.22, 0, 0]; chest = [.12, 0, 0]; club = [Math.sin(yaw)*.5 + .2, -1, Math.cos(yaw)*.5]; }
+  else if (k === 'hips'){ /* hands on hips, staring at it */
+    const c = smooth(.6, 1, t); arms = [mixA(R0, [-.26, -.36, -.04], c), mixA(L0, [.26, -.36, -.04], c)]; poles = [[-1, .1, .3], [1, .1, .3]]; head = [.2, 0, 0]; spine = [.02, 0, 0]; club = [Math.sin(yaw)*.3 + .3, -1, Math.cos(yaw)*.3]; }
+  else if (k === 'away'){ /* turns away, head down, club dragging */
+    const c = smooth(.7, 1.6, t); yawX = 1.1*c; arms = [[-.22, -.4, 0], L0]; poles = [[-.8, -.3, .2], [.6, -.3, -.7]]; head = [.5*c, 0, 0]; spine = [.12, 0, 0]; club = [-Math.sin(yaw)*.6, -.8, -Math.cos(yaw)*.6]; }
   else if (k === 'hands'){ const c = clamp((t - .55)/.3, 0, 1); arms = [mixA(R0, [-.09, .58, -.02], c), mixA(L0, [.1, .58, -.02], c)]; poles = [[-1, .4, .2], [1, .4, .2]]; head = [-.3*c, 0, 0]; club = [-Math.sin(yaw)*.6, -.6, -Math.cos(yaw)*.6]; }
   /* ease out of the address grip */
   arms = arms.map((a, i) => mixA(grip[i], a, w)); spine = mixA([.45, 0, 0], spine, w); chest = mixA([.1, 0, 0], chest, w); head = mixA([.5, 0, 0], head, u);
-  freePose({root, yaw, arms, poles, club, head, spine, chest, hipY: k === 'ace' ? hipY : hipY*w, legs}); }
+  freePose({root, yaw:yaw + yawX, arms, poles, club, head, spine, chest, hipY: k === 'ace' ? hipY : hipY*w, legs}); }
 /* reading the putt: crouched behind the ball, off the line so the camera still sees it */
 function readPose(t){
   const T = GS.T, B = S.ball, rx = -T[1], rz = T[0], x = B[0] - T[0]*1.6 + rx*.25, z = B[2] - T[1]*1.6 + rz*.25, yaw = Math.atan2(H.pin[0] - x, H.pin[1] - z); /* crouched on the line behind the ball, reading it to the hole */
@@ -2456,7 +2477,10 @@ function readPose(t){
   freePose({root:[x, H.height(x, z), z], yaw, hipY:-.47 + bob, hips:[.3, 0, 0], spine:[.32, 0, 0], chest:[.1, 0, 0], head:[-.12, .1*Math.sin(t*.6), 0],
     legs:[{th:-1.5, kb:2.15, ab:.2, out:0, ank:-.62}, {th:-1.45, kb:2.1, ab:.2, out:0, ank:-.6}],
     arms:[[-.11, -.34, .4], [.13, -.33, .42]], poles:[[-.8, -.5, .1], [.8, -.5, .1]], club:[Math.sin(yaw)*.2, -1, Math.cos(yaw)*.2]}); }
-function react(k){ REACT = {k, t0:performance.now()}; }
+const REACT_VAR = {pump:['pump', 'point', 'yes'], tip:['tip', 'wave'], slump:['slump', 'hips', 'away'], arms:['arms', 'dbl']}; let REACT_LAST = {};
+function react(k){ const v = window.__noVar ? null : REACT_VAR[k]; let pick = k; if (v){ do { pick = v[Math.floor(Math.random()*v.length)]; } while (v.length > 1 && pick === REACT_LAST[k]); REACT_LAST[k] = pick; }
+  REACT = {k:pick, t0:performance.now()}; }
+window.__react = k => react(k);
 
 /* ======================= stats =======================
    Per hole: fairway hit (par 4s and 5s), green in regulation, putts. Kept for the round and for your career. */
@@ -2550,7 +2574,8 @@ const caddieA = (() => { const [cv, cx] = mkC(256, 256); cx.clearRect(0, 0, 256,
 let walkOn = store.get('walk', true), WALK = null;
 /* one walking stride: phase f in radians; returns legs, arm swing and hip bob for Athlete.pose */
 function gait(f, amp = 1){ const s = Math.sin(f), c = Math.cos(f), leg = (s, c) => ({th:-.4*s*amp, kb:.1 + .62*Math.max(0, c)*amp*Math.max(0, -s + .4), ab:.05, out:0, ank:.15*s*amp});
-  return {legs:[leg(s, c), leg(-s, -c)], arm:s*amp, bob:-.025*Math.abs(Math.cos(f))*amp}; }
+  /* hips turn with the forward leg and the shoulders turn against them, with a little hip drop: a body, not a board */
+  return {legs:[leg(s, c), leg(-s, -c)], arm:s*amp, bob:-.03*Math.abs(Math.cos(f))*amp, hy:.11*s*amp, cy:-.15*s*amp, roll:.035*c*amp}; }
 function caddieStand(x, z, yaw, t = 0){ const y = H.height(x, z);
   caddieA.pose({x, y, z, yaw, hipY:-.01 + Math.sin(t*1.6)*.004, hips:[.02, 0, 0], spine:[.05, 0, 0], chest:[.03, 0, 0], head:[.08, .25*Math.sin(t*.35), 0],
     legs:[{th:-.03, kb:.1, ab:.07}, {th:.03, kb:.06, ab:.06}], arms:[{t:[-.21, -.36, .05], pole:[-.6, -.3, -.7]}, {t:[.2, -.37, .05], pole:[.6, -.3, -.7]}]}); }
@@ -2568,20 +2593,21 @@ function walkStart(done){ const B = S.ball, T = shotDir(), rx = -T[1], rz = T[0]
   const cpx = B[0] + T[0]*4.2 - rx*3.4, cpz = B[2] + T[1]*4.2 - rz*3.4; camT.p.set(cpx, Math.max(H.height(cpx, cpz), B[1]) + 1.45, cpz);
   const lx = end[0] - T[0]*1.6, lz = end[2] - T[1]*1.6; camT.l.set(lx, H.height(lx, lz) + 1.05, lz); camC.p.copy(camT.p); camC.l.copy(camT.l); camMode = 'walk';
   $('skip').classList.remove('hide'); }
-function walkTick(dt, now){ const W = WALK; W.t += dt; const T = W.T, u = clamp(W.t/(W.dur - .4), 0, 1), e = u*u*(3 - 2*u)*.2 + u*.8;
+function walkTick(dt, now){ const W = WALK; W.t = window.__wt ?? W.t + dt; const T = W.T, u = clamp(W.t/(W.dur - .4), 0, 1), e = u*u*(3 - 2*u)*.2 + u*.8;
   const yawT = Math.atan2(T[0], T[1]), yawA = Math.atan2(-T[1], T[0]);
   /* golfer: walks in carrying the club, then turns into address */
   { const x = lerp(W.sG[0], W.eG[0], e), z = lerp(W.sG[1], W.eG[1], e), dist = Math.hypot(W.eG[0] - W.sG[0], W.eG[1] - W.sG[1])*e, gt = gait(dist/.74*Math.PI, 1 - smooth(.82, 1, u));
     const yawW = Math.atan2(W.eG[0] - W.sG[0], W.eG[1] - W.sG[1]), turn = smooth(.78, 1, u), yaw = yawW + (((yawA - yawW + Math.PI*3) % (Math.PI*2)) - Math.PI)*turn;
-    if (u < 1) freePose({root:[x, H.height(x, z), z], yaw, hipY:gt.bob, hips:[.03, 0, 0], spine:[.06, 0, 0], chest:[.03, 0, 0], head:[.12, 0, 0], legs:gt.legs,
-      arms:[[-.2, -.38, .06 - .13*gt.arm], [.17, -.37, .12 + .1*gt.arm]], club:[Math.sin(yaw)*.55, -1, Math.cos(yaw)*.55]});
+    if (u < 1){ const fr = Math.max(0, -gt.arm); /* the free right arm swings and bends a little coming forward; the club trails low behind, off the grass */
+      freePose({root:[x, H.height(x, z), z], yaw, hipY:gt.bob, hips:[.03, gt.hy, gt.roll], spine:[.06, -gt.hy*.4, 0], chest:[.03, gt.cy, 0], head:[.12, -gt.cy*.6, 0], legs:gt.legs,
+        arms:[[-.23, -.5 + .07*fr, .07 - .17*gt.arm], [.2, -.5, .1 + .08*gt.arm]], club:[-Math.sin(yaw)*.95, -.28, -Math.cos(yaw)*.95]}); }
     else golferPose(swingAt('addr')); }
   /* caddie: bag on the shoulder, sets it down at the end */
   { const cu = clamp(W.t/(W.dur - .7), 0, 1), ce = cu*.85 + cu*cu*(3 - 2*cu)*.15, x = lerp(W.sC[0], W.eC[0], ce), z = lerp(W.sC[1], W.eC[1], ce);
     const dist = Math.hypot(W.eC[0] - W.sC[0], W.eC[1] - W.sC[1])*ce, gt = gait(dist/.7*Math.PI + 1, 1 - smooth(.85, 1, cu)), yaw = Math.atan2(W.eC[0] - W.sC[0], W.eC[1] - W.sC[1]);
     const down = smooth(.0, .7, W.t - (W.dur - .75));
-    if (cu < 1 || down < 1){ caddieA.pose({x, y:H.height(x, z), z, yaw, hipY:gt.bob - .12*Math.sin(down*Math.PI), hips:[.04 + .3*Math.sin(down*Math.PI), 0, 0], spine:[.08, 0, 0], chest:[.04, 0, 0], head:[.1, 0, 0], legs:gt.legs,
-        arms:[{t:[-.13, -.06 - .3*down, .13 + .12*down], pole:[-.6, -.6, -.3]}, {t:[.19, -.37, .1 + .12*gt.arm], pole:[.6, -.3, -.7]}]});
+    if (cu < 1 || down < 1){ caddieA.pose({x, y:H.height(x, z), z, yaw, hipY:gt.bob - .12*Math.sin(down*Math.PI), hips:[.04 + .3*Math.sin(down*Math.PI), gt.hy*.8, gt.roll], spine:[.08, -gt.hy*.3, 0], chest:[.04, gt.cy*.6, 0], head:[.1, -gt.cy*.4, 0], legs:gt.legs,
+        arms:[{t:[-.13, -.06 - .3*down, .13 + .12*down], pole:[-.6, -.6, -.3]}, {t:[.19, -.37 + .06*Math.max(0, gt.arm), .08 + .22*gt.arm], pole:[.6, -.3, -.7]}]});
       /* the bag hangs off the right shoulder, then is planted at its spot */
       const sh = caddieA.B.R_up.getWorldPosition(V3()), fw = V3(Math.sin(yaw), 0, Math.cos(yaw)), rgt = V3(-fw.z, 0, fw.x);
       const carry = sh.clone().addScaledVector(rgt, -.1).addScaledVector(fw, -.16).add(V3(0, -.72, 0)), spot = V3(W.bag[0], H.height(W.bag[0], W.bag[1]), W.bag[1]);
@@ -2592,6 +2618,7 @@ function walkEnd(){ const W = WALK; if (!W) return; WALK = null; $('skip').class
   caddiePlace(S.ball, W.T, 0); W.done && W.done(); }
 $('skip').addEventListener('click', () => { if (WALK) walkEnd(); });
 canvas.addEventListener('pointerdown', () => { if (WALK && WALK.t > .3) walkEnd(); });
+window.__walk = () => WALK; window.__walkStart = walkStart;
 
 /* ======================= first-person views =======================
    'tv' = broadcast cameras; 'golfer' = through his eyes; 'caddie' = through yours, standing at the bag.
@@ -3183,7 +3210,9 @@ function remyTick(){ if (!REMY.ok) return; const W = REMY.wrap, fpG = typeof FP 
   /* hands: with a club, palm against the grip and fingers across it (built from the club, not copied); otherwise onto our wrists */
   const cg = GS && GS.club && clubGs[GS.club.k], hold = !!(cg && cg.visible && golfer.handWorld('L').distanceTo(cg.getWorldPosition(rv)) < .13);
   if (hold){ cg.updateMatrixWorld(); const yL = clamp(cg.worldToLocal(golfer.handWorld('L')).y + .03, .03, .1), yR = clamp(cg.worldToLocal(golfer.handWorld('R')).y + .03, yL + .066, yL + .085), cq = cg.getWorldQuaternion(new THREE.Quaternion()), SG = window.__rf || [-1, -1];
-    for (const [s, k, y, sg] of [['Left', 'L', yL, SG[0]], ['Right', 'R', yR, SG[1]]]){
+    /* the trail hand only joins the grip when it is actually there (swings, putts, address); in a fist pump, a wave or a walk it stays free */
+    const holdR = golfer.handWorld('R').distanceTo(cg.getWorldPosition(new THREE.Vector3())) < .2;
+    for (const [s, k, y, sg] of [['Left', 'L', yL, SG[0]], ['Right', 'R', yR, SG[1]]]){ if (k === 'R' && !holdR) continue;
       const w = cg.worldToLocal(B[k + '_hand'].getWorldPosition(new THREE.Vector3())), a = Math.atan2(-w.z, w.x), S = cg.localToWorld(new THREE.Vector3(0, y, 0));
       /* the palms face each other along the clubface direction (lead palm away from the target, trail palm toward it); the fingers run across the shaft */
       const cx = new THREE.Vector3(1, 0, 0).applyQuaternion(cq), cz = new THREE.Vector3(0, 0, 1).applyQuaternion(cq);
@@ -3858,7 +3887,7 @@ function frame(now){
     { const p = ballAt(shot.t); ballM.position.set(p[0], p[1], p[2]); if (!shot.putt) drawTracer(shot.sim.pts, shot.t); camMode = 'flight'; }
     if (shot.t > shot.sim.T + .7 && !shot.done){ shot.done = 1; finishShot(); }
   } else if (mode === 'aim' && S){ if (S.putt) readPose(now/1000); else golferPose(ADDR); }
-  if (!REPLAY && (mode === 'wait' || mode === 'holed') && REACT && REACT.k !== 'none' && S){ reactPose(REACT.k, (now - REACT.t0)/1000); }
+  if (!REPLAY && (mode === 'wait' || mode === 'holed') && REACT && REACT.k !== 'none' && S){ reactPose(REACT.k, window.__rt ?? (now - REACT.t0)/1000); }
   if (CELE) celeTick(now);
   if (!REPLAY && mode === 'wait' && shot && !shot.putt) drawTracer(shot.sim.pts, 1e9);
   crowdTick(dt); rainTick();
