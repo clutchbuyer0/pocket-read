@@ -3221,7 +3221,7 @@ function lockerApply(){ const O = LOCKER_OPTS, L = LOCKER; L.h = O.height[L.heig
   if (REMY.M.Shoes) REMY.M.Shoes.color.set(O.shoes[L.shoes][1]);
   const g = O.glove[L.glove][1]; REMY.uGloveOn.value = g ? 1 : 0; if (g) REMY.uGlove.value.set(g); }
 function lockerUI(){ const box = document.getElementById('lkBody'); if (!box) return; const lab = {shirt:'Shirt', pants:'Trousers', hat:'Hat', cap:'Hat color', shades:'Sunglasses', shoes:'Shoes', glove:'Glove', ball:'Ball', bag:'Bag', height:'Height', build:'Build'};
-  box.innerHTML = LK_KEYS.map(k => `<div class="lkRow"><b>${lab[k]}</b><div class="chips">${LOCKER_OPTS[k].map(([n, v], i) => `<button data-k="${k}" data-i="${i}" class="${LOCKER[k] === i ? 'on' : ''}" ${typeof lkLocked === 'function' && lkLocked(k, i) ? 'disabled title="Win it in Beat the Legend"' : ''}>${typeof v === 'string' && v[0] === '#' ? `<span class="sw" style="background:${v}"></span>` : ''}${typeof lkLocked === 'function' && lkLocked(k, i) ? '🔒 ' : ''}${n}</button>`).join('')}</div></div>`).join('');
+  box.innerHTML = LK_KEYS.map(k => `<div class="lkRow"><b>${lab[k]}</b><div class="chips">${LOCKER_OPTS[k].map(([n, v], i) => `<button data-k="${k}" data-i="${i}" class="${LOCKER[k] === i ? 'on' : ''}" ${typeof lkLocked === 'function' && lkLocked(k, i) ? `disabled title="${typeof lkWhy === 'function' ? lkWhy(k, i) : 'Win it in Beat the Legend'}"` : ''}>${typeof v === 'string' && v[0] === '#' ? `<span class="sw" style="background:${v}"></span>` : ''}${typeof lkLocked === 'function' && lkLocked(k, i) ? '🔒 ' : ''}${n}</button>`).join('')}</div></div>`).join('');
   box.querySelectorAll('button').forEach(b => b.onclick = () => { LOCKER[b.dataset.k] = +b.dataset.i; store.set('locker', Object.fromEntries(LK_KEYS.map(k => [k, LOCKER[k]]))); lockerApply(); lockerUI(); }); }
 { const b = document.getElementById('bLocker'); if (b) b.onclick = () => { lockerUI(); document.getElementById('lockerM').classList.remove('hide'); };
   const c = document.getElementById('lkClose'); if (c) c.onclick = () => document.getElementById('lockerM').classList.add('hide'); }
@@ -3435,7 +3435,7 @@ function lgSave(){ store.set('legend', LGP); }
 /* the prizes go in the Locker, locked until won */
 const LK_LOCKED = {};
 RIVALS.forEach((R, i) => { const [k, n, ...v] = R.prize; LOCKER_OPTS[k].push([n, ...v]); LK_LOCKED[k + ':' + (LOCKER_OPTS[k].length - 1)] = i; });
-const lkLocked = (k, i) => { const r = LK_LOCKED[k + ':' + i]; return r != null && LGP.beat <= r; };
+let lkLocked = (k, i) => { const r = LK_LOCKED[k + ':' + i]; return r != null && LGP.beat <= r; };
 for (const k of LK_KEYS) if (lkLocked(k, LOCKER[k])) LOCKER[k] = 0;
 
 /* ---- swings: skill to swing error. s = 0 is a hacker, 1 a machine ---- */
@@ -3742,6 +3742,90 @@ $('rtWhy').addEventListener('click', e => { e.stopPropagation(); const k = $('re
 $('tipHelpX').addEventListener('click', () => $('tipHelp').classList.add('hide'));
 window.__tips = {windTipTxt, puttTipTxt, readTip, get diff(){ return diff; }, setDiff(d){ diff = d; updateCard(); },
   green(a){ const r = 7.6, x = H.pin[0] + Math.cos(a)*r, z = H.pin[1] + Math.sin(a)*r; S.ball = [x, H.height(x, z) + BR, z]; S.tee = false; shotSetup(); showCard(); }};
+
+/* ======================= goals =======================
+   22 things to go after, each one earned in real play and each one unlocking something new in the Locker.
+   They hang off moments the game already has: every shot, every hole, every round, the daily challenge,
+   the rival ladder and the career. Saved as {id: date}. */
+const GOALS = [
+  ['fairway', 'First fairway', 'Hit the fairway off the tee.', ['ball', 'Sky', '#8fd3ff']],
+  ['green', 'On the dance floor', 'Hit a green from 100+ yards.', ['cap', 'Green', '#2f6b45']],
+  ['birdie', 'Birdie', 'Make a birdie.', ['shirt', 'Teal', '#1f8a8a']],
+  ['close', 'Stick it', 'Finish within 3 ft in the Hole-in-One Challenge.', ['glove', 'Blue', '#2f5fa8']],
+  ['dart', 'Dart thrower', 'From 100+ yards, finish within 10 ft of the hole.', ['shoes', 'Red', '#b8333a']],
+  ['bigstick', 'Big stick', 'Drive it 300 yards.', ['bag', 'Orange', '#e0782a', '#1a1b1e']],
+  ['wind', 'Wind cheater', 'Hit a fairway or green in a 15+ mph wind.', ['shades', 'Ice mirror', '#9fd8ff']],
+  ['lag', 'Lag master', 'From 40+ feet, putt it within 3 ft.', ['pants', 'Olive', '#5a5f3a']],
+  ['downtown', 'From downtown', 'Hole a putt from 30+ feet.', ['ball', 'Red', '#e8343b']],
+  ['chipin', 'Chip-in', 'Hole out from off the green.', ['cap', 'Orange', '#e0782a']],
+  ['sandsave', 'Sand save', 'Make par or better on a hole after finding a bunker.', ['shirt', 'Sand', '#d8c39a']],
+  ['underpar', 'Under par', 'Finish a round under par.', ['shoes', 'Onyx', '#1c1c1e']],
+  ['bogeyfree', 'Clean card', 'Play 9 or more holes without a bogey.', ['glove', 'Gold', '#c9a23a']],
+  ['streak', 'Hot streak', 'Three birdies or better in a row.', ['shades', 'Fire mirror', '#e0602a']],
+  ['eagle', 'Eagle', 'Make an eagle.', ['bag', 'Sky', '#7fb0dc', '#ffffff']],
+  ['slayer', 'Giant killer', 'Beat 3 rivals in Beat the Legend.', ['shirt', 'Purple', '#5b3d8a']],
+  ['cut', 'Made the cut', 'Make a cut in Career mode.', ['pants', 'Sand', '#cdb88f']],
+  ['low', 'Going low', 'Shoot 5 under or better over 18 holes.', ['cap', 'Gold', '#c9a23a']],
+  ['daily3', 'Regular', 'Play the Hole-in-One Challenge 3 days in a row.', ['ball', 'Purple', '#8a5bd6']],
+  ['champ', 'Champion', 'Win a Career event.', ['bag', 'Champion', '#f2f2ee', '#c9a23a']],
+  ['ace', 'Hole in one', 'Make an ace.', ['ball', 'Gold', '#e8c547']],
+  ['legend', 'The Legend', 'Beat The Legend.', ['shirt', 'Legend green', '#0e3b24']]];
+let GOT = store.get('goals', {});
+/* each reward joins the Locker, locked until its goal is done */
+const GOAL_ITEM = {}; for (const [id, , , [k, n, ...v]] of GOALS){ LOCKER_OPTS[k].push([n, ...v]); GOAL_ITEM[k + ':' + (LOCKER_OPTS[k].length - 1)] = id; }
+lkLocked = (f => (k, i) => f(k, i) || (GOAL_ITEM[k + ':' + i] != null && !GOT[GOAL_ITEM[k + ':' + i]]))(lkLocked);
+function lkWhy(k, i){ const g = GOAL_ITEM[k + ':' + i]; return g ? 'Goal: ' + GOALS.find(x => x[0] === g)[2] : 'Win it in Beat the Legend'; }
+for (const k of LK_KEYS) if (lkLocked(k, LOCKER[k])) LOCKER[k] = 0;
+const WEAR = {ball:'ball', shades:'sunglasses', shoes:'shoes', cap:'hat', glove:'glove', shirt:'shirt', bag:'bag', pants:'trousers'};
+const goalQ = []; let goalShowing = false;
+function goalToast(){ if (goalShowing || !goalQ.length) return; goalShowing = true; const [g, k, n] = goalQ.shift(), el = $('goalToast');
+  el.innerHTML = `<b>🏅 ${g}</b><small>New in your Locker: ${n} ${WEAR[k]}</small>`; el.classList.add('on'); try { SND.cup && 0; } catch(e){}
+  setTimeout(() => { el.classList.remove('on'); setTimeout(() => { goalShowing = false; goalToast(); }, 450); }, 3800); }
+function goal(id){ if (GOT[id] || (ROUND && ROUND.lg && ROUND.lg.sim)) return; const G = GOALS.find(x => x[0] === id); if (!G) return;
+  GOT[id] = new Date().toISOString().slice(0, 10); store.set('goals', GOT); goalQ.push([G[1], G[3][0], G[3][1]]); goalToast(); goalMenuTxt();
+  try { window.CG && window.CG.game && window.CG.game.happytime(); } catch(e){} }
+/* ---- what happened on a shot ---- */
+finishShot = (f => function(){ const r = ROUND, sh = shot; let info = null;
+  try { if (r && !r.range && !r.lg && !r.hio && sh && sh.sim && S.prev){ const res = sh.sim.res, from = S.prev, fromLie = S.prevLie, d0 = Math.hypot(H.pin[0] - from[0], H.pin[1] - from[2]);
+      info = {res, putt:!!sh.putt, fromLie, d0, mph:H.wind.mph || 0, len:Math.hypot(res.x - from[0], res.z - from[2]), par:H.par, hole:r.hole}; } } catch(e){}
+  const out = f.apply(this, arguments);
+  try { if (info){ const {res} = info, wet = res.type === 'water' || res.type === 'ob', holed = res.type === 'holed', dp = holed ? 0 : Math.hypot(H.pin[0] - res.x, H.pin[1] - res.z), lie = wet ? -1 : holed ? 2 : H.lie(res.x, res.z);
+      if (!info.putt && info.fromLie === 5 && info.par > 3 && lie === 1) goal('fairway');
+      if (!info.putt && info.fromLie === 5 && info.par > 3 && !wet && info.len*YD >= 300) goal('bigstick');
+      if (!info.putt && info.d0*YD >= 100 && lie === 2) goal('green');
+      if (!info.putt && info.d0*YD >= 100 && !wet && dp*FT <= 10) goal('dart');
+      if (!info.putt && info.mph >= 15 && (lie === 1 || lie === 2)) goal('wind');
+      if (info.putt && info.d0*FT >= 40 && dp*FT <= 3) goal('lag');
+      if (info.putt && holed && info.d0*FT >= 30) goal('downtown');
+      if (!info.putt && holed && info.fromLie !== 5) goal('chipin');
+      if (lie === 3) ROUND.gBunk = info.hole; } } catch(e){}
+  return out; })(finishShot);
+/* ---- a hole, a round ---- */
+holeOut = (f => function(pick){ const out = f.apply(this, arguments);
+  try { const r = ROUND; if (r && !r.range && !r.po && !r.lg && !r.hio && !pick){ const d = S.strokes - H.par;
+      if (d === -1) goal('birdie'); if (d <= -2 && S.strokes > 1) goal('eagle'); if (S.strokes === 1) goal('ace'); if (r.gBunk === r.hole && d <= 0) goal('sandsave');
+      let run = 0; for (let i = r.hole; i >= 0 && r.scores[i] != null && r.scores[i] < r.pars[i]; i--) run++; if (run >= 3) goal('streak'); } } catch(e){}
+  return out; })(holeOut);
+endRound = (f => function(){ try { const r = ROUND; if (r && !r.range && !r.lg && !r.hio){ const {t, n} = toPar();
+      if (n >= 9 && t < 0) goal('underpar'); if (n >= 18 && t <= -5) goal('low'); if (n >= 9 && r.scores.every((s, i) => s == null || s <= r.pars[i])) goal('bogeyfree'); } } catch(e){}
+  return f.apply(this, arguments); })(endRound);
+/* ---- the other modes ---- */
+hioFinish = (f => function(res){ try { if (res.type === 'holed') goal('ace'); else if (res.type !== 'water' && res.type !== 'ob' && Math.hypot(H.pin[0] - res.x, H.pin[1] - res.z)*FT <= 3) goal('close'); } catch(e){}
+  return f.apply(this, arguments); })(hioFinish);
+hioEnd = (f => function(){ const out = f.apply(this, arguments); try { if ((HIO.streak || 0) >= 3) goal('daily3'); } catch(e){} return out; })(hioEnd);
+lgResult = (f => function(win){ const out = f.apply(this, arguments); try { if (!(ROUND && ROUND.lg && ROUND.lg.sim)){ if (LGP.beat >= 3) goal('slayer'); if (win && ROUND.lg.ri === RIVALS.length - 1) goal('legend'); } } catch(e){} return out; })(lgResult);
+carCut = (f => function(V){ const out = f.apply(this, arguments); try { if (V.made) goal('cut'); } catch(e){} return out; })(carCut);
+new MutationObserver(() => { if ($('crT').textContent === 'Winner!') goal('champ'); }).observe($('crT'), {childList:true, characterData:true, subtree:true});
+/* ---- the Goals screen ---- */
+function goalMenuTxt(){ const b = $('bGoals'); if (b) b.innerHTML = `Goals <small>${Object.keys(GOT).filter(k => GOALS.some(g => g[0] === k)).length}/${GOALS.length}</small>`; }
+function goalsOpen(){ const n = GOALS.filter(g => GOT[g[0]]).length;
+  $('glSum').textContent = `${n} of ${GOALS.length} done. Each one unlocks something new in your Locker.`;
+  $('glBody').innerHTML = GOALS.map(([id, nm, d, [k, it, c]]) => `<div class="gl ${GOT[id] ? 'done' : ''}"><span class="ic">${GOT[id] ? '✓' : '○'}</span><span class="t"><b>${nm}</b><small>${d}</small></span><span class="rw">${typeof c === 'string' && c[0] === '#' ? `<i style="background:${c}"></i>` : ''}${it} ${WEAR[k]}</span></div>`).join('');
+  $('goalsM').classList.remove('hide'); }
+$('bGoals').onclick = goalsOpen; $('glClose').onclick = () => $('goalsM').classList.add('hide');
+goalMenuTxt();
+window.__goals = {GOALS, get GOT(){ return GOT; }, goal, reset(){ GOT = {}; store.set('goals', GOT); goalMenuTxt(); }};
+window.__goals.aimVis = aimVis;
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */

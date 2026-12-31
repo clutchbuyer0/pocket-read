@@ -9,7 +9,7 @@ window.CG_READY = new Promise(function(res){ var done = false, fin = function(){
     S.init().then(function(){ if (S.environment !== 'disabled'){ window.CG = S; try { S.game.loadingStart(); } catch(e){} } fin(); }).catch(fin); } catch(e){ fin(); } });</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Pocket Read: Caddie</title>
+<title>Caddie Golf</title>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#10261a">
 <link href="shared/fonts.css" rel="stylesheet">
@@ -58,7 +58,14 @@ body.simple #swings,body.simple #shapes{display:none}
 .aimrow div b{display:block;font:600 26px/1 Teko,sans-serif;color:var(--acc2)}
 .tip{font-size:13px;opacity:.8;margin:0 0 8px;text-align:center}
 #readTip{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:7px 9px;border-radius:10px;background:#9fe3a01a;border:1px solid #9fe3a055;font-size:13px;line-height:1.3;color:#e9f7e6}
-#readTip.hide{display:none}#readTip span{flex:1}
+#readTip.hide{display:none}
+#goalsM .gl{display:flex;align-items:center;gap:10px;padding:9px 10px;margin:0 0 6px;border-radius:10px;background:#ffffff0d;border:1px solid #ffffff14}
+#goalsM .gl.done{background:#9fe3a014;border-color:#9fe3a044}#goalsM .ic{flex:none;width:22px;text-align:center;font-weight:800;opacity:.55}#goalsM .gl.done .ic{color:#9fe3a0;opacity:1}
+#goalsM .t{flex:1;min-width:0}#goalsM .t b{display:block;font-size:15px}#goalsM .t small{display:block;font-size:13px;opacity:.75;line-height:1.25}
+#goalsM .rw{flex:none;font-size:12px;opacity:.8;text-align:right;max-width:34%}#goalsM .rw i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1px solid #fff4}
+#goalToast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translate(-50%,-20px);opacity:0;pointer-events:none;z-index:70;background:#16261cf2;border:1px solid #e8c54788;border-radius:14px;padding:10px 16px;text-align:center;box-shadow:0 8px 24px #0008;transition:opacity .35s,transform .35s;max-width:90vw}
+#goalToast.on{opacity:1;transform:translate(-50%,0)}#goalToast b{display:block;color:#ffe27a;font-size:17px}#goalToast small{display:block;font-size:13px;opacity:.9;margin-top:2px}
+.mini small{opacity:.7;font-size:.8em;margin-left:3px}#readTip span{flex:1}
 #rtWhy{flex:none;background:none;border:1px solid #9fe3a088;color:#9fe3a0;border-radius:8px;font:inherit;font-size:12px;font-weight:700;padding:5px 8px;cursor:pointer}
 #tipHelp{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#000a;padding:18px}#tipHelp.hide{display:none}
 #tipHelp .in{background:#16261c;border:1px solid #ffffff22;border-radius:16px;padding:18px 18px 14px;max-width:420px;width:100%;max-height:90vh;overflow:auto}
@@ -106,7 +113,7 @@ body.simple #swings,body.simple #shapes{display:none}
 .sc tr.mini td,.sc tr.mini th{font-size:11px;opacity:.65;padding-top:2px}
 .stg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 12px}.stg div{background:#ffffff12;border-radius:10px;padding:7px 4px 5px;text-align:center}.stg b{display:block;font:700 24px/1 Teko,sans-serif;color:var(--acc2)}.stg small{font-size:10.5px;opacity:.75}
 #lockerM .lkRow{margin:0 0 6px}#lockerM .lkRow b{display:block;font-size:14px;margin:0 0 4px;opacity:.85}#lockerM .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start}#lockerM .sw{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid #0006;margin-bottom:3px}
-#scoreM,#statsM,#lockerM{position:fixed;inset:0;z-index:40;background:#0d2114;overflow:auto;padding:calc(env(safe-area-inset-top) + 18px) 14px 24px}#scoreM .in,#statsM .in,#lockerM .in{max-width:520px;margin:0 auto}#scoreM h2,#statsM h2,#lockerM h2{font:700 40px/1 Teko,sans-serif;margin:0 0 2px;color:#fff}.scw{overflow-x:auto}
+#scoreM,#statsM,#lockerM,#goalsM{position:fixed;inset:0;z-index:40;background:#0d2114;overflow:auto;padding:calc(env(safe-area-inset-top) + 18px) 14px 24px}#scoreM .in,#statsM .in,#lockerM .in,#goalsM .in{max-width:520px;margin:0 auto}#scoreM h2,#statsM h2,#lockerM h2,#goalsM h2{font:700 40px/1 Teko,sans-serif;margin:0 0 2px;color:#fff}.scw{overflow-x:auto}
 #callout small{max-width:90vw;white-space:normal}
 #cv{pointer-events:none}
 .ch{font:700 54px/.9 Teko,sans-serif;margin:0;text-align:center}
@@ -278,6 +285,8 @@ body.nbEnd #hioMenu{height:52px}
 <div id="fb" class="hide"></div>
 
 <div id="scoreM" class="hide"><div class="in"><h2 id="scT">Scorecard</h2><p class="sub" id="scS"></p><div class="scw"><table class="sc" id="scCard"></table></div><div id="scStats"></div><button class="big" id="scClose">Back</button></div></div>
+<div id="goalsM" class="hide"><div class="in"><h2>Goals</h2><p id="glSum" style="opacity:.8;margin:0 0 10px"></p><div id="glBody"></div><button class="big" id="glClose">Done</button></div></div>
+<div id="goalToast"></div>
 <div id="lockerM" class="hide"><div class="in"><h2>Locker</h2><p style="opacity:.8;margin:0 0 10px">Dress your golfer and pick your ball. Saved for every round.</p><div id="lkBody"></div><button class="big" id="lkClose">Done</button></div></div>
 <div id="statsM" class="hide"><div class="in"><h2>Your stats</h2><div id="stBody"></div><button class="big" id="stClose">Back</button></div></div>
 <section id="book" class="hide">
@@ -295,7 +304,7 @@ body.nbEnd #hioMenu{height:52px}
     <button class="big" id="bLegend" style="background:#c8102e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05">Beat the Legend</button>
     <button class="big" id="bCareer">Career mode</button>
     <button class="big" id="bQR" style="background:var(--cream)">Quick Round<small>today's course, any course, or practice</small></button>
-    <div class="mini"><button id="bLocker">Locker</button><button id="bStats">Stats</button><button id="bSet">Settings</button></div>
+    <div class="mini"><button id="bGoals">Goals</button><button id="bLocker">Locker</button><button id="bStats">Stats</button><button id="bSet">Settings</button></div>
   </div>
 </section>
 <section id="qrM" class="screen hide">
@@ -412,6 +421,6 @@ body.nbEnd #hioMenu{height:52px}
 
 
 
-<script type="module" src="./golf.js?v=1eef0acee9"></script>
+<script type="module" src="./golf.js?v=2c09fbe56e"></script>
 </body>
 </html>
