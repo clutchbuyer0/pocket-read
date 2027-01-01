@@ -3114,7 +3114,7 @@ window.__moc = v => { MOC_ON = v; store.set('mocap', v); };
    A professionally made character (Mixamo, free to use in games), driven every frame by our golfer's skeleton:
    each body bone copies our bone's rotation (after both are put in the same rest pose), the arms are then
    reached onto our wrists so his hands sit on the grip, and the fingers curl round it. */
-const REMY = {ok:false, on:true, uPants:{value:new THREE.Color('#2a2c31')}, uGlove:{value:new THREE.Color('#f2f2ee')}, uGloveOn:{value:1}};
+const REMY = {ok:false, on:true, uFP:{value:0}, uPants:{value:new THREE.Color('#2a2c31')}, uGlove:{value:new THREE.Color('#f2f2ee')}, uGloveOn:{value:1}};
 (async () => { try {
   const base = 'remy/', D = await (await fetch(base + 'remy.json')).json(), bin = await (await fetch(base + 'remy.bin')).arrayBuffer();
   const TL = new THREE.TextureLoader(), tex = (f, srgb) => { if (!f) return null; const t = TL.load(base + f); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
@@ -3132,11 +3132,17 @@ const REMY = {ok:false, on:true, uPants:{value:new THREE.Color('#2a2c31')}, uGlo
           float tr = smoothstep(24., 29., vRy)*(1. - smoothstep(96., 101., vRy)); if (tr > 0.){ float l = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(diffuseColor.rgb, uPants*(.9 + .2*l), tr); }
           float gv = smoothstep(.85, .97, vGl)*uGloveOn; if (gv > 0.){ float l2 = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(diffuseColor.rgb, uGlove*(.75 + .5*l2), gv); }`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .88, smoothstep(24., 29., vRy)*(1. - smoothstep(96., 101., vRy)));'); }; } }
+  for (const k of Object.keys(M)){ const prev = M[k].onBeforeCompile; M[k].onBeforeCompile = (sh, r) => { if (prev) prev.call(M[k], sh, r); sh.uniforms.uFP = REMY.uFP;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fpk; varying float vFk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFk = fpk;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFP; varying float vFk;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (uFP > .5 && vFk < .5) discard;'); };
+    M[k].customProgramCacheKey = () => 'remy-fp-' + k; }
   for (const e of D.meshes){ const g = new THREE.BufferGeometry(), A = (o, n, T) => new T(bin, o, n);
     g.setAttribute('position', new THREE.BufferAttribute(A(e.pos, e.nv*3, Float32Array), 3)); g.setAttribute('normal', new THREE.BufferAttribute(A(e.nrm, e.nv*3, Float32Array), 3));
     g.setAttribute('uv', new THREE.BufferAttribute(A(e.uv, e.nv*2, Float32Array), 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(A(e.si, e.nv*4, Uint8Array), 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(A(e.sw, e.nv*4, Uint8Array), 4, true)); g.setIndex(new THREE.BufferAttribute(A(e.idx, e.ni, e.i32 ? Uint32Array : Uint16Array), 1));
-    { const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, gl = new Float32Array(e.nv); for (let v = 0; v < e.nv; v++){ let t = 0; for (let q = 0; q < 4; q++) if (/^LeftHand/.test(D.B[si[v*4+q]].n)) t += sw[v*4+q]/255; gl[v] = t; } g.setAttribute('glove', new THREE.BufferAttribute(gl, 1)); }
+    { const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, gl = new Float32Array(e.nv); for (let v = 0; v < e.nv; v++){ let t = 0; for (let q = 0; q < 4; q++) if (/^LeftHand/.test(D.B[si[v*4+q]].n)) t += sw[v*4+q]/255; gl[v] = t; } g.setAttribute('glove', new THREE.BufferAttribute(gl, 1));
+      /* golfer's eyes: only his forearms, hands, lower legs and shoes stay; the chest, shoulders and hips right under the lens are cut away */
+      const fk = new Float32Array(e.nv), KEEP = /^(Left|Right)(ForeArm|Hand|Leg|Foot|Toe)/; for (let v = 0; v < e.nv; v++){ let t = 0; for (let q = 0; q < 4; q++) if (KEEP.test(D.B[si[v*4+q]].n)) t += sw[v*4+q]/255; fk[v] = t; } g.setAttribute('fpk', new THREE.BufferAttribute(fk, 1)); }
     const m = new THREE.SkinnedMesh(g, M[e.mat]); m.name = e.n; new THREE.Matrix4().fromArray(e.world).decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
     wrap.add(m); m.bind(skel, new THREE.Matrix4().fromArray(e.bind)); }
   wrap.updateMatrixWorld(true);
@@ -3210,7 +3216,7 @@ function rReach(up, fo, ha, t){ const a = up.getWorldPosition(new THREE.Vector3(
   up.getWorldQuaternion(rq); rSetW(up, new THREE.Quaternion().setFromUnitVectors(rv.subVectors(c2, a).normalize(), rv2.subVectors(t, a).normalize()).multiply(rq)); rSetW(ha, hw2); }
 function remyTick(){ if (!REMY.ok) return; const W = REMY.wrap, fpG = typeof FP !== 'undefined' && FP.hid === 'golfer';
   /* golfer's eyes: you see his real arms and hands on the grip; his head shrinks away so it never blocks the lens */
-  const show = REMY.on && golfer.root.visible; W.visible = show; if (REMY.N && REMY.N.Head) REMY.N.Head.scale.setScalar(fpG ? .001 : 1);
+  const fpF = typeof FP !== 'undefined' && FP.hid === 'golferF', show = REMY.on && golfer.root.visible && !fpF; W.visible = show; if (REMY.N && REMY.N.Head) REMY.N.Head.scale.setScalar(fpG ? .001 : 1); REMY.uFP.value = fpG ? 1 : 0;
   if (REMY.on) for (const m of REMY.ours) if (m.visible) m.visible = false;
   if (!show) return;
   golfer.root.updateMatrixWorld(true); golfer.root.getWorldPosition(W.position); golfer.root.getWorldQuaternion(W.quaternion); const LK = LOCKER, hf = LK.h || 1, bw = LK.w || 1; W.scale.setScalar(REMY.s*hf); W.updateMatrixWorld(true);
