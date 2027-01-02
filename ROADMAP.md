@@ -3,14 +3,16 @@
 Ranked by what will get the most kids playing and coming back.
 Update this file at the end of every session: mark items done, add new ideas and known issues.
 
-Last updated: 2027-01-02
+Last updated: 2027-01-02 (football Chromebook pass, round 1)
 
 ## Football (Pocket Read), the main game
 
 ### Next up, best first
-1. **Chromebook performance pass.**
-   - Hold 60 fps on a low-end Chromebook with built-in graphics, and make Auto quality pick the right level.
-   - Measure load time and size on slow WiFi, and trim anything that delays the first play.
+1. **Chromebook performance pass: round 1 done, round 2 next.**
+   - Done: drawing calls on Low cut from about 1,640 to 430 per frame, sideline players baked into a few meshes, lighter shadows, and Auto starts from the device's graphics chip.
+   - Next: check on a real low-end Chromebook (frame rate on Low, and which level Auto picks).
+   - Next: the 22 players are still about 21,000 triangles each. A lighter far-away version of each player (level of detail) would help Low.
+   - Next: measure load time and size on slow WiFi, and trim anything that delays the first play.
 2. **2-minute drill, made quick and replayable.**
    - The game already has a two-minute drill that needs a touchdown.
    - Check that a full run takes under 5 minutes, restarts in one tap or key, and is easy to start from the menu.
@@ -22,10 +24,12 @@ Last updated: 2027-01-02
    - Make sure it's the same for everyone that day, show "played today" and a streak, and add a short share message with the link, like "Beat my score: 42".
 5. **Keyboard and trackpad controls check.**
    - Every action works with keys or a single click.
+   - Known gap: picking a play on the play-call screen needs a click. There's no key for it yet (for example arrows plus Enter).
    - No right-click, and Space and the arrow keys never scroll the page.
 6. **First 30 seconds for new players:** one tap to start, one hint at a time.
 
 ### Known issues
+- Fixed: pressing a throw key during the replay after a play raised an error.
 - The page description in `index.html` (the `claude:search` meta tag) names a real game brand. Rewrite it with original wording.
 - The root `index.html` is both the football game and the home page. As more games arrive, consider a simple game-picker home page. Ask Lincoln first.
 
