@@ -4134,7 +4134,7 @@ window.__g.golferPose = golferPose;
   window.cgAd = (type, done, fail) => {
     if (!AD || adOn || (type === 'midgame' && performance.now() - lastAd < 150000)){ if (type === 'rewarded') (fail || (() => {}))(); else done && done(); return; }
     let ended = false; const wasPaused = typeof PAUSED !== 'undefined' && PAUSED;
-    const finish = ok => { if (ended) return; ended = true; adOn = window.__adOn = false; lastAd = performance.now(); if (!wasPaused) PAUSED = false; last = performance.now();
+    const finish = ok => { if (ended){ /* an ad that started late has ended: just let the game go on */ if (adOn){ adOn = window.__adOn = false; lastAd = performance.now(); if (!wasPaused) PAUSED = false; last = performance.now(); if (AC && AC.state === 'suspended' && !document.hidden) AC.resume(); } return; } ended = true; adOn = window.__adOn = false; lastAd = performance.now(); if (!wasPaused) PAUSED = false; last = performance.now();
       if (AC && AC.state === 'suspended' && !document.hidden) AC.resume(); if (ok || type !== 'rewarded') done && done(); else fail && fail(); };
     const start = () => { adOn = window.__adOn = true; PAUSED = true; talkStop && talkStop(); if (AC && AC.state === 'running') AC.suspend(); };
     try { AD.requestAd(type, {adStarted:start, adFinished:() => finish(true), adError:() => finish(false)}); } catch(e){ finish(false); }
