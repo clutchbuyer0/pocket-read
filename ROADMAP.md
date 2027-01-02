@@ -31,6 +31,7 @@ Last updated: 2027-01-02 (football CrazyGames build)
 
 ### Known issues
 - Fixed: pressing a throw key during the replay after a play raised an error.
+- Fixed: a field goal kicked too short could roll forever and freeze the game.
 - Fixed: the page description named a real game brand, and a stadium sign used a real college slogan.
 - Fixed: coming back to the tab could make Auto graphics drop a level for no reason. A hidden tab now also pauses the play and the sound.
 - The root `index.html` is both the football game and the home page. As more games arrive, consider a simple game-picker home page. Ask Lincoln first.
