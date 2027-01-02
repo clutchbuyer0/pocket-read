@@ -1157,7 +1157,7 @@ function rainTick(){ if (!rainM.visible) return; rainM.material.uniforms.uCam.va
 let rainG = null;
 /* rain: a soft low "shhh" bed plus thousands of tiny drops on grass, leaves and umbrellas,
    rendered once into a seamless 10 s stereo loop (no harsh hiss) */
-const RAIN_VOL = .38;
+let RAIN_VOL = .38;
 function rainBuf(a){ const sr = a.sampleRate, n = sr*10, b = a.createBuffer(2, n, sr), L = b.getChannelData(0), R = b.getChannelData(1);
   /* no tones at all: real rain is just countless tiny noise clicks, softened by distance.
      bed = dense, distant, very soft patter (low-passed noise); near drops = short, damped noise clicks */
@@ -1170,11 +1170,11 @@ function rainBuf(a){ const sr = a.sampleRate, n = sr*10, b = a.createBuffer(2, n
   let pk = 0; for (let i=0;i<n;i++) pk = Math.max(pk, Math.abs(L[i]), Math.abs(R[i])); const k2 = .9/pk; for (let i=0;i<n;i++){ L[i] *= k2; R[i] *= k2; }
   return b; }
 function rainSnd(on){ const a = typeof AC !== 'undefined' && AC; if (!a){ rainSnd.want = on; return; }
-  if (on && !rainG){ const s = a.createBufferSource(); s.buffer = rainSnd.buf || (rainSnd.buf = rainBuf(a)); s.loop = true;
+  if (on && !rainG){ const rec = typeof REC !== 'undefined' && REC.buf.rain, s = rec ? recLoopSrc(a, 'rain') : a.createBufferSource(); if (!rec){ s.buffer = rainSnd.buf || (rainSnd.buf = rainBuf(a)); s.loop = true; }
     const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = .5;
     const lo = a.createBiquadFilter(); lo.type = 'highpass'; lo.frequency.value = 90;
-    const g = a.createGain(); g.gain.value = 0; s.connect(lo); lo.connect(lp); lp.connect(g); g.connect(a.destination); s.start();
-    g.gain.setTargetAtTime(muted ? 0 : RAIN_VOL, a.currentTime, .8); rainG = {g, s}; }
+    const g = a.createGain(); g.gain.value = 0; s.connect(lo); lo.connect(lp); lp.connect(g); g.connect(a.destination); s.start(a.currentTime, rec ? .15 : 0);
+    g.gain.setTargetAtTime(muted ? 0 : RAIN_VOL, a.currentTime, .8); rainG = {g, s, lo}; }
   else if (!on && rainG){ const r = rainG; rainG = null; r.g.gain.setTargetAtTime(0, a.currentTime, .5); setTimeout(() => { try { r.s.stop(); } catch(e){} }, 3000); } }
 
 /* ======================= scenery =======================
@@ -1379,8 +1379,8 @@ const SND = {hit(c){ if (c.putter){ tone(1800, .05, .15, 'triangle'); noise(.03,
   land(){ noise(.08, 500, .8, .25); }, cup(){ cupSound(); }, splash(){ noise(.6, 900, .5, .6, 'lowpass'); }, tree(){ noise(.35, 2600, .6, .35); },
   clap(){ for (let i=0;i<40;i++) setTimeout(() => noise(.03, 1800 + Math.random()*1500, 1, .12), Math.random()*1400); }};
 function startAmb(){ const a = ac(); if (a && rainSnd.want){ rainSnd.want = false; rainSnd(true); } if (!a || amb) return; const n = a.sampleRate*4, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); let l = 0; for (let i=0;i<n;i++){ l = l*.995 + (Math.random()*2 - 1)*.02; d[i] = l; }
-  const s = a.createBufferSource(); s.buffer = b; s.loop = true; const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600; const g = a.createGain(); g.gain.value = muted ? 0 : .5; s.connect(f); f.connect(g); g.connect(a.destination); s.start(); amb = g;
-  setInterval(() => { if (!muted && Math.random() < .5){ const f0 = 2500 + Math.random()*2500; for (let i=0;i<2 + Math.floor(Math.random()*3);i++) setTimeout(() => tone(f0, .09, .025, 'sine', f0*1.3), i*130); } }, 3200); }
+  const s = a.createBufferSource(); s.buffer = b; s.loop = true; const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600; const g = a.createGain(); g.gain.value = muted ? 0 : .5; s.connect(f); f.connect(g); g.connect(a.destination); s.start(); amb = g; amb.src = s; amb.f = f; if (typeof recAmb === 'function') recAmb();
+  setInterval(() => { if (!muted && !(typeof REC !== 'undefined' && REC.buf.amb) && Math.random() < .5){ const f0 = 2500 + Math.random()*2500; for (let i=0;i<2 + Math.floor(Math.random()*3);i++) setTimeout(() => tone(f0, .09, .025, 'sine', f0*1.3), i*130); } }, 3200); }
 
 /* ======================= game state ======================= */
 let H = null, ROUND = null, S = null, mode = 'menu', camMode = 'menu', look = {yaw:0, pitch:0}, shot = null, hold = 0;
@@ -3945,6 +3945,44 @@ function divotTick(now, manual){ const F = DFX; if (!F) return; const dt = Math.
 { const hitD = hit; hit = function(M){ const B0 = S.ball ? [...S.ball] : null, lie = S.lie, putt = S.putt, T = shotDir(); hitD.apply(this, arguments);
     try { if (B0 && !putt && shot && shot.club) takeDivot(B0, lie, shot.club, T, shot.kind); } catch(e){ console.warn('divot', e); } }; }
 window.__divot = {adv(sec){ for (let k = 0; k < sec*60 && DFX; k++) divotTick(DFX.last + 1000/60, true); }, takeDivot, list:() => DIVOTS.length, fx:() => DFX && {n:DFX.P.length, p0:DFX.P[0].p.toArray(), s:DFX.P[0].s, cnt:bits.count, vis:bits.visible, par:!!bits.parent}};
+
+/* ======================= recorded sounds =======================
+   Real recordings in sfx/ (rain, course birds and breeze, crowd claps, cheers, roar, groan).
+   They load after the game is ready so they never slow the start; until a file arrives,
+   or if it is missing, the code-made sound plays instead. */
+const REC = {buf:{}, loading:false,
+  names:['rain', 'amb', 'murmur', 'clap1', 'clap2', 'clap3', 'cheer1', 'cheer2', 'roar1', 'roar2', 'groan1', 'groan2']};
+function recLoad(){ const a = typeof AC !== 'undefined' && AC; if (REC.loading || !a) return; REC.loading = true;
+  for (const n of REC.names) fetch(`sfx/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(n))
+    .then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(buf => { REC.buf[n] = buf;
+      if (n === 'rain'){ RAIN_VOL = .62; if (rainG){ recSwap(rainG, buf, 'rain'); if (!muted) rainG.g.gain.setTargetAtTime(RAIN_VOL, AC.currentTime, .5); } } if (n === 'amb') recAmb(); }).catch(() => {}); }
+{ const go = () => window.__booted && typeof AC !== 'undefined' && AC ? recLoad() : setTimeout(go, 400); go(); }
+/* put a freshly loaded loop in place of the code-made one without a gap */
+/* loops are stored with .15 s of wrapped sound on each side, so the seam never lands on the mp3's padding */
+const LOOPS = {rain:42, amb:40, murmur:22};
+function recLoopSrc(a, n){ const s = a.createBufferSource(); s.buffer = REC.buf[n]; s.loop = true; s.loopStart = .15; s.loopEnd = .15 + LOOPS[n]; return s; }
+function recSwap(node, buf, n){ const a = AC; if (!a || !node || !node.s) return; const old = node.s, s = recLoopSrc(a, n);
+  s.connect(node.lo || node.f || node.g); s.start(a.currentTime, .15); try { old.stop(); } catch(e){} node.s = s; }
+const AMB_VOL = .5;
+function recAmb(){ const b = REC.buf.amb; if (!b || !amb || amb.rec) return; amb.rec = true; amb.f.frequency.value = 12000;
+  const nd = {s:amb.src, f:amb.f}; recSwap(nd, b, 'amb'); amb.src = nd.s; }
+const recVar = (base, k) => { const v = REC.names.filter(n => n.startsWith(base) && REC.buf[n]); if (!v.length) return null;
+  let pick = v[Math.floor(Math.random()*v.length)]; if (v.length > 1 && pick === REC['last' + base]) pick = v[(v.indexOf(pick) + 1) % v.length]; REC['last' + base] = pick; return pick; };
+function recPlay(n, vol, delay = 0){ const a = ac(), b = REC.buf[n]; if (!a || !b || muted) return false;
+  const s = a.createBufferSource(), g = a.createGain(); s.buffer = b; s.playbackRate.value = .96 + Math.random()*.08; g.gain.value = vol;
+  s.connect(g); g.connect(a.destination); s.start(a.currentTime + delay); return true; }
+{ const sc = SND.clap, sr = SND.roar, sg = SND.groan;
+  SND.clap = (k = 1) => { const n = recVar('clap'); if (n) return recPlay(n, .25 + .25*Math.min(k, 1.6)); sc(k); };
+  SND.roar = (k = 1) => { const n = recVar(k >= 1 ? 'roar' : 'cheer') || recVar(k >= 1 ? 'cheer' : 'roar'); if (n) return recPlay(n, .22 + .26*Math.min(k, 1.8)); sr(k); };
+  SND.groan = (k = 1) => { const n = recVar('groan'); if (n) return recPlay(n, .3 + .25*Math.min(k, 1.4)); sg(k); }; }
+/* the gallery's low chatter, only on holes with a crowd and never while muted */
+const MUR = {g:null, s:null};
+setInterval(() => { const a = typeof AC !== 'undefined' && AC; if (!a || !REC.buf.murmur) return;
+  if (!MUR.g){ MUR.g = a.createGain(); MUR.g.gain.value = 0; MUR.g.connect(a.destination); MUR.s = recLoopSrc(a, 'murmur'); MUR.s.connect(MUR.g); MUR.s.start(a.currentTime, .15); }
+  const crowd = typeof H !== 'undefined' && H && H.gallery && (H.gallery.fans || []).length && !(typeof ROUND !== 'undefined' && ROUND && ROUND.range);
+  MUR.g.gain.setTargetAtTime(muted || !crowd ? 0 : .26, a.currentTime, 1.2); }, 700);
+window.__rec = REC;
+window.__snd = {SND, rainSnd, ac, get rainG(){ return rainG; }, get amb(){ return amb; }, get AC(){ return AC; }, get RAIN_VOL(){ return RAIN_VOL; }, MUR};
 let VOFF = 0, PAUSED = false;
 
 /* ======================= main loop ======================= */
