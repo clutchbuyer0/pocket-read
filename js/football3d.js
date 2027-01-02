@@ -93,7 +93,7 @@ const hemi = new THREE.HemisphereLight('#9fb6e0', '#4a3a22', .35); scene.add(hem
     return c; }
   function ribbonCanvas(){ const [c, g] = mkC(1024, 64); g.fillStyle = '#0a0705'; g.fillRect(0,0,1024,64);
     g.font = `700 46px ${TF}`; g.textBaseline = 'middle'; g.textAlign = 'center';
-    ['POCKET READ','TWO-MINUTE DRILL','POCKET READ','GO DAWGS'].forEach((t,i) => { g.fillStyle = i%2 ? '#ffd23f' : '#ff4f12'; g.fillText(t, i*256+128, 35, 240); });
+    ['POCKET READ','TWO-MINUTE DRILL','POCKET READ','GET LOUD'].forEach((t,i) => { g.fillStyle = i%2 ? '#ffd23f' : '#ff4f12'; g.fillText(t, i*256+128, 35, 240); });
     g.fillStyle = 'rgba(0,0,0,.35)'; for (let y=0; y<64; y+=3) g.fillRect(0, y, 1024, 1); return c; }
   const [boardC, boardG] = mkC(512, 256);
   const [infoC, infoG] = mkC(512, 128); let videoOn = false;

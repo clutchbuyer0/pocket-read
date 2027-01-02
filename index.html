@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Pocket Read</title>
-<meta name="claude:search" content="A realistic 3D first-person quarterback game played from behind the facemask in a packed stadium at sunset, with a TV-style score bug, penalties, spikes, throwaways, a field goal kicking meter, steering the runner after the catch, six run plays with real blocking, and QB scrambles. Pick a play, read the defense's coverage, snap the ball, then tap a receiver for a bullet or hold for a lob before the pocket collapses. Each run is a two-minute drill that needs a touchdown, with a daily seeded drive, scoring streaks and an overhead replay after every play. Similar to football sims like Madden's QB vision or QB reading-trainer games.">
+<meta name="claude:search" content="A realistic 3D first-person quarterback game played from behind the facemask in a packed stadium at sunset, with a TV-style score bug, penalties, spikes, throwaways, a field goal kicking meter, steering the runner after the catch, six run plays with real blocking, and QB scrambles. Pick a play, read the defense's coverage, snap the ball, then tap a receiver for a bullet or hold for a lob before the pocket collapses. Each run is a two-minute drill that needs a touchdown, with a daily seeded drive, scoring streaks and an overhead replay after every play.">
 <link href="shared/fonts.css" rel="stylesheet">
 <style>
 :root{--hud:62px;--brown:#2b1709;--brown2:#41220d;--orange:#ff4f12;--cream:#f6efe4;--green:#2f8a3a;color-scheme:dark}
@@ -17,7 +17,7 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = '0e018422ec'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'fver_' + t;
+window.BUILD = '12cf247213'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'fver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
 </head>
 <body>
@@ -220,6 +220,9 @@ window.BUILD = '0e018422ec'; fetch('version.txt?' + Date.now(), {cache:'no-store
 
 <style>
 #over{background:#2b1709f4;justify-content:center;align-items:center;text-align:center}
+#pauseS{z-index:20;background:#1a0d05d9;justify-content:center;align-items:center;text-align:center}#pauseS>div{width:min(340px,100%)}#pauseS h2{margin:0 0 16px;font-size:72px}
+.pc:focus-visible{outline:4px solid var(--orange);outline-offset:1px}
+#oChance{background:#2f8a3a;box-shadow:0 5px 0 #1d5a25;font-size:26px}
 #over .in{width:100%;max-width:440px}
 #oTitle{margin:0;font:700 clamp(64px,19vw,100px)/.85 Teko,sans-serif}
 #oSub{margin:8px 0 16px;font-weight:600;font-size:17px}
@@ -230,6 +233,7 @@ window.BUILD = '0e018422ec'; fetch('version.txt?' + Date.now(), {cache:'no-store
 .stats b{display:block;font:600 30px/1 Teko,sans-serif;padding-top:3px}
 .stats span{font-size:13px;opacity:.8}
 </style>
+<section id="pauseS" class="screen hide"><div><h2 class="t">Paused</h2><button id="pGo" class="big">Keep playing</button><button id="pMenu" class="ghost">Main menu</button></div></section>
 <section id="over" class="screen hide">
   <div class="in">
     <h2 id="oTitle">Touchdown</h2>
@@ -237,8 +241,9 @@ window.BUILD = '0e018422ec'; fetch('version.txt?' + Date.now(), {cache:'no-store
     <div id="oScore">0</div>
     <div id="oBest"></div>
     <div class="stats" id="oStats"></div>
-    <button id="oCopy" class="big">Copy result</button>
-    <button id="oAgain" class="ghost">New quick drive</button>
+    <button id="oChance" class="big hide">▶ Watch an ad: replay that down</button>
+    <button id="oAgain" class="big">Play another drive</button>
+    <button id="oCopy" class="ghost">Copy result</button>
     <button id="oMenu" class="ghost">Main menu</button>
   </div>
 </section>
@@ -256,7 +261,9 @@ const clamp = (v,a,b) => v < a ? a : v > b ? b : v;
 const ease = t => t < .5 ? 2*t*t : 1 - ((-2*t + 2)**2) / 2;
 const clampX = x => clamp(x, -FW + .8, FW - .8);
 const rngF = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const store = {get(k,d){try{const v=localStorage.getItem('pocketread.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}}, set(k,v){try{localStorage.setItem('pocketread.'+k,JSON.stringify(v))}catch(e){}}};
+/* saves: the browser's storage, or on CrazyGames the portal's own (it survives the iframe and follows a signed-in player) */
+const SAVE = window.CG && window.CG.data && typeof window.CG.data.getItem === 'function' ? window.CG.data : {getItem:k => localStorage.getItem(k), setItem:(k,v) => localStorage.setItem(k,v)};
+const store = {get(k,d){try{const v=SAVE.getItem('pocketread.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}}, set(k,v){try{SAVE.setItem('pocketread.'+k,JSON.stringify(v))}catch(e){}}};
 const $ = id => document.getElementById(id);
 
 /* ================= playbook ================= */
@@ -317,9 +324,10 @@ function buildRoute(sx, sz, rt, bx){
 }
 
 /* ================= sound ================= */
+let PAUSED = false, adOn = false;   /* paused by the player or a hidden tab; stopped for a portal ad */
 let AC = null, muted = store.get('muted', false), NB = null;
 let AMB = null;
-function ac(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; } } if(AC.state==='suspended') AC.resume().catch(()=>{}); if (!AMB) startAmb(); return AC; }
+function ac(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; } } if(AC.state==='suspended' && !document.hidden && !PAUSED && !adOn) AC.resume().catch(()=>{}); if (!AMB) startAmb(); return AC; }
 function startAmb(){ try { const a = AC, g = a.createGain(); g.gain.value = 0; g.connect(a.destination);
   const s1 = noise(a), f1 = a.createBiquadFilter(); f1.type = 'lowpass'; f1.frequency.value = 620; s1.loop = true; s1.connect(f1).connect(g); s1.start();
   const s2 = noise(a), f2 = a.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1500; f2.Q.value = .7; const g2 = a.createGain(); g2.gain.value = .35; s2.loop = true; s2.connect(f2).connect(g2).connect(g); s2.start(.37);
@@ -975,7 +983,9 @@ function coachTip(o){
 }
 function saveSnap(){ saved = G && !G.over ? JSON.parse(JSON.stringify(G)) : null; }
 
+let downSnap = null;   /* the drive as it stood before this down (for the portal's second chance) */
 function toCall(){
+  downSnap = JSON.stringify(G);
   hideAll(); $('hud').classList.remove('hide');
   setupPlay(G.last||0, 'call'); setCam('fp', .9);
   hud(); openBook();
@@ -993,6 +1003,14 @@ function openBook(){
   const fgDist = 117 - G.los;
   if (fgDist <= 66 && (!bookFilter)) wrap.insertAdjacentHTML('afterbegin', `<button class="pc fgc" data-i="fg"><canvas width="160" height="120"></canvas><b>Field goal</b><small>${fgDist}-yard try · ${(G.away ?? 24) - (G.home ?? 20) <= 2 ? 'wins it' : 'only 3 points'}</small></button>`);
   wrap.querySelectorAll('.pc').forEach(el => { if (el.dataset.i === 'fg'){ drawFGArt(el.querySelector('canvas'), 160, 120, fgDist); el.onclick = () => pickFG(); return; } const i = +el.dataset.i; drawArt(el.querySelector('canvas'), PLAYS[i], 160, 120); el.onclick = () => pickPlay(i); });
+  if (isKB){ const c = wrap.querySelector(`[data-i="${G.last||0}"]`) || wrap.querySelector('.pc'); if (c) c.focus({preventScroll:true}); }
+}
+/* arrow keys walk the play cards (Enter or Space picks the one in focus) */
+function bookKey(e){
+  const cards = [...document.querySelectorAll('#plays .pc')]; if (!cards.length) return;
+  const at = cards.indexOf(document.activeElement), cols = cards.filter(c => c.offsetTop === cards[0].offsetTop).length;
+  const step = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-cols, ArrowDown:cols}[e.key]; e.preventDefault();
+  const to = at < 0 ? 0 : clamp(at + step, 0, cards.length - 1); cards[to].focus({preventScroll:true}); cards[to].scrollIntoView({block:'nearest'});
 }
 /* ================= field goal ================= */
 function drawFGArt(cvs, w, h, dist){ const c = cvs.getContext('2d'), dpr = Math.min(2, devicePixelRatio||1); cvs.width = w*dpr; cvs.height = h*dpr; c.setTransform(dpr,0,0,dpr,0,0);
@@ -1288,7 +1306,7 @@ const tagEls = [];
 let lim = {l:150, r:150, b:600}, limT = 0;
 function bubbleLimits(){ const m = $('mini'), f = $('fs'), mu = $('mute'), half = (bubs.X.offsetWidth || 46)/2 + 8;
   const mb = m.classList.contains('hide') ? 0 : m.getBoundingClientRect().bottom + ($('minilbl').classList.contains('hide') ? 0 : 26);
-  const rb = Math.max(mu.getBoundingClientRect().bottom, f.classList.contains('hide') ? 0 : f.getBoundingClientRect().bottom);
+  const rb = Math.max(mu.getBoundingClientRect().bottom, !f || f.classList.contains('hide') ? 0 : f.getBoundingClientRect().bottom);
   const bt = $('bottom').getBoundingClientRect(), hasBottom = !$('snap').classList.contains('hide') || !$('hint').classList.contains('hide');
   lim = {l:Math.max(mb, 70) + half, r:rb + half, b:(hasBottom ? Math.min(H - 80, bt.top + 10) : H - 40) - half}; if (lim.b < lim.l + 40) lim.b = H - half - 10; }
 function updateBubbles(){
@@ -1321,6 +1339,15 @@ cv.addEventListener('pointerdown', e => { if (P && P.phase==='yac'){ CTL.drag = 
 cv.addEventListener('pointermove', e => { if (CTL.drag && CTL.drag.id === e.pointerId){ CTL.tx = clamp((e.clientX - CTL.drag.x)/70, -1, 1); return; } if (!dragging) return; look = clamp(dragging.look - (e.clientX - dragging.x)/F*1.15, -1.4, 1.4); });
 const endDrag = e => { dragging = null; if (CTL.drag && (!e || CTL.drag.id === e.pointerId)){ CTL.drag = null; CTL.tx = 0; } }; cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
 addEventListener('keydown', e => {
+  if (adOn){ e.preventDefault(); return; }
+  const open = id => !$(id).classList.contains('hide'), onBtn = document.activeElement && document.activeElement.tagName === 'BUTTON' && document.activeElement.offsetParent;
+  if ((e.key==='Escape' || e.key==='p' || e.key==='P') && !e.repeat){ if (PAUSED) setPause(false); else if (inDrive()) setPause(true); return; }
+  if (PAUSED){ if (e.code==='Space' || e.key.startsWith('Arrow')) e.preventDefault(); if ((e.code==='Space' || e.key==='Enter') && !e.repeat){ e.preventDefault(); setPause(false); } return; }
+  if (e.repeat && (e.key==='Enter' || e.code==='Space')){ e.preventDefault(); return; }   /* a held key never skips through screens */
+  if (open('book') && e.key.startsWith('Arrow')){ bookKey(e); return; }
+  if (e.key==='Enter' && !onBtn && open('menu')){ e.preventDefault(); $(open('bResume') ? 'bResume' : 'bDaily').click(); return; }
+  if ((e.key==='Enter' || e.code==='Space') && !onBtn && open('over')){ e.preventDefault(); $('oAgain').click(); return; }
+  if (e.code==='Space' && !onBtn) e.preventDefault();   /* never scroll the page */
   if (RP){ if (e.code==='Space' || e.key.startsWith('Arrow')) e.preventDefault(); return; }   /* a replay is showing: game keys do nothing */
   if (e.code==='Space' && P && P.fg && ['fgaim','fgpow'].includes(P.phase)){ e.preventDefault(); kickTap(); return; }
   if ((e.code==='Space' || e.key==='j' || e.key==='J') && P && P.phase==='yac'){ e.preventDefault(); juke(); return; }
@@ -1380,14 +1407,24 @@ $('bQuick').onclick = () => startDrive('quick');
 $('bResume').onclick = () => { ac(); G = JSON.parse(JSON.stringify(saved)); toCall(); };
 $('oAgain').onclick = () => startDrive('quick');
 $('oMenu').onclick = () => showMenu();
+const GAME_URL = 'https://clutchbuyer0.github.io/pocket-read/';
 $('oCopy').onclick = async () => {
   const d = new Date(), title = $('oTitle').textContent;
-  const txt = `Pocket Read · ${G.mode==='daily' ? 'Daily ' + d.toLocaleDateString(undefined,{month:'short',day:'numeric'}) : 'Quick drive'}\n${title} · ${G.score.toLocaleString()} pts\n${G.comp}/${G.att} · ${G.yds} yds · ${G.plays} plays · ${clockTxt(G.clock)} left`;
+  const txt = `Pocket Read · ${G.mode==='daily' ? 'Daily ' + d.toLocaleDateString(undefined,{month:'short',day:'numeric'}) : 'Quick drive'}\n${title} · ${G.score.toLocaleString()} pts\n${G.comp}/${G.att} · ${G.yds} yds · ${G.plays} plays · ${clockTxt(G.clock)} left${window.CRAZY ? '' : '\nBeat my score: ' + G.score.toLocaleString() + '\n' + GAME_URL}`;
   try { await navigator.clipboard.writeText(txt); $('oCopy').textContent = 'Copied'; } catch(e){ $('oCopy').textContent = 'Copy not allowed here'; }
 };
 function setMute(m){ muted = m; store.set('muted', m); $('mwave').classList.toggle('hide', m); $('mx').classList.toggle('hide', !m); }
 $('mute').onclick = () => { setMute(!muted); if (!muted){ ac(); snd('tick'); } };
 setMute(muted);
+
+/* ================= pause ================= */
+const inDrive = () => !!(G && P) && !$('hud').classList.contains('hide') && ['menu','over'].every(id => $(id).classList.contains('hide'));
+const audioOn = () => { if (!AC) return; if (document.hidden || PAUSED || adOn){ if (AC.state==='running') AC.suspend().catch(() => {}); } else if (AC.state==='suspended') AC.resume().catch(() => {}); };
+const perfReset = () => { perf.t = 0; perf.n = 0; perf.w = 0; };   /* time away from the game is not a slow frame rate */
+function setPause(on){ PAUSED = on; $('pauseS').classList.toggle('hide', !on); for (const k in keysDown) delete keysDown[k]; hold = null; dragging = null; perfReset(); audioOn(); }
+$('pGo').onclick = () => setPause(false);
+$('pMenu').onclick = () => { setPause(false); if (RP) endReplay(); $('oMenu').onclick(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && !adOn && inDrive() && $('book').classList.contains('hide') && $('res').classList.contains('hide')) setPause(true); perfReset(); audioOn(); });
 
 /* ================= menu ================= */
 function showMenu(){
@@ -1408,7 +1445,7 @@ let GLR = null;
 const GLAPI = {FW, HASH, SKIN, rngF, clamp, lerp, clockTxt, downTxt, spotTxt,
   get G(){ return G; }, get P(){ return P; }, get C(){ return C; }, get W(){ return W; }, get H(){ return H; }, get F(){ return F; }, get camMode(){ return camMode; }, get cheer(){ return cheer; }};
 function loadGL(){
-  return import('./js/football3d.js?v=0e018422ec').then(m => m.create(GLAPI)).then(r => { GLR = r; applyGfx(); $('bGfx').classList.remove('hide'); })
+  return import('./js/football3d.js?v=12cf247213').then(m => m.create(GLAPI)).then(r => { GLR = r; applyGfx(); $('bGfx').classList.remove('hide'); })
     .catch(e => { console.warn('WebGL renderer off:', e); const g = $('gl'); if (g) g.style.display = 'none'; $('bGfx').classList.add('hide'); });
 }
 
@@ -1441,13 +1478,13 @@ function renderOverlay(now){
 let last = performance.now(), hudT = 0; const perf = {t:0, n:0, w:0, up:0, cap:2};
 function frame(now){
   const rawDt = Math.min(1, (now-last)/1000), dt = Math.min(.05, rawDt); last = now;
-  if (RP) stepReplay(dt); else { let rem = dt; while (rem > 1e-6){ const h = Math.min(1/60, rem); tick(h); rem -= h; } }
+  if (PAUSED || adOn){} else if (RP) stepReplay(dt); else { let rem = dt; while (rem > 1e-6){ const h = Math.min(1/60, rem); tick(h); rem -= h; } }
   stepFX(dt); ambTick();
   const kd = (keysDown.ArrowRight || keysDown.d ? 1 : 0) - (keysDown.ArrowLeft || keysDown.a ? 1 : 0);
   if (kd && P && C.fp > .9 && ['presnap','live','air'].includes(P.phase)) look = clamp(look + kd*1.8*dt, -1.4, 1.4);
   /* Auto: 1.5 s windows, the first one after a change is ignored (shaders warming up). Below 50 fps, step down.
      Three windows in a row at a full 58+ fps steps back up, but never back to a level that was too slow this visit. */
-  if (GLR && gfxMode==='auto' && !document.hidden){ perf.t += rawDt; perf.n++; if (perf.t > 1.5){ const fps = perf.n/perf.t; perf.t = 0; perf.n = 0; perf.w++;
+  if (GLR && gfxMode==='auto' && !document.hidden && !PAUSED && !adOn){ perf.t += rawDt; perf.n++; if (perf.t > 1.5){ const fps = perf.n/perf.t; perf.t = 0; perf.n = 0; perf.w++;
       const q = GLR.getQuality(); if (perf.w > 1){
         if (fps < 50 && q > 0){ perf.cap = q - 1; GLR.setQuality(q-1); store.set('gfxAuto', q-1); perf.w = 0; perf.up = 0; }
         else if (fps >= 58 && q < Math.min(2, perf.cap)){ if (++perf.up >= 3){ GLR.setQuality(q+1); store.set('gfxAuto', q+1); perf.w = 0; perf.up = 0; } }
@@ -1462,6 +1499,35 @@ function start(d){
   if (d && d.saved) saved = d.saved;
   gfxLabel(); $('bGfx').classList.add('hide'); loadGL();
   showMenu(); requestAnimationFrame(frame);
+  try { window.CG && window.CG.game.loadingStop(); } catch(e){}
+}
+/* ======================= game portals =======================
+   CRAZY: a build for a game site (no full screen buttons; the site has its own). CG: the CrazyGames SDK is running.
+   Tells the site when loading ends and when a down is being played, takes ad breaks between drives, offers one
+   second chance a quick drive for a rewarded ad, and follows the site's mute setting. Does nothing on our own page. */
+if (window.CRAZY){ $('fs').remove(); $('bFs').remove(); }
+{ const CG = window.CG || null, SDK = CG && CG.game, AD = CG && CG.ad;
+  const call = (f, ...a) => { try { return SDK && typeof SDK[f] === 'function' ? SDK[f](...a) : undefined; } catch(e){} };
+  let lastAd = performance.now(), asking = false, playing = false;
+  /* runs done() once, whatever the ad does; the game is stopped and silent only while an ad is on screen */
+  const ad = (type, done, fail) => {
+    if (!AD || asking || (type==='midgame' && performance.now() - lastAd < 150000)){ if (type==='midgame') done(); else if (!asking) fail(); return; }
+    let ended = false, timer = 0; asking = true;
+    const finish = ok => { clearTimeout(timer); if (adOn){ adOn = false; lastAd = performance.now(); perfReset(); audioOn(); } if (ended) return; ended = true; asking = false; ok || type==='midgame' ? done() : fail(); };
+    timer = setTimeout(() => finish(false), type==='midgame' ? 6000 : 20000);
+    try { AD.requestAd(type, {adStarted:() => { clearTimeout(timer); adOn = true; audioOn(); }, adFinished:() => finish(true), adError:() => finish(false)}); } catch(e){ finish(false); } };
+  if (CG){
+    setInterval(() => { const on = inDrive() && !PAUSED && !adOn; if (on !== playing){ playing = on; call(on ? 'gameplayStart' : 'gameplayStop'); } }, 250);
+    for (const id of ['oAgain', 'oMenu']){ const f = $(id).onclick; $(id).onclick = () => ad('midgame', f); }
+    const LBL = $('oChance').textContent, over0 = showOver;
+    showOver = kind => { over0(kind); if (kind==='td' || kind==='fgwin') call('happytime');
+      $('oChance').textContent = LBL; $('oChance').classList.toggle('hide', !(AD && G.mode==='quick' && !G.chance && downSnap && ['int','downs','time','fgmiss'].includes(kind))); };
+    $('oChance').onclick = () => { if (asking) return; $('oChance').textContent = 'Loading…';
+      ad('rewarded', () => { G = JSON.parse(downSnap); G.chance = 1; saveSnap(); toCall(); callout('Second chance', 'Same down, new call', 'gold'); }, () => { $('oChance').textContent = 'No ad right now'; }); };
+    const applyMute = s => { if (s && typeof s.muteAudio === 'boolean' && s.muteAudio !== muted) setMute(s.muteAudio); };
+    applyMute(SDK && SDK.settings); call('addSettingsChangeListener', applyMute);
+  }
+  window.__portal = {get playing(){ return playing; }, get adOn(){ return adOn; }, adClock(){ lastAd = -1e9; }};
 }
 window.claude?.hot?.snapshot?.(() => ({saved}));
 window.__fb = {get GLR(){ return GLR; }, get G(){ return G; }, get P(){ return P; }, get gfxMode(){ return gfxMode; }};   /* read-only hook for automated tests */
