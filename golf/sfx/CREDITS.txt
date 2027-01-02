@@ -1,1 +1,11 @@
 cup.mp3: trimmed from "minigolf putt right into the hole" (freesound_community, via the Pixabay sound effects library). Used under the Pixabay Content License, which allows free use in games.
+
+rain.mp3: a 42 s loop cut from "amb_rain2" by Kresiek The Furry (OpenGameArt.org, "AMB Rain Loop 2"). CC0 (public domain).
+amb.mp3: a 40 s loop cut from "park_ambience_birds" by Thimras (OpenGameArt.org, "Park Ambiences"). CC0 (public domain).
+murmur.mp3, roar1.mp3, roar2.mp3, cheer1.mp3, cheer2.mp3, clap2.mp3, clap3.mp3, and the crowd bed in groan1.mp3 and groan2.mp3:
+  cut from "Free Crowd Cheering Sounds" by Gregor Quendel (www.gregorquendel.com, via OpenGameArt.org). CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/). Changes: trimmed, faded, mixed to mono, level matched, looped.
+clap1.mp3: "Applause" by willm127, cut from the Blender Foundation's "Yo Frankie!" end-game sound (OpenGameArt.org). CC BY 3.0
+  (https://creativecommons.org/licenses/by/3.0/). Changes: faded, mixed to mono, level matched.
+groan1.mp3, groan2.mp3: a crowd "ohhh" made by layering many pitch-shifted copies of "oooooooooo" by AuraVoice
+  (Nocturnal_Vanguard on OpenGameArt.org). CC0 (public domain).
