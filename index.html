@@ -701,7 +701,7 @@ function throwAway(){
   S.phase = 'air'; G.att++; S.throwT = S.t; $('away').classList.add('hide'); $('scrB').classList.add('hide'); snd('throw'); showHint('');
 }
 function throwTo(r, type){
-  const S = P; if (S.phase!=='live' || S.t < .3) return;
+  const S = P; if (RP || S.phase!=='live' || S.t < .3) return;
   const q = S.qb, sx = q.x+.3, sz = q.z+.3, sp = type==='lob' ? 15.5 : 23.5;
   let T = Math.hypot(r.x-sx, r.z-sz)/sp + .05, pr;
   for (let i=0;i<3;i++){ pr = predict(r, T); T = Math.hypot(pr.x-sx, pr.z-sz)/sp + .05; }
@@ -1321,6 +1321,7 @@ cv.addEventListener('pointerdown', e => { if (P && P.phase==='yac'){ CTL.drag = 
 cv.addEventListener('pointermove', e => { if (CTL.drag && CTL.drag.id === e.pointerId){ CTL.tx = clamp((e.clientX - CTL.drag.x)/70, -1, 1); return; } if (!dragging) return; look = clamp(dragging.look - (e.clientX - dragging.x)/F*1.15, -1.4, 1.4); });
 const endDrag = e => { dragging = null; if (CTL.drag && (!e || CTL.drag.id === e.pointerId)){ CTL.drag = null; CTL.tx = 0; } }; cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
 addEventListener('keydown', e => {
+  if (RP){ if (e.code==='Space' || e.key.startsWith('Arrow')) e.preventDefault(); return; }   /* a replay is showing: game keys do nothing */
   if (e.code==='Space' && P && P.fg && ['fgaim','fgpow'].includes(P.phase)){ e.preventDefault(); kickTap(); return; }
   if ((e.code==='Space' || e.key==='j' || e.key==='J') && P && P.phase==='yac'){ e.preventDefault(); juke(); return; }
   if ((e.key==='r' || e.key==='R') && P && P.phase==='live'){ scramble(); return; }
