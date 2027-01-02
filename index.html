@@ -17,7 +17,7 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script>/* if this page is an old cached copy, load the current one (once) */
-window.BUILD = 'f0c1a8cf98'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'fver_' + t;
+window.BUILD = '0e018422ec'; fetch('version.txt?' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); const k = 'fver_' + t;
   if (t && t !== window.BUILD && !sessionStorage.getItem(k)){ sessionStorage.setItem(k, 1); location.replace(location.pathname + '?v=' + t); } }).catch(() => {});</script>
 </head>
 <body>
@@ -701,7 +701,7 @@ function throwAway(){
   S.phase = 'air'; G.att++; S.throwT = S.t; $('away').classList.add('hide'); $('scrB').classList.add('hide'); snd('throw'); showHint('');
 }
 function throwTo(r, type){
-  const S = P; if (S.phase!=='live' || S.t < .3) return;
+  const S = P; if (RP || S.phase!=='live' || S.t < .3) return;
   const q = S.qb, sx = q.x+.3, sz = q.z+.3, sp = type==='lob' ? 15.5 : 23.5;
   let T = Math.hypot(r.x-sx, r.z-sz)/sp + .05, pr;
   for (let i=0;i<3;i++){ pr = predict(r, T); T = Math.hypot(pr.x-sx, pr.z-sz)/sp + .05; }
@@ -1321,6 +1321,7 @@ cv.addEventListener('pointerdown', e => { if (P && P.phase==='yac'){ CTL.drag = 
 cv.addEventListener('pointermove', e => { if (CTL.drag && CTL.drag.id === e.pointerId){ CTL.tx = clamp((e.clientX - CTL.drag.x)/70, -1, 1); return; } if (!dragging) return; look = clamp(dragging.look - (e.clientX - dragging.x)/F*1.15, -1.4, 1.4); });
 const endDrag = e => { dragging = null; if (CTL.drag && (!e || CTL.drag.id === e.pointerId)){ CTL.drag = null; CTL.tx = 0; } }; cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
 addEventListener('keydown', e => {
+  if (RP){ if (e.code==='Space' || e.key.startsWith('Arrow')) e.preventDefault(); return; }   /* a replay is showing: game keys do nothing */
   if (e.code==='Space' && P && P.fg && ['fgaim','fgpow'].includes(P.phase)){ e.preventDefault(); kickTap(); return; }
   if ((e.code==='Space' || e.key==='j' || e.key==='J') && P && P.phase==='yac'){ e.preventDefault(); juke(); return; }
   if ((e.key==='r' || e.key==='R') && P && P.phase==='live'){ scramble(); return; }
@@ -1342,8 +1343,18 @@ function toggleFS(){ try { const d = document, el = d.documentElement; if (d.ful
 if (fsOK){ $('fs').classList.remove('hide'); $('bFs').classList.remove('hide'); $('fs').onclick = toggleFS; $('bFs').onclick = toggleFS; }
 let gfxMode = store.get('gfx', 'auto');
 function gfxLabel(){ $('bGfx').textContent = 'Graphics: ' + {auto:'Auto', high:'High', med:'Medium', low:'Low'}[gfxMode]; }
-function applyGfx(){ if (!GLR) return; GLR.setQuality(gfxMode==='auto' ? store.get('gfxAuto', 2) : {high:2, med:1, low:0}[gfxMode]); }
-$('bGfx').onclick = () => { gfxMode = {auto:'high', high:'med', med:'low', low:'auto'}[gfxMode]; store.set('gfx', gfxMode); if (gfxMode==='auto') store.set('gfxAuto', 2); gfxLabel(); applyGfx(); };
+/* Auto's first guess, from the graphics chip: cheap laptop and phone chips start on Low, gaming cards on High.
+   After that, Auto watches the real frame rate and steps down (or back up) to hold 60 fps. */
+function gpuGuess(){ let r = ''; try { const c = document.createElement('canvas'), gl = c.getContext('webgl'); if (gl){ const e = gl.getExtension('WEBGL_debug_renderer_info'); r = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''); const lc = gl.getExtension('WEBGL_lose_context'); lc && lc.loseContext(); } } catch(e){}
+  const ua = navigator.userAgent, cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
+  if (/swiftshader|llvmpipe|software|mali|powervr|videocore/i.test(r)) return 0;
+  if (/CrOS/.test(ua) || cores <= 4 || mem <= 4) return /nvidia|geforce|radeon rx|apple m\d/i.test(r) ? 1 : 0;
+  if (/intel/i.test(r) && !/iris|arc/i.test(r)) return 0;
+  if (/nvidia|geforce|rtx|gtx|radeon rx|apple m\d/i.test(r) && cores >= 8) return 2;
+  return 1; }
+const gfxStart = () => { const v = store.get('gfxAuto', null); return v == null ? gpuGuess() : v; };
+function applyGfx(){ if (!GLR) return; GLR.setQuality(gfxMode==='auto' ? gfxStart() : {high:2, med:1, low:0}[gfxMode]); perf.w = 0; perf.up = 0; }
+$('bGfx').onclick = () => { gfxMode = {auto:'high', high:'med', med:'low', low:'auto'}[gfxMode]; store.set('gfx', gfxMode); if (gfxMode==='auto') store.set('gfxAuto', null); gfxLabel(); applyGfx(); };
 $('snap').onclick = () => { ac(); doSnap(); };
 $('chg').onclick = () => { if (P && (P.phase==='presnap' || P.phase==='fgaim')){ $('kick').classList.add('hide'); $('snap').classList.add('hide'); $('chg').classList.add('hide'); openBook(); } };
 $('mini').onclick = () => { const m = $('mini'); m.classList.toggle('big'); if (P) drawArt(m, P.play, m.clientWidth, m.clientHeight); $('minilbl').classList.toggle('hide', m.classList.contains('big')); };
@@ -1397,7 +1408,7 @@ let GLR = null;
 const GLAPI = {FW, HASH, SKIN, rngF, clamp, lerp, clockTxt, downTxt, spotTxt,
   get G(){ return G; }, get P(){ return P; }, get C(){ return C; }, get W(){ return W; }, get H(){ return H; }, get F(){ return F; }, get camMode(){ return camMode; }, get cheer(){ return cheer; }};
 function loadGL(){
-  return import('./js/football3d.js?v=f0c1a8cf98').then(m => m.create(GLAPI)).then(r => { GLR = r; applyGfx(); $('bGfx').classList.remove('hide'); })
+  return import('./js/football3d.js?v=0e018422ec').then(m => m.create(GLAPI)).then(r => { GLR = r; applyGfx(); $('bGfx').classList.remove('hide'); })
     .catch(e => { console.warn('WebGL renderer off:', e); const g = $('gl'); if (g) g.style.display = 'none'; $('bGfx').classList.add('hide'); });
 }
 
@@ -1427,15 +1438,20 @@ function renderOverlay(now){
 }
 
 /* ================= loop ================= */
-let last = performance.now(), hudT = 0; const perf = {t:0, n:0, w:0};
+let last = performance.now(), hudT = 0; const perf = {t:0, n:0, w:0, up:0, cap:2};
 function frame(now){
-  const dt = Math.min(.05, (now-last)/1000); last = now;
+  const rawDt = Math.min(1, (now-last)/1000), dt = Math.min(.05, rawDt); last = now;
   if (RP) stepReplay(dt); else { let rem = dt; while (rem > 1e-6){ const h = Math.min(1/60, rem); tick(h); rem -= h; } }
   stepFX(dt); ambTick();
   const kd = (keysDown.ArrowRight || keysDown.d ? 1 : 0) - (keysDown.ArrowLeft || keysDown.a ? 1 : 0);
   if (kd && P && C.fp > .9 && ['presnap','live','air'].includes(P.phase)) look = clamp(look + kd*1.8*dt, -1.4, 1.4);
-  if (GLR && gfxMode==='auto' && !document.hidden){ perf.t += dt; perf.n++; if (perf.t > 2.5){ const fps = perf.n/perf.t; perf.t = 0; perf.n = 0; perf.w++;
-      const q = GLR.getQuality(); if (perf.w > 1 && fps < 42 && q > 0){ GLR.setQuality(q-1); store.set('gfxAuto', q-1); perf.w = 0; } } }
+  /* Auto: 1.5 s windows, the first one after a change is ignored (shaders warming up). Below 50 fps, step down.
+     Three windows in a row at a full 58+ fps steps back up, but never back to a level that was too slow this visit. */
+  if (GLR && gfxMode==='auto' && !document.hidden){ perf.t += rawDt; perf.n++; if (perf.t > 1.5){ const fps = perf.n/perf.t; perf.t = 0; perf.n = 0; perf.w++;
+      const q = GLR.getQuality(); if (perf.w > 1){
+        if (fps < 50 && q > 0){ perf.cap = q - 1; GLR.setQuality(q-1); store.set('gfxAuto', q-1); perf.w = 0; perf.up = 0; }
+        else if (fps >= 58 && q < Math.min(2, perf.cap)){ if (++perf.up >= 3){ GLR.setQuality(q+1); store.set('gfxAuto', q+1); perf.w = 0; perf.up = 0; } }
+        else perf.up = 0; } } }
   updateCam(dt, now); if (GLR){ GLR.render(now); renderOverlay(now); } else render(now); drawConfetti(dt); updateBubbles(); cheer = Math.max(0, cheer - dt*.3);
   if (P && P.phase==='live'){ const f = clamp(1 - P.rushT/P.sackT, 0, 1), i = $('pocket').firstElementChild; i.style.transform = `scaleX(${f})`; i.style.background = f > .5 ? '#7be05a' : f > .25 ? '#ffd23f' : '#ff4f12'; }
   hudT += dt; if (hudT > .2 && G && P && P.phase!=='menu'){ hudT = 0; $('hClock').textContent = clockTxt(G.clock); }
@@ -1448,6 +1464,7 @@ function start(d){
   showMenu(); requestAnimationFrame(frame);
 }
 window.claude?.hot?.snapshot?.(() => ({saved}));
+window.__fb = {get GLR(){ return GLR; }, get G(){ return G; }, get P(){ return P; }, get gfxMode(){ return gfxMode; }};   /* read-only hook for automated tests */
 const hot = window.claude?.hot;
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 }

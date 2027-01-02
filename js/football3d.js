@@ -1,6 +1,7 @@
 /* Pocket Read: Three.js broadcast renderer.
    Game logic lives in index.html; this module only draws it. Game space -> three space: x is mirrored (x3 = -x). */
 import * as THREE from '../vendor/three.bundle.js';
+import {bakeStatic} from '../shared/bake.js?v=1';
 import {Athlete, glossMat, fabricMat, sdEll, surfaceNets, primeBodies} from '../shared/athlete.js?v=7f424101';
 await primeBodies();
 
@@ -225,7 +226,7 @@ const linerG = paramGeo((u, w) => { const az = u*2*Math.PI - Math.PI, p = helmP(
 const rimG = (() => { const pts = []; for (let i=0;i<=96;i++){ const az = i/96*2*Math.PI - Math.PI, p = helmP(HLIM(az) - .02, az, 1.0); pts.push(new THREE.Vector3(p[0]*HS[0]+HC[0], p[1]*HS[1]+HC[1], p[2]*HS[2]+HC[2])); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 128, .007, 6, true); })();
 const stripeG = (c, w, k=1.012) => paramGeo((u, t) => { const s = -2.12 + u*(2.12 + 1.5), d0 = [c + (t-.5)*w, Math.cos(s), Math.sin(s)], l = Math.hypot(...d0), d = d0.map(x => x/l), Rr = helmR(d)*k; return [d[0]*Rr*HS[0]+HC[0], d[1]*Rr*HS[1]+HC[1], d[2]*Rr*HS[2]+HC[2]]; }, 48, 3);
 const STR_C = stripeG(0, .2), STR_L = stripeG(-.17, .05, 1.013), STR_R = stripeG(.17, .05, 1.013);
-function maskG(cage){
+function maskG(cage, lo){
   const arcPt = (az, y, out) => { const p = helmP(Math.PI/2 - Math.asin(clamp((y - HC[1])/HS[1], -.95, .95)), az); return new THREE.Vector3(p[0]*HS[0]*out + HC[0], y, p[2]*HS[2]*out + HC[2]); };
   const Y = v => HC[1] + v*HS[1]/.215;
   const bar = (y0, y1, a0, a1, out, n=16) => { const o = []; for (let i=0;i<=n;i++){ const t = i/n, az = lerp(a0, a1, t), y = lerp(Y(y0), Y(y1), Math.abs(t*2-1)**2), bulge = out + .24*Math.cos(az*1.35)**2; o.push(arcPt(az, y, bulge)); } return o; };
@@ -233,9 +234,13 @@ function maskG(cage){
   const paths = [bar(-.04, -.02, -1.12, 1.12, 1.03), bar(-.11, -.09, -1.05, 1.05, 1.02), bar(-.19, -.13, -.95, .95, 1.0)];
   if (cage) paths.push(vert(0, -.04, -.19), vert(-.5, -.04, -.18), vert(.5, -.04, -.18)); else paths.push(vert(0, -.11, -.19), vert(-.62, -.11, -.17), vert(.62, -.11, -.17));
   for (const s of [-1,1]) paths.push([arcPt(s*1.12, Y(-.04), 1.03), arcPt(s*1.08, Y(-.11), 1.02), arcPt(s*1.0, Y(-.17), 1.0)]);
-  const gs = paths.map(p => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), p.length*3, .0052, 6, false));
+  const gs = paths.map(p => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), lo ? Math.max(2, p.length) : p.length*3, lo ? .0065 : .0052, lo ? 3 : 6, false));
   return THREE.BufferGeometryUtils.mergeGeometries(gs); }
 const MASK_CAGE = maskG(true), MASK_SKILL = maskG(false);
+/* a much lighter helmet for people who are always far away (the sideline) */
+const LOH = {shell:paramGeo((u, w) => { const az = u*2*Math.PI - Math.PI, p = helmP(w*HLIM(az), az); return [p[0]*HS[0]+HC[0], p[1]*HS[1]+HC[1], p[2]*HS[2]+HC[2]]; }, 20, 9),
+  liner:paramGeo((u, w) => { const az = u*2*Math.PI - Math.PI, p = helmP(w*HLIM(az), az, .93); return [p[0]*HS[0]+HC[0], p[1]*HS[1]+HC[1], p[2]*HS[2]+HC[2]]; }, 12, 5),
+  strC:stripeG(0, .2), mask:maskG(false, true)};
 const CHIN = (() => { const gs = []; for (const s of [-1,1]){ const pts = []; for (let i=0;i<=8;i++){ const t = i/8, az = s*lerp(1.25, .35, t), y = lerp(HC[1] - .075, HC[1] - .13, t); const p = helmP(Math.PI/2 - Math.asin(clamp((y - HC[1])/HS[1], -.95, .95)), az); pts.push(new THREE.Vector3(p[0]*HS[0]*.97, y, p[2]*HS[2]*.93 + HC[2])); } gs.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, .006, 5)); } return THREE.BufferGeometryUtils.mergeGeometries(gs); })();
 function logoTex(team){ const [c, g] = mkC(256, 256); g.translate(128, 128); g.scale(2, 2);
   if (team === 'O'){ g.fillStyle = '#3b2314'; g.beginPath(); g.arc(0,0,58,0,7); g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(0,0,50,0,7); g.fill(); g.fillStyle = '#3b2314'; g.beginPath(); g.arc(0,0,43,0,7); g.fill(); g.font = `700 74px ${TF}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ff4f12'; g.fillText('PR', 0, 6); }
@@ -248,13 +253,14 @@ const TEAMC = {
 const linerMat = new THREE.MeshStandardMaterial({color:'#17130f', roughness:.9, side:THREE.DoubleSide}), rubberMat = new THREE.MeshStandardMaterial({color:'#0c0c0d', roughness:.6});
 const cupMat = glossMat('#f4f4f4', {rough:.3});
 TEAMC.O.hel.side = THREE.DoubleSide; TEAMC.D.hel.side = THREE.DoubleSide;
-function helmet(team, cage, visor){ const K = TEAMC[team], g = new THREE.Group();
-  const sh = new THREE.Mesh(shellG, K.hel); sh.castShadow = true; g.add(sh); g.add(new THREE.Mesh(linerG, linerMat)); g.add(new THREE.Mesh(rimG, rubberMat));
+function helmet(team, cage, visor, lo){ const K = TEAMC[team], g = new THREE.Group();
+  if (lo){ g.add(new THREE.Mesh(LOH.shell, K.hel)); g.add(new THREE.Mesh(LOH.liner, linerMat)); g.add(new THREE.Mesh(LOH.strC, K.stripe)); g.add(new THREE.Mesh(LOH.mask, K.mask)); return g; }
+  const sh = new THREE.Mesh(shellG, K.hel); sh.castShadow = true; sh.userData.shadow = true; g.add(sh); g.add(new THREE.Mesh(linerG, linerMat)); const rim = new THREE.Mesh(rimG, rubberMat); rim.userData.minor = true; g.add(rim);
   g.add(new THREE.Mesh(STR_C, K.stripe)); if (K.stripe2){ g.add(new THREE.Mesh(STR_L, K.stripe2)); g.add(new THREE.Mesh(STR_R, K.stripe2)); }
-  const mk = new THREE.Mesh(cage ? MASK_CAGE : MASK_SKILL, K.mask); mk.castShadow = true; g.add(mk); g.add(new THREE.Mesh(CHIN, K.mask));
-  const cup = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), cupMat); cup.scale.set(.024, .018, .015); cup.position.set(0, HC[1] - .128, .1); g.add(cup);
+  const mk = new THREE.Mesh(cage ? MASK_CAGE : MASK_SKILL, K.mask); mk.castShadow = true; g.add(mk); const chin = new THREE.Mesh(CHIN, K.mask); chin.userData.minor = true; g.add(chin);
+  const cup = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), cupMat); cup.scale.set(.024, .018, .015); cup.position.set(0, HC[1] - .128, .1); cup.userData.minor = true; g.add(cup);
   const lm = new THREE.MeshStandardMaterial({map:K.logo, transparent:true, roughness:.2, metalness:0, polygonOffset:true, polygonOffsetFactor:-2, depthWrite:false});
-  for (const s of [-1,1]){ const p = helmP(1.35, s*Math.PI/2, 1.02), q = new THREE.Mesh(new THREE.PlaneGeometry(.085, .085), lm); q.position.set(p[0]*HS[0], p[1]*HS[1]+HC[1] + .012, p[2]*HS[2]+HC[2] - .01); q.rotation.y = s*Math.PI/2; g.add(q); }
+  for (const s of [-1,1]){ const p = helmP(1.35, s*Math.PI/2, 1.02), q = new THREE.Mesh(new THREE.PlaneGeometry(.085, .085), lm); q.position.set(p[0]*HS[0], p[1]*HS[1]+HC[1] + .012, p[2]*HS[2]+HC[2] - .01); q.rotation.y = s*Math.PI/2; q.userData.minor = true; g.add(q); }
   if (visor){ const v = new THREE.Mesh(paramGeo((u, w) => { const az = lerp(-.62, .62, u), y = lerp(HC[1] - .005, HC[1] - .05, w), p = helmP(Math.PI/2 - Math.asin(clamp((y - HC[1])/HS[1], -.95, .95)), az, 1.0); return [p[0]*HS[0], y, p[2]*HS[2]*1.03 + HC[2]]; }, 12, 2), new THREE.MeshPhysicalMaterial({color:'#121820', roughness:.05, metalness:.6, transparent:true, opacity:.82, side:THREE.DoubleSide})); g.add(v); }
   return g; }
 
@@ -269,22 +275,30 @@ function numTex(team, n){ const k = team + n; if (numCache[k]) return numCache[k
 const KOc = {top:'#f4f1ea', bottom:'#ece3d2', sock:'#ff4f12', shoe:'#141414', glove:'#3b2314'}, KDc = {top:'#15284f', bottom:'#e9ecf1', sock:'#15284f', shoe:'#f2f2f2', glove:'#f4f4f4'};
 const pool = new Map();
 let QL = 2;
+/* how much of each person is drawn, by quality level. Low: only the body and helmet shell cast shadows,
+   and sideline players skip tiny helmet parts and cast no shadow. Medium: sideline players cast no shadow. */
+function detail(root, side){ root.traverse(o => { if (!o.isMesh) return;
+  o.castShadow = side ? QL >= 2 : (QL >= 1 || !!o.userData.shadow);
+  if (o.userData.minor) o.visible = !side || QL >= 1; }); }
+const SIDEA = [];
 function athleteFor(p){
   const key = p.team + p.role + p.num + p.skin + (QL > 0 ? 'h' : 'l'); let a = pool.get(key);
   if (!a){ const big = p.role === 'OL' || p.role === 'DL', K = p.team === 'O' ? KOc : KDc;
     a = new Athlete({style:'football', build:big ? 1.13 : p.role === 'LB' || p.role === 'TE' ? 1.06 : 1, muscle:big ? .95 : 1.05, h:big ? 1.95 : p.role === 'WR' || p.role === 'CB' ? 1.86 : 1.9, skin:p.skin, ...K, sock:p.spat ? (p.team === 'O' ? '#f4f4f2' : '#15284f') : K.sock, gloves:true,
       numTex:numTex(p.team, p.num), hair:{style:'buzz', color:'#120c08'}, res:QL > 0 ? .019 : .03});
     const h = helmet(p.team, big || p.role === 'LB', p.visor); a.B.head.add(h); a.helmet = h;
-    a.root.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
-    scene.add(a.root); pool.set(key, a); }
+    a.root.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; if (o.isSkinnedMesh) o.userData.shadow = true; } });
+    detail(a.root, false); scene.add(a.root); pool.set(key, a); }
   a.used = true; return a; }
 
 /* sideline players: same athletes at low detail, posed once */
 const SIDE = []; { const r = rngF(11); for (const side of [-1,1]) for (let i=0;i<18;i++){ const z = 28 + i*2.6 + r()*1.4; SIDE.push({x:side*(FW+3.2+r()*2.2), z, team: side<0 ? 'O' : 'D', skin:SKIN[Math.floor(r()*SKIN.length)], h:.96+r()*.1, yaw: side<0 ? Math.PI/2 : -Math.PI/2, n:[12,18,22,26,33,38,44,47,50,57,60,66,69,74,81,86,88,95][i]}); } }
 for (const s of SIDE){ const K = s.team === 'O' ? KOc : KDc;
-  const a = new Athlete({style:'football', build:1.04, h:1.9*s.h, skin:s.skin, ...K, gloves:true, numTex:numTex(s.team, String(s.n)), hair:{style:'buzz'}, res:.034});
-  const h = helmet(s.team, false, false); a.B.head.add(h); a.root.traverse(o => { if (o.isMesh){ o.castShadow = true; } });
-  a.pose({x:X3(s.x), z:s.z, yaw:-s.yaw, arms:[{t:[-.16,-.38,.18]},{t:[.16,-.38,.18]}], head:[.05, 0]}); scene.add(a.root); }
+  const a = new Athlete({style:'football', build:1.04, h:1.9*s.h, skin:s.skin, ...K, gloves:true, numTex:numTex(s.team, String(s.n)), hair:{style:'buzz'}, res:.05});
+  const h = helmet(s.team, false, false, true); a.B.head.add(h); SIDEA.push(a);
+  a.pose({x:X3(s.x), z:s.z, yaw:-s.yaw, arms:[{t:[-.16,-.38,.18]},{t:[.16,-.38,.18]}], head:[.05, 0]}); if (a.numMeshes) a.numMeshes[1].visible = false; scene.add(a.root); }
+/* they never move, so freeze them into a few combined meshes: about 240 fewer drawing calls every frame */
+const SIDEB = bakeStatic(SIDEA.map(a => a.root), scene);
 
 /* ---- pose: port of the original posePlayer onto the skeleton ---- */
 const wrapA = a => { while (a > Math.PI) a -= 2*Math.PI; while (a < -Math.PI) a += 2*Math.PI; return a; };
@@ -385,7 +399,7 @@ function setupPost(){
 const cam = new THREE.PerspectiveCamera(60, 1, .15, 3000);
 setupPost();
 let pw = 0, ph = 0, pr = 1;
-function resize(W, H){ const q = QL, dpr = Math.min(devicePixelRatio || 1, q >= 2 ? 2 : q === 1 ? 1.5 : 1), budget = q >= 2 ? 3.2e6 : q === 1 ? 1.8e6 : 1e6;
+function resize(W, H){ const q = QL, dpr = Math.min(devicePixelRatio || 1, q >= 2 ? 2 : q === 1 ? 1.5 : 1), budget = q >= 2 ? 3.2e6 : q === 1 ? 1.6e6 : 7.5e5;
   pr = Math.min(dpr, Math.sqrt(budget/(W*H))); if (W === pw && H === ph && R.getPixelRatio() === pr) return; pw = W; ph = H;
   R.setPixelRatio(pr); R.setSize(W, H, false); composer.setPixelRatio(pr); composer.setSize(W, H); }
 
@@ -436,7 +450,7 @@ function render(now){
   if (postOn && composer){ composer.passes[1].enabled = QL >= 2; composer.render(); } else R.render(scene, cam);
   if (fp){ R.autoClear = false; R.clearDepth(); vmCam.fov = cam.fov; vmCam.aspect = cam.aspect; vmCam.updateProjectionMatrix(); R.render(vm, vmCam); R.autoClear = true; }
 }
-function setQuality(q){ QL = clamp(q, 0, 2); postOn = QL >= 1; sun.shadow.mapSize.set(QL >= 2 ? 4096 : 2048, QL >= 2 ? 4096 : 2048); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } pw = 0; }
+function setQuality(q){ QL = clamp(q, 0, 2); postOn = QL >= 1; const sm = QL >= 2 ? 4096 : QL === 1 ? 2048 : 1024; sun.shadow.mapSize.set(sm, sm); for (const a of pool.values()) detail(a.root, false); for (const m of SIDEB.children) m.castShadow = QL >= 2 && m.userData.cast; if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } pw = 0; }
 if (document.fonts && document.fonts.ready) Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 2500))]).then(() => { try { const old = T.field; T.field = ctex(fieldCanvas()); T.field.flipY = false; fieldMat.map = T.field; fieldMat.needsUpdate = true; old.dispose(); T.wall.image = wallCanvas(); T.wall.needsUpdate = true; T.ribbon.image = ribbonCanvas(); T.ribbon.needsUpdate = true; boardKey = ''; for (const k in numCache){ numCache[k].dispose(); } } catch(e){} });
-return {render, glows:glowsList, stands:standsList, SUN:SUNG, setQuality, getQuality: () => QL};
+return {render, glows:glowsList, stands:standsList, SUN:SUNG, setQuality, getQuality: () => QL, dbg:{scene, R, sun, SIDEA, SIDEB}};
 }
