@@ -3,7 +3,7 @@
 Ranked by what will get the most kids playing and coming back.
 Update this file at the end of every session: mark items done, add new ideas and known issues.
 
-Last updated: 2027-01-02 (football Chromebook pass, round 1)
+Last updated: 2027-01-02 (football CrazyGames build)
 
 ## Football (Pocket Read), the main game
 
@@ -21,16 +21,18 @@ Last updated: 2027-01-02 (football Chromebook pass, round 1)
    - Add a clear high-score screen: top few runs, new-record celebration, streaks.
 4. **Daily challenge.**
    - A daily seeded drive already exists.
+   - Done: the copied result says "Beat my score" with the link.
    - Make sure it's the same for everyone that day, show "played today" and a streak, and add a short share message with the link, like "Beat my score: 42".
 5. **Keyboard and trackpad controls check.**
    - Every action works with keys or a single click.
-   - Known gap: picking a play on the play-call screen needs a click. There's no key for it yet (for example arrows plus Enter).
+   - Done: arrows plus Enter pick a play, Enter starts from the menu, and P or Esc pauses.
    - No right-click, and Space and the arrow keys never scroll the page.
 6. **First 30 seconds for new players:** one tap to start, one hint at a time.
 
 ### Known issues
 - Fixed: pressing a throw key during the replay after a play raised an error.
-- The page description in `index.html` (the `claude:search` meta tag) names a real game brand. Rewrite it with original wording.
+- Fixed: the page description named a real game brand, and a stadium sign used a real college slogan.
+- Fixed: coming back to the tab could make Auto graphics drop a level for no reason. A hidden tab now also pauses the play and the sound.
 - The root `index.html` is both the football game and the home page. As more games arrive, consider a simple game-picker home page. Ask Lincoln first.
 
 ## Golf (Caddie), the side project
@@ -43,6 +45,8 @@ Last updated: 2027-01-02 (football Chromebook pass, round 1)
 5. "Ultra" graphics for strong PCs only.
 
 ### Known issues
+- Fixed: an ad that started late could leave the CrazyGames build stuck on pause.
+- Needs landscape and portrait trailers (15 to 20 seconds) before the CrazyGames upload.
 - The crowd "ohhh" groan is built from one voice layered many times. It might sound off.
 - Frame-rate numbers so far come from the cloud test browser, with no graphics chip. It still needs a check on a real Chromebook.
 
@@ -94,4 +98,8 @@ These are from what we know of their rules. The sites change them, so re-check t
 - **Golf:**
   - CrazyGames build done (`golf/crazygames/`), with SDK hooks, no outside links, no full-screen button, and pause on tab hide.
   - Tested with a stand-in for their SDK, but not yet on their site.
-- **Football:** not prepared yet.
+- **Football:**
+  - CrazyGames build done: `tools/build_football.py` (1.2 MB). Ads between drives, one second chance per quick drive for a rewarded ad, their saves and mute.
+  - Covers and trailers are in `store/football/`. Steps and text to paste are in `LAUNCH.md`.
+  - Tested with a stand-in for their SDK, but not yet on their site.
+  - Next: Lincoln submits it. Then improve whatever their test audience numbers say is weak.
